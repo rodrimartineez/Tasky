@@ -7,7 +7,7 @@ import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
-import { spawnEnemy } from './core';
+import { rebuildGrid, spawnEnemy } from './core';
 import { levelHp } from './difficulty';
 import { BASE_STATS, MAX_WEAPONS, type Stats, type World } from './types';
 import {
@@ -25,7 +25,7 @@ import {
   statsAt,
   WEAPON_LEVEL_CAP,
 } from './upgrades';
-import { CLOCK } from './weapons';
+import { CLOCK, updateWeapons } from './weapons';
 import { chooseUpgrade, createWorld, migrateWorld, purgeItems, skipUpgrade, step, UPGRADE_GRACE } from './world';
 
 const config = (weapon = 'spark', stats: Stats = BASE_STATS, seed = 1) => ({
@@ -459,7 +459,7 @@ describe('pasivas, inmunidad y partidas guardadas', () => {
     expect(w.player.stats.revival).toBe(1);
   });
 
-  it('el Tiramisú pausa la acción al revivir, da 1 s de inmunidad y se agota con la segunda resurrección', () => {
+  it('el Tiramisú pausa la acción al revivir, da 3 s de inmunidad y se agota con la segunda resurrección', () => {
     const w = createWorld(config('spark'));
     passive(w, 'tiramisu');
     passive(w, 'tiramisu', 2);
@@ -467,7 +467,7 @@ describe('pasivas, inmunidad y partidas guardadas', () => {
     w.player.hp = 0;
     step(w, 1 / 60, 0, 0);
     expect(w.reviveFreeze).toBeGreaterThan(0);
-    expect(w.player.hurtTimer).toBe(1);
+    expect(w.player.hurtTimer).toBe(3);
     const t = w.time;
     step(w, 1 / 60, 0, 0);
     expect(w.time).toBe(t); // pausa: la simulación no avanza
@@ -752,6 +752,82 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
     expect(statsAt(def, max + 200).area).toBeCloseTo(top.area * OVERLEVEL.areaMax, 5);
     expect(statsAt(def, 5000)).toEqual(statsAt(def, WEAPON_LEVEL_CAP));
     expect(statsAt(def, WEAPON_LEVEL_CAP).cooldown).toBeGreaterThan(0.1);
+  });
+});
+
+describe('pentáculo', () => {
+  it('afecta a todos los enemigos visibles, incluidos los jefes de mapa, y la evolución también los daña', () => {
+    for (const id of ['pentagram', 'fullmoon']) {
+      const w = createWorld(config());
+      const ws = put(w, id, id === 'pentagram' ? 1 : maxLevelOf(id));
+      ws.timer = 0;
+      const normal = spawnEnemy(w, slime(), w.player.x + 225, w.player.y);
+      const corner = spawnEnemy(w, slime(), w.player.x + 225, w.player.y + 125);
+      const offScreen = spawnEnemy(w, slime(), w.player.x + 260, w.player.y);
+      const elite = spawnEnemy(w, slime(), w.player.x + 100, w.player.y, true);
+      const mapBoss = spawnEnemy(w, ENEMY_BY_ID.get('elder')!, w.player.x + 200, w.player.y);
+      const eliteHp = elite.hp;
+      const bossHp = mapBoss.hp;
+      w.pickups.push({ kind: 'xp', x: w.player.x, y: w.player.y, value: 1, pulled: false, dead: false });
+      rebuildGrid(w);
+      updateWeapons(w, 0);
+
+      expect(normal.dead).toBe(true);
+      expect(corner.dead).toBe(true);
+      expect(offScreen.dead).toBe(false);
+      expect(elite.hp).toBeLessThan(eliteHp);
+      expect(mapBoss.hp).toBeLessThan(bossHp);
+      if (id === 'fullmoon') expect(w.pickups[0].pulled).toBe(true);
+      else expect(w.pickups[0].dead).toBe(true);
+    }
+  });
+
+  it('conserva experiencia según el nivel y no baja de 40 s ni acelera con modificadores externos', () => {
+    const retainedRanges = new Map([
+      [1, [0, 0]],
+      [3, [180, 320]],
+      [5, [420, 580]],
+      [7, [670, 830]],
+      [8, [1000, 1000]],
+    ]);
+    for (const [level, [minimum, maximum]] of retainedRanges) {
+      const w = createWorld(config());
+      const ws = put(w, 'pentagram', level);
+      ws.timer = 0;
+      w.pickups = Array.from({ length: 1000 }, () => ({
+        kind: 'xp' as const,
+        x: w.player.x,
+        y: w.player.y,
+        value: 1,
+        pulled: false,
+        dead: false,
+      }));
+      rebuildGrid(w);
+      updateWeapons(w, 0);
+      const retained = w.pickups.filter((item) => !item.dead).length;
+      expect(retained).toBeGreaterThanOrEqual(minimum);
+      expect(retained).toBeLessThanOrEqual(maximum);
+    }
+
+    const w = createWorld(config());
+    const ws = put(w, 'pentagram', 1);
+    expect(ws.stats.cooldown).toBe(60);
+    ws.level = 8;
+    ws.stats = statsAt(WEAPON_BY_ID.get('pentagram')!, 8);
+    expect(ws.stats.cooldown).toBe(40);
+    expect(statsAt(WEAPON_BY_ID.get('pentagram')!, 999).cooldown).toBe(40);
+    w.player.stats.cooldown = 0.1;
+    w.player.moving = true;
+    w.config.arcana = ['tragic'];
+    ws.timer = 1;
+    updateWeapons(w, 1);
+    expect(ws.timer).toBe(40);
+    ws.timer = 40;
+    updateWeapons(w, 1);
+    expect(ws.timer).toBe(39);
+
+    const evolved = statsAt(WEAPON_BY_ID.get('fullmoon')!, 8);
+    expect(evolved.cooldown).toBe(40);
   });
 });
 

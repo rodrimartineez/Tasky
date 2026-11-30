@@ -96,9 +96,9 @@ export function spawnReaper(w: World) {
 /** Segundos entre tajos de La Muerte. Cada tajo mata (12/11/2026): ni regeneración, ni vida ni mejoras lo aguantan. */
 export const REAPER_STRIKE = { every: 0.8 };
 
-/** Tajo de guadaña: mata siempre (ignora armadura, invulnerabilidad, revivir y regeneración). Devuelve si ha golpeado. */
+/** Tajo de guadaña: ignora todas las defensas salvo la protección posterior a una resurrección. */
 export function reaperStrike(w: World, e: Enemy): boolean {
-  if (e.t1 > 0) return false;
+  if (e.t1 > 0 || (w.player.reviveTimer ?? 0) > 0) return false;
   const p = w.player;
   e.t1 = REAPER_STRIKE.every;
   const dmg = Math.ceil(Math.max(p.hp, p.stats.maxHp));

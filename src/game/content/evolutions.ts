@@ -114,8 +114,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'pentagram',
     'tome',
-    { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos de la pantalla y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
-    { damage: 650, cooldown: 25, area: 260 },
+    { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes, y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
+    { damage: 650, cooldown: 40, area: 260 },
   ),
   evolution(
     'mana',

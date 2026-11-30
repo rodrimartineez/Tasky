@@ -2,6 +2,7 @@ import type { WeaponDef, WeaponLevel, WeaponStats } from '../sim/types';
 import { EVOLUTIONS } from './evolutions';
 
 const MIN_COOLDOWN = 0.15;
+export const PENTAGRAM_COOLDOWN_MIN = 40;
 
 const L = (text: string, mods: Partial<WeaponStats>): WeaponLevel => ({ text, mods });
 const s = (stats: Partial<WeaponStats>): WeaponStats => ({ damage: 0, cooldown: 1, amount: 1, pierce: 999, area: 0, speed: 0, duration: 0, knockback: 0, ...stats });
@@ -210,19 +211,19 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'pentagram',
     name: 'Pentáculo',
-    description: 'De vez en cuando borra a los enemigos de la pantalla, y también la experiencia del suelo.',
+    description: 'Borra a los enemigos normales en pantalla y daña a élites y jefes. Al maximizarlo, conserva toda la experiencia del suelo.',
     attack: 'Limpieza de pantalla',
     icon: 'w_pentagram',
-    // Borra a los enemigos normales; a élites y jefes solo les hace `damage`. `area` = radio que abarca.
+    // `area` = radio de borrado de la experiencia del suelo.
     base: s({ damage: 300, cooldown: 60, area: 220 }),
     levels: [
       L('Se activa 5 s antes', { cooldown: -5 }),
+      L('Conserva el 25 % de la experiencia del suelo', {}),
       L('Se activa 5 s antes', { cooldown: -5 }),
+      L('+100 de daño y conserva el 50 % de la experiencia', { damage: 100 }),
       L('Se activa 5 s antes', { cooldown: -5 }),
-      L('+100 de daño a élites y jefes', { damage: 100 }),
-      L('Se activa 5 s antes', { cooldown: -5 }),
-      L('+100 de daño a élites y jefes', { damage: 100 }),
-      L('Se activa 5 s antes', { cooldown: -5 }),
+      L('+100 de daño y conserva el 75 % de la experiencia', { damage: 100 }),
+      L('Se activa 5 s antes y conserva toda la experiencia', { cooldown: -5 }),
     ],
   },
   {
@@ -587,6 +588,9 @@ export function weaponStatsAt(def: WeaponDef, level: number): WeaponStats {
     for (const key in mods) stats[key as keyof WeaponStats] += mods[key as keyof WeaponStats] ?? 0;
   }
   stats.cooldown = Math.max(MIN_COOLDOWN, stats.cooldown);
+  if (def.id === 'pentagram' || def.evolvedFrom === 'pentagram') {
+    stats.cooldown = Math.max(PENTAGRAM_COOLDOWN_MIN, stats.cooldown);
+  }
   return stats;
 }
 

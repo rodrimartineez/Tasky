@@ -34,7 +34,7 @@ export interface Stats {
   greed: number;
   critChance: number;
   critMult: number;
-  /** Veces que se puede revivir en la partida (con media vida y unos segundos de invulnerabilidad). */
+  /** Veces que se puede revivir en la partida (con media vida y 3 s de invulnerabilidad). */
   revival: number;
   /** Veces por partida que se pueden repetir las opciones de una subida de nivel. */
   rerolls: number;
@@ -315,6 +315,8 @@ export interface Player {
   moving: boolean;
   /** Segundos de invulnerabilidad tras un golpe. */
   hurtTimer: number;
+  /** Segundos de protección exclusiva tras revivir (también protege del tajo de La Muerte). */
+  reviveTimer?: number;
   /** Resurrecciones ya gastadas (recomputeStats las descuenta de las que dan las pasivas). */
   revivalsUsed?: number;
   /** Pasivas agotadas (el Tiramisú tras su última resurrección): ya no ocupan hueco ni se ofrecen, pero siguen contando para las evoluciones. */

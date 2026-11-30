@@ -1,4 +1,4 @@
-import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
+import { behaviourOf, hitFxOf, PENTAGRAM_COOLDOWN_MIN, WEAPON_BY_ID } from '../content/weapons';
 import { damageEnemy, emit, hasArcana, heal, healPlayer, HOOKS, hurtPlayer, killEnemy, near, nearestEnemy, ON_HIT, queryNear, rand } from './core';
 import { statsAt } from './upgrades';
 import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
@@ -66,11 +66,11 @@ function aimAngle(w: World, range = 150): number {
 /** Enemigos en pantalla (copia: se puede usar después de otras consultas). */
 function onScreen(w: World): Enemy[] {
   const { player } = w;
-  const count = queryNear(player.x, player.y, VIEW.hw + 20);
+  const count = queryNear(player.x, player.y, Math.hypot(VIEW.hw + 10, VIEW.hh + 10));
   const out: Enemy[] = [];
   for (let i = 0; i < count; i++) {
     const e = near[i];
-    if (Math.abs(e.y - player.y) < VIEW.hh + 10 && e.def.ai !== 'reaper') out.push(e);
+    if (Math.abs(e.x - player.x) < VIEW.hw + 10 && Math.abs(e.y - player.y) < VIEW.hh + 10 && e.def.ai !== 'reaper') out.push(e);
   }
   return out;
 }
@@ -362,8 +362,7 @@ const lightning: Fire = (w, ws, index, n) => {
 const pentagram: Fire = (w, ws, index) => {
   const { player } = w;
   const radius = ws.stats.area * player.stats.area;
-  const count = queryNear(player.x, player.y, radius);
-  const targets = near.slice(0, count);
+  const targets = onScreen(w);
   for (const e of targets) {
     if (e.elite || e.def.ai === 'boss' || e.def.ai === 'reaper') damageEnemy(w, e, ws.stats.damage, index, 0, 0);
     else if (!e.dead) {
@@ -373,10 +372,11 @@ const pentagram: Fire = (w, ws, index) => {
     }
   }
   const gather = ws.id === 'fullmoon';
+  const retainExperience = ws.level >= 8 ? 1 : Math.floor((ws.level - 1) / 2) * 0.25;
   for (const item of w.pickups) {
     if (item.kind !== 'xp' || (!gather && Math.hypot(item.x - player.x, item.y - player.y) > radius)) continue;
     if (gather) item.pulled = true;
-    else item.dead = true;
+    else if (retainExperience === 0 || rand(w) >= retainExperience) item.dead = true;
   }
   emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: tint(ws, 0xd9b8ff) });
   emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 0.5, color: 0xffffff });
@@ -971,13 +971,16 @@ export function updateWeapons(w: World, dt: number) {
         ws.burstT += def.interval;
       }
     }
+    const fixedCooldown = behaviourOf(ws.id) === 'pentagram';
     // Viento Sacro ataca el doble de a menudo mientras se camina.
-    let rate = behaviourOf(ws.id) === 'vento' && w.player.moving ? 2 : 1;
+    let rate = !fixedCooldown && behaviourOf(ws.id) === 'vento' && w.player.moving ? 2 : 1;
     // Princesa trágica: todas las armas se recargan un 50 % más rápido al moverse.
-    if (w.player.moving && hasArcana(w, 'tragic')) rate *= 1.5;
+    if (!fixedCooldown && w.player.moving && hasArcana(w, 'tragic')) rate *= 1.5;
     ws.timer -= dt * rate;
     if (ws.timer > 0) continue;
-    ws.timer += ws.stats.cooldown * (ws.id === 'sole' ? 1 : w.player.stats.cooldown);
+    ws.timer += fixedCooldown
+      ? Math.max(PENTAGRAM_COOLDOWN_MIN, ws.stats.cooldown)
+      : ws.stats.cooldown * (ws.id === 'sole' ? 1 : w.player.stats.cooldown);
     const n = amountOf(w, ws);
     if (def.interval && n > 1) {
       fire(w, ws, i, 1);
@@ -985,7 +988,7 @@ export function updateWeapons(w: World, dt: number) {
       ws.burstT = def.interval;
     } else fire(w, ws, i, n);
     // Niebla de zafiro: a veces el arma vuelve a atacar casi al instante.
-    if (hasArcana(w, 'sapphire') && rand(w) < 0.25) ws.timer = Math.min(ws.timer, 0.15);
+    if (!fixedCooldown && hasArcana(w, 'sapphire') && rand(w) < 0.25) ws.timer = Math.min(ws.timer, 0.15);
   }
   flush();
 }

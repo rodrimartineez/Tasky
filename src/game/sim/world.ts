@@ -386,12 +386,15 @@ function compact<T extends { dead: boolean }>(list: T[]) {
  */
 export function step(w: World, dt: number, moveX: number, moveY: number) {
   if (w.phase !== 'playing') return;
+  const p = w.player;
+  p.hurtTimer = p.hurtTimer <= dt + 1e-9 ? 0 : p.hurtTimer - dt;
+  const reviveTimer = p.reviveTimer ?? 0;
+  p.reviveTimer = reviveTimer <= dt + 1e-9 ? 0 : reviveTimer - dt;
   if ((w.reviveFreeze ?? 0) > 0) {
     w.reviveFreeze! -= dt;
     return;
   }
   w.time += dt;
-  const p = w.player;
 
   const length = Math.hypot(moveX, moveY);
   p.moving = length > 0.05;
@@ -404,7 +407,6 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
     p.dirX = moveX / length;
     p.dirY = moveY / length;
   }
-  p.hurtTimer -= dt;
   p.moveTime = p.moving ? (p.moveTime ?? 0) + dt : 0;
   p.healPool = Math.min(p.stats.maxHp * 0.03, (p.healPool ?? 0) + p.stats.maxHp * 0.03 * dt);
   if (p.stats.regen > 0) heal(w, p.stats.regen * dt);
@@ -448,19 +450,20 @@ HOOKS.kill = (w, weapon) => {
   recomputeStats(w);
 };
 
-/** Segundos de invulnerabilidad al revivir (cuentan una vez acabada la pausa). */
-const REVIVE_GRACE = 1;
+/** Segundos de invulnerabilidad tras revivir. */
+const REVIVE_GRACE = 3;
 /** Pausa de la simulación al revivir: da tiempo a ver la animación. */
 const REVIVE_FREEZE = 0.8;
 const REVIVE_RADIUS = 160;
 
-/** Revive con media vida, aparta a los enemigos cercanos y da un segundo de invulnerabilidad tras una breve pausa. */
+/** Revive con media vida, aparta a los enemigos cercanos y da 3 s de invulnerabilidad. */
 function revive(w: World) {
   const p = w.player;
   p.stats.revival -= 1;
   p.revivalsUsed = (p.revivalsUsed ?? 0) + 1;
   p.hp = p.stats.maxHp * 0.5;
   p.hurtTimer = REVIVE_GRACE;
+  p.reviveTimer = REVIVE_GRACE;
   w.reviveFreeze = REVIVE_FREEZE;
   // Con la segunda (última) resurrección del Tiramisú, la pasiva se agota y libera su hueco; las evoluciones ya logradas se conservan.
   const tiramisu = PASSIVE_BY_ID.get('tiramisu');

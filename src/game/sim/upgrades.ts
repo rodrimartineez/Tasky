@@ -1,6 +1,6 @@
 import { EVOLUTION_BY_WEAPON, EVOLUTIONS, passiveLevelNeeded, type EvolutionDef } from '../content/evolutions';
 import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
-import { maxLevelOf, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
+import { maxLevelOf, PENTAGRAM_COOLDOWN_MIN, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
 import { emit, heal, rand } from './core';
 import { runGold } from './difficulty';
 import { MAX_PASSIVES, MAX_WEAPONS, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
@@ -44,15 +44,18 @@ export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponSta
   const max = maxLevelOf(def.id);
   const stats = weaponStatsAt(def, Math.min(level, max));
   for (const key in carry) stats[key as keyof WeaponStats] += carry[key as keyof WeaponStats] ?? 0;
+  const fixedCooldown = def.id === 'pentagram' || def.evolvedFrom === 'pentagram';
   const extra = overLevels(def.id, level);
-  if (extra === 0) return stats;
-  stats.damage *= 1 + OVERLEVEL.damage * extra;
-  stats.area *= Math.min(OVERLEVEL.areaMax, 1 + OVERLEVEL.area * extra);
-  stats.cooldown = Math.max(Math.min(stats.cooldown, 0.15), stats.cooldown / (1 + OVERLEVEL.haste * extra));
-  stats.speed *= 1 + OVERLEVEL.speed * extra;
-  stats.duration *= 1 + OVERLEVEL.duration * extra;
-  stats.amount += Math.min(OVERLEVEL.amountMax, Math.floor(extra / OVERLEVEL.milestone));
-  if (stats.pierce < 999) stats.pierce += Math.floor(extra / OVERLEVEL.pierceEvery);
+  if (extra > 0) {
+    stats.damage *= 1 + OVERLEVEL.damage * extra;
+    stats.area *= Math.min(OVERLEVEL.areaMax, 1 + OVERLEVEL.area * extra);
+    stats.cooldown = Math.max(Math.min(stats.cooldown, 0.15), stats.cooldown / (1 + OVERLEVEL.haste * extra));
+    stats.speed *= 1 + OVERLEVEL.speed * extra;
+    stats.duration *= 1 + OVERLEVEL.duration * extra;
+    stats.amount += Math.min(OVERLEVEL.amountMax, Math.floor(extra / OVERLEVEL.milestone));
+    if (stats.pierce < 999) stats.pierce += Math.floor(extra / OVERLEVEL.pierceEvery);
+  }
+  if (fixedCooldown) stats.cooldown = Math.max(PENTAGRAM_COOLDOWN_MIN, stats.cooldown);
   return stats;
 }
 
@@ -75,7 +78,12 @@ function overlevelText(id: string, level: number): string {
   const extra = overLevels(id, level);
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const areaCapped = 1 + OVERLEVEL.area * (extra - 1) >= OVERLEVEL.areaMax;
-  const parts = [`+${pct(OVERLEVEL.damage)} de daño`, ...(areaCapped ? [] : [`+${pct(OVERLEVEL.area)} de tamaño`]), `+${pct(OVERLEVEL.haste)} de cadencia`];
+  const fixedCooldown = id === 'pentagram' || WEAPON_BY_ID.get(id)?.evolvedFrom === 'pentagram';
+  const parts = [
+    `+${pct(OVERLEVEL.damage)} de daño`,
+    ...(areaCapped ? [] : [`+${pct(OVERLEVEL.area)} de tamaño`]),
+    ...(fixedCooldown ? [] : [`+${pct(OVERLEVEL.haste)} de cadencia`]),
+  ];
   const perks: string[] = [];
   if (extra % OVERLEVEL.milestone === 0 && extra / OVERLEVEL.milestone <= OVERLEVEL.amountMax) perks.push('un proyectil más');
   if (extra % OVERLEVEL.pierceEvery === 0) perks.push('atraviesa uno más');

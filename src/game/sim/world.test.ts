@@ -3,7 +3,7 @@ import { ENEMY_BY_ID } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { WEAPONS } from '../content/weapons';
 import { botPlay } from './bot';
-import { championChance, damageScale, hpScale, RAMP, spawnEnemy, timeHpScale } from './core';
+import { championChance, damageScale, hpScale, hurtPlayer, RAMP, spawnEnemy, timeHpScale } from './core';
 import { runHp } from './difficulty';
 import { BASE_STATS, RUN_SECONDS, type RunConfig, type Stats, type World } from './types';
 import { weaponStatsAt } from './upgrades';
@@ -172,6 +172,24 @@ describe('revivir', () => {
     w.player.hp = -5;
     step(w, DT, 0, 0);
     expect(w.phase).toBe('dead');
+  });
+
+  it('la invulnerabilidad de cada resurrección dura exactamente 3 s', () => {
+    const w = createWorld(config(3, { ...BASE_STATS, revival: 1 }));
+    w.player.hp = 0;
+    step(w, DT, 0, 0);
+    expect(w.player.hurtTimer).toBe(3);
+    const hp = w.player.hp;
+    for (let i = 0; i < 179; i++) {
+      hurtPlayer(w, 10);
+      expect(w.player.hp).toBe(hp);
+      step(w, DT, 0, 0);
+    }
+    expect(w.player.hurtTimer).toBeGreaterThan(0);
+    step(w, DT, 0, 0);
+    expect(w.player.hurtTimer).toBe(0);
+    hurtPlayer(w, 10);
+    expect(w.player.hp).toBeLessThan(hp);
   });
 });
 

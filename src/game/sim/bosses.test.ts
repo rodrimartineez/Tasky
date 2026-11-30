@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CYCLE_BOSSES, CYCLE_BOSS_AT, cycleBossFor, isBossLevel } from '../content/bosses';
+import { CYCLE_BOSSES, CYCLE_BOSS_AT, cycleBossFor, isBossLevel, REAPER } from '../content/bosses';
 import { ENEMIES } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { SPRITES } from '../sprites/data';
-import { EGG, EGG_HATCH, patternsOf, spawnCycleBoss } from './bosses';
+import { EGG, EGG_HATCH, patternsOf, reaperStrike, spawnCycleBoss } from './bosses';
 import { damageEnemy, hpScale, spawnEnemy } from './core';
 import { BASE_STATS, RUN_SECONDS, TIMELINE, type RunConfig, type World } from './types';
 import { chooseUpgrade, createWorld, purgeItems, runResult, step } from './world';
@@ -163,6 +163,19 @@ describe('ataques propios de los jefes', () => {
 });
 
 describe('La Muerte', () => {
+  it('no puede atravesar la invulnerabilidad de una resurrección', () => {
+    const w = createWorld({ ...bossLevel(2), cycleBoss: undefined, stats: { ...BASE_STATS, revival: 1 } });
+    const e = spawnEnemy(w, REAPER, w.player.x + 100, w.player.y);
+    e.t1 = 0;
+    w.player.reviveTimer = 3;
+    w.player.hurtTimer = 3;
+    const hp = w.player.hp;
+
+    expect(reaperStrike(w, e)).toBe(false);
+    expect(w.player.hp).toBe(hp);
+    expect(e.t1).toBe(0);
+  });
+
   it('el primer tajo mata siempre, sin revivir y con regeneración muy alta', () => {
     const w = createWorld({ ...bossLevel(2), cycleBoss: undefined, stats: { ...BASE_STATS, maxHp: 500, revival: 2, regen: 1e6 } });
     w.time = RUN_SECONDS - 0.5;
