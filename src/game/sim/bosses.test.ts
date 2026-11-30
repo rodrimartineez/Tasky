@@ -57,7 +57,7 @@ describe('jefes de ciclo', () => {
 
   it('los jefes de escenario usan sus dos ataques sin valores inválidos', () => {
     const stageBosses = ENEMIES.filter((e) => e.ai === 'boss');
-    expect(stageBosses.map((b) => b.hp)).toEqual([15_000, 16_000, 17_000, 18_500, 20_000]);
+    expect(stageBosses.map((b) => b.hp)).toEqual([22_500, 24_000, 25_500, 27_750, 30_000]);
     for (const b of stageBosses) {
       const w = createWorld({ ...bossLevel(2, { ...BASE_STATS, maxHp: 1e12 }), cycleBoss: undefined });
       const boss = spawnEnemy(w, b, w.player.x + 120, w.player.y);
@@ -72,11 +72,11 @@ describe('jefes de ciclo', () => {
     const w = createWorld({ ...bossLevel(2), cycleBoss: undefined });
     const def = ENEMIES.find((e) => e.id === 'slime')!;
     const elite = spawnEnemy(w, def, w.player.x + 120, w.player.y, true);
-    expect(elite.maxHp).toBeCloseTo(def.hp * 15 * hpScale(w));
+    expect(elite.maxHp).toBeCloseTo(def.hp * 45 * hpScale(w));
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
-    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([48_000, 49_500, 54_000, 49_500, 52_500, 51_000, 52_500, 57_000, 54_000, 60_000]);
+    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([72_000, 74_250, 81_000, 74_250, 78_750, 76_500, 78_750, 85_500, 81_000, 90_000]);
     const w = createWorld(bossLevel(7));
     spawnCycleBoss(w);
     const boss = bossOf(w)!;

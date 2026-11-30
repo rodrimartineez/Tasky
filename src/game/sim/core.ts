@@ -141,7 +141,7 @@ export const curseOf = (w: World) => w.player.stats.curse ?? 1;
 
 export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite = false, champion = false): Enemy {
   const c = champion && !elite ? RAMP.champion : null;
-  const baseHp = elite ? def.hp * 15 : def.hp;
+  const baseHp = elite ? def.hp * 45 : def.hp;
   const hp = baseHp * hpScale(w) * curseOf(w) * (c?.hp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
