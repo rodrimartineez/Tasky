@@ -14,8 +14,6 @@ import { enemyShot } from './weapons';
  * nivel de jefe debe superarse en ~1 de cada 3 intentos (frente a ~1 de cada 2 en un nivel normal).
  */
 export const BOSS_TUNING = {
-  /** Vida sobre la de su definición. */
-  hp: 0.6,
   /** Daño de sus proyectiles y zonas respecto a su daño de contacto. */
   shot: 0.35,
   /** Segundos entre ataques en la primera vuelta. */
@@ -71,7 +69,7 @@ export function spawnCycleBoss(w: World) {
   const at = ringPoint(w);
   const e = spawnEnemy(w, def, at.x, at.y);
   const round = ref.round;
-  e.hp *= BOSS_TUNING.hp * (1 + 0.25 * round);
+  e.hp *= 1 + 0.25 * round;
   e.maxHp = e.hp;
   e.damage *= 1 + 0.1 * round;
   e.t1 = 2;

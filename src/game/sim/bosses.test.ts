@@ -3,8 +3,8 @@ import { CYCLE_BOSSES, CYCLE_BOSS_AT, cycleBossFor, isBossLevel } from '../conte
 import { ENEMIES } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { SPRITES } from '../sprites/data';
-import { EGG, EGG_HATCH, patternsOf } from './bosses';
-import { damageEnemy, spawnEnemy } from './core';
+import { EGG, EGG_HATCH, patternsOf, spawnCycleBoss } from './bosses';
+import { damageEnemy, hpScale, spawnEnemy } from './core';
 import { BASE_STATS, RUN_SECONDS, TIMELINE, type RunConfig, type World } from './types';
 import { chooseUpgrade, createWorld, purgeItems, runResult, step } from './world';
 
@@ -56,14 +56,33 @@ describe('jefes de ciclo', () => {
   });
 
   it('los jefes de escenario usan sus dos ataques sin valores inválidos', () => {
-    for (const b of ENEMIES.filter((e) => e.ai === 'boss')) {
+    const stageBosses = ENEMIES.filter((e) => e.ai === 'boss');
+    expect(stageBosses.map((b) => b.hp)).toEqual([15_000, 16_000, 17_000, 18_500, 20_000]);
+    for (const b of stageBosses) {
       const w = createWorld({ ...bossLevel(2, { ...BASE_STATS, maxHp: 1e12 }), cycleBoss: undefined });
       const boss = spawnEnemy(w, b, w.player.x + 120, w.player.y);
+      expect(boss.maxHp).toBeCloseTo(b.hp * hpScale(w));
       run(w, 20);
       expect(boss.pattern ?? 0, b.name).toBeGreaterThanOrEqual(2);
       expect([boss.x, boss.y, w.player.x, w.player.y].every(Number.isFinite), b.name).toBe(true);
     }
   }, 120_000);
+
+  it('las élites reciben su vida base reforzada, sin un multiplicador de dureza', () => {
+    const w = createWorld({ ...bossLevel(2), cycleBoss: undefined });
+    const def = ENEMIES.find((e) => e.id === 'slime')!;
+    const elite = spawnEnemy(w, def, w.player.x + 120, w.player.y, true);
+    expect(elite.maxHp).toBeCloseTo(def.hp * 15 * hpScale(w));
+  });
+
+  it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
+    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([48_000, 49_500, 54_000, 49_500, 52_500, 51_000, 52_500, 57_000, 54_000, 60_000]);
+    const w = createWorld(bossLevel(7));
+    spawnCycleBoss(w);
+    const boss = bossOf(w)!;
+    const def = CYCLE_BOSSES.find((b) => b.id === boss.def.id)!;
+    expect(boss.maxHp / (def.hp * hpScale(w))).toBeCloseTo(1);
+  });
 
   it('aparece en el minuto 20; sin vencerlo, llegar al 30 no supera el nivel', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12, might: 0.001 }));

@@ -104,12 +104,6 @@ export const RAMP = {
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
 };
-/**
- * Vida extra de los enemigos especiales sobre la escalada de la partida: los jefes (de escenario y de ciclo) ×10 y las
- * élites que sueltan cofre ×15 (17/11/2026: con ×25 la primera élite, al minuto 0:45, era casi imposible de abatir y el
- * cofre es la principal fuente de mejoras al principio).
- */
-export const TOUGHNESS = { boss: 10, elite: 15 };
 const ramp = ([a, b]: number[], m: number) => 1 + a * m + b * m * m;
 /** Multiplicador de vida por los minutos de partida (sin el del nivel). */
 export const timeHpScale = (w: World) => ramp(RAMP.hp, minutes(w));
@@ -147,7 +141,8 @@ export const curseOf = (w: World) => w.player.stats.curse ?? 1;
 
 export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite = false, champion = false): Enemy {
   const c = champion && !elite ? RAMP.champion : null;
-  const hp = def.hp * hpScale(w) * curseOf(w) * (elite ? TOUGHNESS.elite : 1) * (def.ai === 'boss' ? TOUGHNESS.boss : 1) * (c?.hp ?? 1);
+  const baseHp = elite ? def.hp * 15 : def.hp;
+  const hp = baseHp * hpScale(w) * curseOf(w) * (c?.hp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
     def,
