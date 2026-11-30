@@ -115,7 +115,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'pentagram',
     'tome',
     { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos de la pantalla y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
-    { damage: 100, cooldown: 18, area: 260 },
+    { damage: 650, cooldown: 25, area: 260 },
   ),
   evolution(
     'mana',
@@ -186,7 +186,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'quake',
     'scales',
     { id: 'sunquake', name: 'Cataclismo Solar', description: 'Ondas enormes que aturden; al llegar a su borde estallan columnas de luz.', icon: 'w_sunquake', color: 0xffe08a, interval: 0.3 },
-    { damage: 65, cooldown: 2.3, amount: 2, area: 90, duration: 0.4, knockback: 75 },
+    { damage: 75, cooldown: 2.3, amount: 2, area: 90, duration: 0.4, knockback: 75 },
   ),
   evolution(
     'vortex',

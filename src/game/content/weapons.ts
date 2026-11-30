@@ -214,14 +214,14 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Limpieza de pantalla',
     icon: 'w_pentagram',
     // Borra a los enemigos normales; a élites y jefes solo les hace `damage`. `area` = radio que abarca.
-    base: s({ damage: 30, cooldown: 60, area: 220 }),
+    base: s({ damage: 300, cooldown: 60, area: 220 }),
     levels: [
       L('Se activa 5 s antes', { cooldown: -5 }),
       L('Se activa 5 s antes', { cooldown: -5 }),
       L('Se activa 5 s antes', { cooldown: -5 }),
-      L('+30 de daño a élites y jefes', { damage: 30 }),
+      L('+100 de daño a élites y jefes', { damage: 100 }),
       L('Se activa 5 s antes', { cooldown: -5 }),
-      L('Se activa 5 s antes', { cooldown: -5 }),
+      L('+100 de daño a élites y jefes', { damage: 100 }),
       L('Se activa 5 s antes', { cooldown: -5 }),
     ],
   },
@@ -416,7 +416,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_quake',
     interval: 0.35,
     // `area` = radio final de la onda; `duration` = segundos que tarda en llegar a él. Cada onda golpea una vez a cada enemigo.
-    base: s({ damage: 20, cooldown: 2.6, area: 60, duration: 0.45, knockback: 70 }),
+    base: s({ damage: 30, cooldown: 2.6, area: 60, duration: 0.45, knockback: 70 }),
     levels: [
       L('+15 % de radio', { area: 9 }),
       L('+10 de daño', { damage: 10 }),
