@@ -5,6 +5,8 @@ import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
 import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
+import { FURY_ACTIVE, modifierOf } from '../sim/core';
+import { ECLIPSE, ELITE_TRAITS, MERCHANT, SHRINES } from '../content/variety';
 import type { Fx, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
@@ -23,6 +25,9 @@ const PROP_CELL = 56;
 const ARROW_TOP = 30;
 /** Partículas de ambiente en pantalla (estilos en sprites/grounds.ts). */
 const AMBIENT_COUNT = 28;
+/** Niebla y eclipse (variedad): radio despejado de la textura de penumbra, en px de la textura (lado `SHADE_SIZE`). */
+const SHADE_SIZE = 256;
+const SHADE_CLEAR = 52;
 
 /** Reserva de sprites: se piden en orden cada fotograma y los que sobran se ocultan. */
 class Pool {
@@ -161,6 +166,10 @@ export class Renderer {
   private ground!: TilingSprite;
   /** Velo de color del escenario (niebla, penumbra), por encima de todo lo dibujado. */
   private veil!: Sprite;
+  /** Niebla y eclipse (variedad): círculo despejado alrededor del jugador y penumbra en el resto de la pantalla. */
+  private shade = new Container();
+  private shadeHole!: Sprite;
+  private shadeEdges: Sprite[] = [];
   private groundKey = '';
   private props: Pool;
   private under: Pool;
@@ -322,7 +331,58 @@ export class Renderer {
     this.flash = new Sprite(Texture.WHITE);
     this.flash.blendMode = 'add';
     this.flash.alpha = 0;
-    this.app.stage.addChild(this.ground, this.world, this.veil, this.flash);
+    // Penumbra: degradado radial (transparente en el centro) y cuatro rectángulos opacos que cubren el resto.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SHADE_SIZE;
+    const ctx = canvas.getContext('2d')!;
+    const half = SHADE_SIZE / 2;
+    const gradient = ctx.createRadialGradient(half, half, SHADE_CLEAR, half, half, half);
+    gradient.addColorStop(0, 'rgba(255,255,255,0)');
+    gradient.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, SHADE_SIZE, SHADE_SIZE);
+    this.shadeHole = new Sprite(Texture.from(canvas));
+    this.shadeHole.anchor.set(0.5);
+    this.shadeEdges = Array.from({ length: 4 }, () => new Sprite(Texture.WHITE));
+    this.shade.addChild(this.shadeHole, ...this.shadeEdges);
+    this.shade.visible = false;
+    this.app.stage.addChild(this.ground, this.world, this.shade, this.veil, this.flash);
+  }
+
+  /**
+   * Niebla del modificador y oscuridad del eclipse: solo se ve un círculo de `radius` px del mundo alrededor del jugador
+   * (centro de la pantalla).
+   */
+  private drawShade(w: World, width: number, height: number, zoom: number) {
+    const eclipse = (w.eclipseUntil ?? 0) > w.time;
+    const fog = modifierOf(w)?.fog;
+    this.shade.visible = eclipse || !!fog;
+    if (!this.shade.visible) return;
+    const radius = Math.min(fog ?? Infinity, eclipse ? ECLIPSE.vision : Infinity) * zoom;
+    const scale = radius / SHADE_CLEAR;
+    const size = SHADE_SIZE * scale;
+    const cx = width / 2;
+    const cy = height / 2;
+    this.shadeHole.position.set(cx, cy);
+    this.shadeHole.scale.set(scale);
+    const left = cx - size / 2;
+    const top = cy - size / 2;
+    // Arriba, abajo, izquierda y derecha del degradado.
+    const rects = [
+      [0, 0, width, Math.max(0, top)],
+      [0, top + size, width, Math.max(0, height - top - size)],
+      [0, top, Math.max(0, left), size],
+      [left + size, top, Math.max(0, width - left - size), size],
+    ];
+    rects.forEach(([x, y, rw, rh], i) => {
+      const s = this.shadeEdges[i];
+      s.position.set(x, y);
+      s.width = rw;
+      s.height = rh;
+    });
+    const color = eclipse ? 0x0a0614 : 0xa8b4c4;
+    for (const s of [this.shadeHole, ...this.shadeEdges]) s.tint = color;
+    this.shade.alpha = eclipse ? 0.9 : 0.88;
   }
 
   /** Cambia el suelo al del escenario (solo se recalcula cuando cambia). */
@@ -766,6 +826,20 @@ export class Renderer {
         continue;
       }
       const lasting = kind === 'zone' || kind === 'slow';
+      if (h.enemyDamage && !armed) {
+        // Meteorito (variedad): la roca cae en diagonal sobre su aviso.
+        const rock = this.threats.next(this.tex('disc'));
+        rock.position.set(h.x + left * 40, h.y - left * 110);
+        rock.scale.set(5 / CIRCLE_RADIUS);
+        rock.tint = 0xffb05a;
+        rock.blendMode = 'add';
+        const tail = this.threats.next(this.tex('px'));
+        tail.position.set(rock.x + 8, rock.y - 22);
+        tail.rotation = Math.atan2(110, -40);
+        tail.scale.set(12, 1.6);
+        tail.tint = 0xff7a2e;
+        tail.alpha = 0.6;
+      }
       if (!lasting && !armed) {
         // Aviso de estallido: un relleno que crece desde el centro hasta el borde justo cuando estalla.
         const fill = this.under.next(this.tex('disc'));
@@ -804,6 +878,7 @@ export class Renderer {
     }
 
     this.pickups.begin();
+    this.drawShrineAndMerchant(w);
     for (const item of w.pickups) {
       if (!visible(item.x, item.y)) continue;
       const name =
@@ -850,7 +925,8 @@ export class Renderer {
       // Sombras y cabezas son copias pequeñas y oscuras de su jefe.
       const copy = e.def.id === 'clone' || e.def.id === 'head';
       // La Muerte se dibuja a ~48 px de alto, sea cual sea su sprite.
-      const size = e.def.ai === 'reaper' ? 48 / s.texture.height : e.elite ? 1.5 : e.champion ? 1.2 : copy ? 0.6 : 1;
+      const giant = e.def.ai === 'reaper' ? 1 : (modifierOf(w)?.enemySize ?? 1);
+      const size = e.def.ai === 'reaper' ? 48 / s.texture.height : (e.elite ? 1.5 : e.champion ? 1.2 : copy ? 0.6 : 1) * giant;
       // Rebote al andar (aplastar y estirar) y orientación hacia el jugador.
       const bounce = 1 + Math.sin(this.clock * 9 + e.uid) * 0.07;
       s.scale.set((p.x < e.x ? -size : size) * (2 - bounce), size * bounce);
@@ -867,6 +943,7 @@ export class Renderer {
         s.tint = 0x9fd8ff;
         s.scale.set(p.x < e.x ? -size : size, size);
       } else if ((e.chill ?? 0) > 0 && e.flash <= 0) s.tint = 0xc8b8ff;
+      if (e.trait) this.drawTrait(e, p.x, p.y);
     }
     // Jefes en su propia capa (encima de charcos, vórtices y efectos de las armas), mucho más grandes que el jugador y con
     // un aura de su color. Se apuntan sus posiciones para que los círculos grandes de las armas se atenúen sobre ellos.
@@ -918,9 +995,18 @@ export class Renderer {
         spark.alpha = 0.8;
         spark.blendMode = 'add';
       }
+      if (e.variant === 'enraged') {
+        const rage = this.bosses.next(this.tex('disc'));
+        rage.position.set(e.x, e.y - 4);
+        rage.scale.set(((e.radius + 18) * size * (0.9 + 0.1 * Math.sin(this.clock * 12))) / CIRCLE_RADIUS);
+        rage.tint = 0xff2a1a;
+        rage.alpha = 0.3;
+        rage.blendMode = 'add';
+      }
       // Un jefe que recibe daño sin parar no se vuelve blanco: conserva su sprite y solo se enrojece un poco.
       const s = this.bosses.next(this.tex(e.def.sprite));
       if (e.flash > 0) s.tint = 0xffa8a8;
+      else if (e.variant === 'enraged') s.tint = 0xffc0b0;
       s.scale.set(flip * (2 - bounce), size * bounce);
       s.position.set(e.x, e.y - 4);
       this.spotlight.push({ x: e.x, y: e.y - 4, r: (e.radius + 14) * size });
@@ -929,6 +1015,16 @@ export class Renderer {
     this.enemies.end();
 
     this.actors.begin();
+    if (FURY_ACTIVE(w) && dying === null) {
+      for (let k = 0; k < 2; k++) {
+        const flame = this.actors.next(this.tex('disc'));
+        flame.position.set(p.x, p.y - 2);
+        flame.scale.set((14 + k * 6 + Math.sin(this.clock * 14 + k) * 2) / CIRCLE_RADIUS);
+        flame.tint = k ? 0xff7a2e : 0xffd25a;
+        flame.alpha = k ? 0.3 : 0.4;
+        flame.blendMode = 'add';
+      }
+    }
     // Las partidas guardadas antes de existir los demás personajes no traen sprite: usan el del héroe base.
     const sprite = w.config.sprite ?? 'hero';
     const hero = this.actors.next(this.tex(`${sprite}_${p.moving && Math.floor(this.clock * 8) % 2 === 1 ? 1 : 0}`));
@@ -1021,7 +1117,86 @@ export class Renderer {
     this.threats.end();
 
     this.drawEffects(dt);
+    this.drawShade(w, width, height, zoom);
     this.app.render();
+  }
+
+  /** Santuario (columna de luz violeta y círculo que se llena al quedarse dentro) y mercader con su cofre. */
+  private drawShrineAndMerchant(w: World) {
+    const layer = this.pickups;
+    const shrine = w.shrine;
+    if (shrine) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3);
+      const base = layer.next(this.tex('disc'));
+      base.position.set(shrine.x, shrine.y);
+      base.scale.set(SHRINES.radius / CIRCLE_RADIUS);
+      base.tint = 0xb58cff;
+      base.alpha = 0.15 + pulse * 0.08;
+      const fill = layer.next(this.tex('disc'));
+      fill.position.set(shrine.x, shrine.y);
+      fill.scale.set((SHRINES.radius * Math.min(1, shrine.hold / SHRINES.hold)) / CIRCLE_RADIUS);
+      fill.tint = 0xe0ccff;
+      fill.alpha = 0.45;
+      fill.blendMode = 'add';
+      const rim = layer.next(this.tex('ring'));
+      rim.position.set(shrine.x, shrine.y);
+      rim.scale.set(SHRINES.radius / CIRCLE_RADIUS);
+      rim.tint = 0xd8c2ff;
+      rim.alpha = 0.6 + pulse * 0.3;
+      const column = layer.next(this.tex('px'));
+      column.position.set(shrine.x, shrine.y - 20);
+      column.scale.set(2 + pulse, 20);
+      column.tint = 0xb58cff;
+      column.alpha = 0.55;
+      column.blendMode = 'add';
+      const stone = layer.next(this.tex('px'));
+      stone.position.set(shrine.x, shrine.y - 4);
+      stone.scale.set(4, 5);
+      stone.tint = 0x4a4470;
+    }
+    const m = w.merchant;
+    if (m) {
+      const glow = layer.next(this.tex('disc'));
+      glow.position.set(m.x, m.y);
+      glow.scale.set(MERCHANT.radius / CIRCLE_RADIUS);
+      glow.tint = 0xffd25a;
+      glow.alpha = 0.15;
+      const fill = layer.next(this.tex('disc'));
+      fill.position.set(m.x, m.y);
+      fill.scale.set((MERCHANT.radius * Math.min(1, m.hold / MERCHANT.hold)) / CIRCLE_RADIUS);
+      fill.tint = 0xffe8a0;
+      fill.alpha = 0.4;
+      fill.blendMode = 'add';
+      const rim = layer.next(this.tex('ring'));
+      rim.position.set(m.x, m.y);
+      rim.scale.set(MERCHANT.radius / CIRCLE_RADIUS);
+      rim.tint = w.gold >= m.price ? 0xffd25a : 0x8d89a6;
+      rim.alpha = 0.7;
+      const chest = layer.next(this.tex('i_chest'));
+      chest.position.set(m.x, m.y - 4 + Math.sin(this.clock * 4) * 1.5);
+      for (let k = 0; k < 3; k++) {
+        const a = this.clock * 2 + (k / 3) * Math.PI * 2;
+        const coin = layer.next(this.tex('i_coin'));
+        coin.position.set(m.x + Math.cos(a) * 12, m.y - 4 + Math.sin(a) * 6);
+      }
+    }
+  }
+
+  /** Rasgo de un élite (variedad): anillo de su color y, en los acorazados, el escudo de cara al jugador. */
+  private drawTrait(e: World['enemies'][number], px: number, py: number) {
+    const color = ELITE_TRAITS[e.trait!].color;
+    const ring = this.enemies.next(this.tex('ring'));
+    ring.position.set(e.x, e.y + 2);
+    ring.scale.set((e.radius + 5) / CIRCLE_RADIUS, (e.radius + 5) * 0.55 / CIRCLE_RADIUS);
+    ring.tint = color;
+    ring.alpha = 0.6 + 0.3 * Math.sin(this.clock * 5 + e.uid);
+    if (e.trait !== 'armored') return;
+    const a = Math.atan2(py - e.y, px - e.x);
+    const shield = this.enemies.next(this.tex('px'));
+    shield.position.set(e.x + Math.cos(a) * (e.radius + 3), e.y + Math.sin(a) * (e.radius + 3));
+    shield.rotation = a + Math.PI / 2;
+    shield.scale.set(e.radius * 0.9, 1.6);
+    shield.tint = color;
   }
 
   /** Márgenes seguros actuales (solo se vuelven a medir al cambiar el tamaño de la pantalla). */
@@ -1050,8 +1225,11 @@ export class Renderer {
     const right = (width / 2 - inset.right) / zoom - margin;
     const top = (height / 2 - inset.top - ARROW_TOP) / zoom;
     const bottom = (height / 2 - inset.bottom) / zoom - margin;
-    for (const item of w.pickups) {
-      if (item.kind !== 'chest' || item.dead) continue;
+    // Cofres y, con variedad, el santuario (violeta) y el mercader (con su cofre).
+    const targets = w.pickups.filter((item) => item.kind === 'chest' && !item.dead).map((item) => ({ x: item.x, y: item.y, gold: item.value > 1 ? 0xffd25a : 0xf2a63c, icon: true }));
+    if (w.shrine) targets.push({ x: w.shrine.x, y: w.shrine.y, gold: 0xb58cff, icon: false });
+    if (w.merchant) targets.push({ x: w.merchant.x, y: w.merchant.y, gold: 0xffd25a, icon: true });
+    for (const item of targets) {
       const dx = item.x - p.x;
       const dy = item.y - p.y;
       // Punto del borde útil en la dirección del cofre; si el cofre está dentro, se ve y no lleva flecha.
@@ -1061,11 +1239,12 @@ export class Renderer {
       const pulse = 1 + Math.sin(this.clock * 6) * 0.12;
       const x = p.x + dx * k;
       const y = p.y + dy * k;
-      const gold = item.value > 1 ? 0xffd25a : 0xf2a63c;
+      const gold = item.gold;
       // Punta de flecha: dos barras en «>» apuntando al cofre, con el icono del cofre detrás.
-      const icon = this.actors.next(this.tex('i_chest'));
+      const icon = this.actors.next(this.tex(item.icon ? 'i_chest' : 'disc'));
       icon.position.set(x - Math.cos(angle) * 11, y - Math.sin(angle) * 11);
-      icon.scale.set(pulse);
+      icon.scale.set(item.icon ? pulse : (5 * pulse) / CIRCLE_RADIUS);
+      if (!item.icon) icon.tint = gold;
       for (const side of [-1, 1]) {
         const bar = this.actors.next(this.tex('px'));
         bar.position.set(x + Math.cos(angle + side * 2.4) * 4, y + Math.sin(angle + side * 2.4) * 4);

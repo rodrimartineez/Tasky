@@ -2,17 +2,15 @@ import { CYCLE_BOSS_WINDOW } from '../content/bosses';
 import { STAGE_BY_ID } from '../content/stages';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { EGG_HATCH, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
-import { championChance, curseOf, emit, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, spawnEnemy, WAVES, waveFactor } from './core';
+import { championChance, curseOf, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
 import { runDensity, survivalBonus } from './difficulty';
-import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type RunConfig, type RunResult, type World } from './types';
+import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type Phase, type RunConfig, type RunResult, type World } from './types';
 import { isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
 import { PASSIVE_BY_ID } from '../content/passives';
 import { applyChoice, applyForm, formChoices, newWeapon, openChest, recomputeStats, rollChoices, statsAt } from './upgrades';
 import { enemyShot, updateProjectiles, updateWeapons } from './weapons';
-
-/** Estado inicial de una partida. */
-/** Azar fijo por semilla que no consume el azar de la partida. */
-const seedRoll = (seed: number, salt: number) => (Math.imul((seed ^ salt) | 0, 2654435761) >>> 0) / 4294967296;
+import { FURY } from '../content/variety';
+import { initVariety, rollBossVariant, rollModifier, updateVariety, varietyDensity, withModifier } from './variety';
 
 /** Una de cada cinco partidas ofrece la mejora de eliminar, una sola vez, entre los niveles 8 y 37. */
 export const PURGE = { chance: 0.2, from: 8, span: 30 };
@@ -26,21 +24,9 @@ const purgeLevel = (seed: number) =>
  */
 export const MAP_BOSSES = { count: 4, from: 2 * 60, to: 14 * 60, pair: 0.3, pairGap: 15 };
 
-/** Azar propio de los jefes (mulberry32 a partir de la semilla): no consume el azar de la partida. */
-function bossRandom(seed: number, salt: number) {
-  let state = Math.floor(seedRoll(seed, salt) * 4294967296) | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
 export function bossSchedule(seed: number, loop = 0): number[] {
-  const roll = bossRandom(seed, 0x68e31da4 + loop * 0x1b873593);
+  const roll = seededRandom(seed, 0x68e31da4 + loop * 0x1b873593);
   const { count, from, to, pair, pairGap } = MAP_BOSSES;
   const times = Array.from({ length: count }, () => from + roll() * (to - from));
   if (roll() < pair) {
@@ -53,10 +39,13 @@ export function bossSchedule(seed: number, loop = 0): number[] {
 
 /** Segundo (real) en que aparece el jefe de nivel: al azar entre los minutos 9 y 12. */
 export const cycleBossTime = (seed: number) =>
-  CYCLE_BOSS_WINDOW.from + bossRandom(seed, 0x3c6ef372)() * (CYCLE_BOSS_WINDOW.to - CYCLE_BOSS_WINDOW.from);
+  CYCLE_BOSS_WINDOW.from + seededRandom(seed, 0x3c6ef372)() * (CYCLE_BOSS_WINDOW.to - CYCLE_BOSS_WINDOW.from);
 
-export function createWorld(config: RunConfig): World {
-  return {
+/** Estado inicial de una partida. Con `variety`, el modificador sorteado ya cambia las estadísticas iniciales. */
+export function createWorld(base: RunConfig): World {
+  const modifier = base.variety ? rollModifier(base.seed) : undefined;
+  const config = modifier ? withModifier(base, modifier) : base;
+  const w: World = {
     purgeAt: purgeLevel(config.seed),
     config,
     rngState: config.seed | 0,
@@ -97,6 +86,8 @@ export function createWorld(config: RunConfig): World {
     cycleBossAt: config.cycleBoss ? cycleBossTime(config.seed) : undefined,
     bossAlive: false,
   };
+  if (modifier) initVariety(w, modifier);
+  return w;
 }
 
 /**
@@ -123,7 +114,7 @@ function updateSpawns(w: World, dt: number) {
   const real = (w.time * TIMELINE) / 60;
   const minute = real < 30 ? real : LOOP_FROM + ((real - LOOP_FROM) % 10);
   const cap = maxEnemies(w);
-  const density = runDensity(w.config) * SPAWN_RATE * waveFactor(w) * curseOf(w);
+  const density = runDensity(w.config) * SPAWN_RATE * waveFactor(w) * curseOf(w) * varietyDensity(w);
   // Comienzo de cada oleada: anillo del último enemigo en aparecer del escenario.
   const wave = Math.floor((w.time - WAVES.from) / 60);
   if (wave >= (w.waves ?? 0) && w.time >= WAVES.from) {
@@ -166,7 +157,8 @@ function updateSpawns(w: World, dt: number) {
   while (bossDef && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
     w.bossesSpawned = (w.bossesSpawned ?? 0) + 1;
     const at = ringPoint(w);
-    spawnEnemy(w, bossDef, at.x, at.y);
+    const boss = spawnEnemy(w, bossDef, at.x, at.y);
+    if (w.config.variety) rollBossVariant(w, boss);
     w.bossAlive = true;
   }
   const offset = (w.eventLoops ?? 0) * RUN_SECONDS * TIMELINE;
@@ -218,6 +210,14 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
   let dx = player.x - e.x;
   let dy = player.y - e.y;
   let dist = Math.hypot(dx, dy) || 1;
+  // Estampida: cruza en línea recta y desaparece al alejarse (sin botín).
+  if (e.rush) {
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    if (dist > RECYCLE_DISTANCE) e.dead = true;
+    else if (dist < e.radius + PLAYER_RADIUS) hurtPlayer(w, e.damage);
+    return;
+  }
 
   if (dist > RECYCLE_DISTANCE) {
     const at = ringPoint(w);
@@ -478,7 +478,8 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   if (p.moving) {
     const scale = length > 1 ? 1 / length : 1;
     // Telarañas y burbujas de tiempo de los jefes: mitad de velocidad.
-    const slow = w.slowed ? 0.5 : 1;
+    // Furia de la racha: más rápido.
+    const slow = (w.slowed ? 0.5 : 1) * (FURY_ACTIVE(w) ? FURY.speed : 1);
     p.x += moveX * scale * p.stats.moveSpeed * slow * dt;
     p.y += moveY * scale * p.stats.moveSpeed * slow * dt;
     p.dirX = moveX / length;
@@ -498,6 +499,7 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   updateProjectiles(w, dt);
   updateHazards(w);
   updatePickups(w, dt);
+  if (w.config.variety) updateVariety(w, dt);
   compact(w.enemies);
   compact(w.projectiles);
   compact(w.pickups);
@@ -508,6 +510,8 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
     w.phase = 'dead';
     return;
   }
+  // Santuario: la partida espera a que se elija su oferta.
+  if ((w.phase as Phase) === 'shrine') return;
   // Minuto 15: llega La Muerte (salvo en el modo infinito). La partida sigue hasta que alcanza al jugador.
   if (!w.completed && w.config.mode !== 'infinite' && w.time >= RUN_SECONDS) spawnReaper(w);
   if ((w.pendingForms?.length ?? 0) > 0 || w.pendingLevels > 0) continueLevelUps(w);

@@ -166,6 +166,7 @@ export function PlayPage() {
             mode: runMode,
             arcana: cards,
             weapons,
+            variety: true,
             // Las de prueba no se registran: cada una con una semilla distinta.
             seed: started.test ? Math.floor(Math.random() * 1e9) : started.attempt,
           }),

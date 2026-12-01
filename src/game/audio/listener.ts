@@ -53,6 +53,7 @@ export class GameAudio {
     if (now.phase !== was.phase) {
       if (now.phase === 'levelup') play('levelUp');
       else if (now.phase === 'purge') play('purge');
+      else if (now.phase === 'shrine') play('reward');
       else if (now.phase === 'dead') {
         play(w.completed ? 'victory' : 'defeat');
         this.music.stop();

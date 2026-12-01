@@ -1,3 +1,5 @@
+import type { EliteTrait, RunEventKind } from '../content/variety';
+
 /**
  * Tipos de la simulación. Todo el estado de una partida es datos planos (sin clases ni referencias a la pantalla):
  * se puede ejecutar sin render (tests, simulador de economía) y serializar (reanudar partidas, Fase 4).
@@ -283,6 +285,11 @@ export interface RunConfig {
   arcana?: string[];
   /** Multiplicador del oro de la partida (estudios de equilibrio). Por defecto 1. */
   goldScale?: number;
+  /**
+   * Variedad (content/variety.ts): modificador, sucesos, santuarios, variantes de jefe, rasgos de élite y furia. Solo en
+   * las partidas reales; sin ella, la partida es la de siempre (tests y estudios de equilibrio).
+   */
+  variety?: boolean;
 }
 
 export interface WeaponState {
@@ -401,6 +408,13 @@ export interface Enemy {
   /** Jefes de ciclo: punto de destino o de referencia del ataque en curso. */
   tx?: number;
   ty?: number;
+  /** Élites (variedad): rasgo y su cronómetro. */
+  trait?: EliteTrait;
+  traitT?: number;
+  /** Jefes del escenario (variedad): enfurecido o con escolta. */
+  variant?: 'enraged' | 'escort';
+  /** Estampida: cruza en línea recta a (vx, vy) sin perseguir y desaparece al alejarse. */
+  rush?: boolean;
 }
 
 export type ProjKind =
@@ -536,6 +550,8 @@ export interface Hazard {
   x2?: number;
   y2?: number;
   color?: number;
+  /** Meteoritos (variedad): al estallar también hacen este daño a los enemigos del círculo. */
+  enemyDamage?: number;
 }
 
 export interface UpgradeChoice {
@@ -551,8 +567,8 @@ export interface UpgradeChoice {
   evolves?: string;
 }
 
-/** `purge`: eligiendo qué armas y pasivas eliminar (mejora especial). */
-export type Phase = 'playing' | 'levelup' | 'purge' | 'dead';
+/** `purge`: eligiendo qué armas y pasivas eliminar (mejora especial). `shrine`: eligiendo la oferta de un santuario. */
+export type Phase = 'playing' | 'levelup' | 'purge' | 'shrine' | 'dead';
 
 export interface World {
   config: RunConfig;
@@ -606,6 +622,29 @@ export interface World {
   slowed?: boolean;
   /** Segundo en que la última andanada de flechas empezó a tensarse (los arqueros se turnan: sim/world.ts). */
   volleyAt?: number;
+  // ── Variedad (content/variety.ts, sim/variety.ts); solo con `config.variety`.
+  /** Modificador de la partida. */
+  modifier?: string;
+  /** Sucesos sorteados (segundos reales) y cuántos han empezado. */
+  runEvents?: { at: number; kind: RunEventKind }[];
+  runEventsDone?: number;
+  /** Lluvia de meteoritos en curso: hasta cuándo y segundo del siguiente. */
+  meteorsUntil?: number;
+  meteorNext?: number;
+  /** Eclipse en curso: hasta cuándo. */
+  eclipseUntil?: number;
+  /** Mercader en el mapa: posición, hasta cuándo, precio del cofre y segundos que lleva el jugador a su lado. */
+  merchant?: { x: number; y: number; until: number; price: number; hold: number };
+  /** Santuarios: momentos sorteados, cuántos han salido, el que está en el mapa y las ofertas que se eligen. */
+  shrineTimes?: number[];
+  shrinesSpawned?: number;
+  shrine?: { x: number; y: number; until: number; hold: number };
+  shrineOffers?: string[];
+  /** Furia: barra (0–1) y segundo hasta el que dura la furia activa. */
+  fury?: number;
+  furyUntil?: number;
+  /** Aviso en pantalla (suceso, jefe enfurecido…) y hasta cuándo se muestra. */
+  notice?: { text: string; until: number };
 }
 
 export interface RunResult {

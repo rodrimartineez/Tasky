@@ -1,4 +1,5 @@
 import { ENEMY_BY_ID } from '../content/enemies';
+import { BOSS_VARIANTS, ELITE_TRAITS, FURY, MODIFIER_BY_ID, TRAITS, type EliteTrait } from '../content/variety';
 import { WEAPON_BY_ID } from '../content/weapons';
 import { runDamage, runDensity, runGold, runHp } from './difficulty';
 import { TIMELINE, type Enemy, type EnemyDef, type Fx, type PickupKind, type World } from './types';
@@ -13,6 +14,26 @@ export function rand(w: World): number {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+
+/** Azar fijo por semilla que no consume el azar de la partida. */
+export const seedRoll = (seed: number, salt: number) => (Math.imul((seed ^ salt) | 0, 2654435761) >>> 0) / 4294967296;
+
+/** Azar propio (mulberry32 a partir de la semilla y una sal): sorteos de la partida que no consumen su azar. */
+export function seededRandom(seed: number, salt: number) {
+  let state = Math.floor(seedRoll(seed, salt) * 4294967296) | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Modificador de la partida (variedad), si lo hay. */
+export const modifierOf = (w: World) => (w.modifier ? MODIFIER_BY_ID.get(w.modifier) : undefined);
+/** ¿Está activa la furia de la racha? */
+export const FURY_ACTIVE = (w: World) => (w.furyUntil ?? 0) > w.time;
 
 const FX_LIMIT = 300;
 /** Los efectos son solo visuales: si nadie los consume (sin pantalla) o hay demasiados, se descartan. */
@@ -139,10 +160,13 @@ const SPAWN_RADIUS = 310;
 /** Maldición del jugador (las partidas guardadas antes de ella no tienen el campo). */
 export const curseOf = (w: World) => w.player.stats.curse ?? 1;
 
+const TRAIT_IDS = Object.keys(ELITE_TRAITS) as EliteTrait[];
+
 export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite = false, champion = false): Enemy {
   const c = champion && !elite ? RAMP.champion : null;
+  const mod = modifierOf(w);
   const baseHp = elite ? def.hp * 45 : def.hp;
-  const hp = baseHp * hpScale(w) * curseOf(w) * (c?.hp ?? 1);
+  const hp = baseHp * hpScale(w) * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
     def,
@@ -150,9 +174,9 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
     y,
     hp,
     maxHp: hp,
-    damage: def.damage * damageScale(w) * (elite ? 1.5 : 1) * (c?.damage ?? 1),
-    speed: def.speed * speedScale(w) * (1 + (curseOf(w) - 1) / 2),
-    radius: def.radius * (elite ? 1.5 : c?.radius ?? 1),
+    damage: def.damage * damageScale(w) * (elite ? 1.5 : 1) * (c?.damage ?? 1) * (mod?.enemyDamage ?? 1),
+    speed: def.speed * speedScale(w) * (1 + (curseOf(w) - 1) / 2) * (mod?.enemySpeed ?? 1),
+    radius: def.radius * (elite ? 1.5 : c?.radius ?? 1) * (def.ai === 'boss' ? 1 : (mod?.enemySize ?? 1)),
     elite,
     ...(c ? { champion: true } : {}),
     kx: 0,
@@ -167,6 +191,11 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
     stamp: 0,
     dead: false,
   };
+  // Variedad: cada élite sale con un rasgo al azar (content/variety.ts).
+  if (elite && w.config.variety) {
+    e.trait = TRAIT_IDS[Math.floor(rand(w) * TRAIT_IDS.length)];
+    e.traitT = 1;
+  }
   w.enemies.push(e);
   return e;
 }
@@ -205,7 +234,10 @@ export function killEnemy(w: World, e: Enemy) {
     w.bossAlive = w.enemies.some((o) => !o.dead && o.def.ai === 'boss');
     if (e.def.patterns) w.cycleBoss = 2;
     dropPickup(w, 'chest', e.x + 10, e.y, 2); // valor 2 = cofre de jefe
-    dropPickup(w, 'coin', e.x - 10, e.y, (e.def.patterns ? 300 : 60) * runGold(w.config));
+    // Enfurecido: un segundo cofre de jefe y más oro.
+    const enraged = e.variant === 'enraged';
+    if (enraged) dropPickup(w, 'chest', e.x, e.y + 12, 2);
+    dropPickup(w, 'coin', e.x - 10, e.y, (e.def.patterns ? 300 : 60) * runGold(w.config) * (enraged ? BOSS_VARIANTS.enraged.gold : 1));
     emit(w, { type: 'shake', power: 6 });
   } else if (e.elite) {
     dropPickup(w, 'chest', e.x, e.y + 6, 1);
@@ -215,6 +247,14 @@ export function killEnemy(w: World, e: Enemy) {
     else if (roll > 0.996) dropPickup(w, 'heart', e.x, e.y, HEART_HEAL_FRACTION);
     else if (roll > 0.9945) dropPickup(w, 'magnet', e.x, e.y, 1);
   }
+  // Élite divisible: se parte en veteranos.
+  if (e.trait === 'splitter') {
+    for (let i = 0; i < TRAITS.splits; i++) {
+      const a = (i / TRAITS.splits) * Math.PI * 2;
+      spawnEnemy(w, e.def, e.x + Math.cos(a) * 10, e.y + Math.sin(a) * 10, false, true);
+    }
+  }
+  if (w.config.variety) gainFury(w);
   if (e.def.splitsInto && !e.elite) {
     const child = ENEMY_BY_ID.get(e.def.splitsInto);
     if (child) {
@@ -295,7 +335,10 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   const extra = ws && !secondary ? (WEAPON_BY_ID.get(ws.id)?.crit ?? 0) + (HOOKS.crit?.(w, weapon) ?? 0) : 0;
   const crit = rand(w) < stats.critChance * stats.luck + extra;
   const mult = crit && !(ws && FLAT_CRITS.has(ws.id)) ? stats.critMult : 1;
-  const dmg = Math.max(1, Math.round(base * stats.might * mult));
+  // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
+  const p = w.player;
+  const front = e.trait === 'armored' && kx * (p.x - e.x) + ky * (p.y - e.y) < 0;
+  const dmg = Math.max(1, Math.round(base * stats.might * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
   e.hp -= dmg;
   e.flash = 0.1;
   if (stats.leech > 0) {
@@ -375,7 +418,23 @@ export function hurtPlayer(w: World, amount: number) {
   let dmg = Math.max(1, Math.round(amount - p.stats.armor));
   if (shroud >= 0) dmg = Math.min(dmg, SHROUD.cap);
   p.hp -= dmg;
+  // Un golpe vacía la barra de la racha (la furia ya activa sigue).
+  if (w.fury) w.fury = 0;
   p.hurtTimer = 0.5;
   emit(w, { type: 'number', x: p.x, y: p.y - 10, value: dmg, crit: false, player: true });
   emit(w, { type: 'shake', power: 3 });
+}
+
+/**
+ * Racha (variedad): cada baja llena la barra de furia; llena, da unos segundos de furia (más daño y velocidad). Hacen
+ * falta más bajas cuanto más rápido se abate en la partida, así llega a menudo pero no sin parar.
+ */
+function gainFury(w: World) {
+  if (FURY_ACTIVE(w)) return;
+  w.fury = (w.fury ?? 0) + 1 / Math.max(FURY.kills, (FURY.seconds * w.kills) / Math.max(1, w.time));
+  if (w.fury < 1) return;
+  w.fury = 0;
+  w.furyUntil = w.time + FURY.duration;
+  w.notice = { text: '¡Furia!', until: w.time + 2 };
+  emit(w, { type: 'surge', x: w.player.x, y: w.player.y, color: 0xff7a2e, power: 2 });
 }

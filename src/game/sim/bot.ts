@@ -1,5 +1,6 @@
 import { EVOLUTIONS } from '../content/evolutions';
 import { chooseUpgrade, purgeItems, step } from './world';
+import { chooseShrine } from './variety';
 import type { Phase, UpgradeChoice, World } from './types';
 
 /**
@@ -91,7 +92,12 @@ export const firstPick = (w: World) =>
 /** Juega `seconds` segundos de partida (o hasta que termine). `pick`: cómo elige las mejoras. */
 export function botPlay(w: World, seconds: number, dt = 1 / 60, pick: (w: World) => number = botPick) {
   const until = w.time + seconds;
-  while (w.time < until && (w.phase === 'playing' || w.phase === 'levelup')) {
+  while (w.time < until && (w.phase === 'playing' || w.phase === 'levelup' || w.phase === 'shrine')) {
+    // Santuarios (partidas con variedad): el bot acepta siempre la primera oferta.
+    if (w.phase === 'shrine') {
+      chooseShrine(w, 0);
+      continue;
+    }
     if (w.phase === 'levelup') {
       // El bot nunca usa la mejora de eliminar: si es lo único que hay, la cierra sin quitar nada.
       chooseUpgrade(w, pick(w));

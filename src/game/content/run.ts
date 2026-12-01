@@ -15,6 +15,7 @@ import { withUpgrades } from './upgrades';
  *   ciclo en todas.
  * - `boost`: ayuda temporal solo para esta partida (fracciones: 0,3 = +30 %), p. ej. la ayuda de vuelta.
  * - `arcana`: arcanas y darkanas elegidas (hasta dos): cambian el personaje o las reglas de esta partida.
+ * - `variety`: modificador, sucesos, santuarios… (content/variety.ts). Lo activan las partidas de la app.
  */
 export function buildRunConfig(
   level: number,
@@ -27,6 +28,7 @@ export function buildRunConfig(
     seed = level,
     arcana = [],
     weapons,
+    variety = false,
   }: {
     boost?: { xp: number; hp: number };
     mode?: RunMode;
@@ -34,6 +36,7 @@ export function buildRunConfig(
     arcana?: string[];
     /** Armas iniciales elegidas (personajes con `pickStart`). */
     weapons?: string[];
+    variety?: boolean;
   } = {},
 ): RunConfig {
   const character = CHARACTER_BY_ID.get(characterId) ?? CHARACTERS[0];
@@ -58,5 +61,6 @@ export function buildRunConfig(
     ...(character.shieldBurst ? { shieldBurst: true } : {}),
     ...(cycleBoss ? { cycleBoss } : {}),
     ...(cards.length > 0 ? { arcana: cards } : {}),
+    ...(variety ? { variety: true } : {}),
   };
 }

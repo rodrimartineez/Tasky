@@ -2,7 +2,9 @@ import { Input } from './input/input';
 import { Renderer } from './render/renderer';
 import type { RunConfig, RunResult, UpgradeChoice, World } from './sim/types';
 import { GameAudio } from './audio/listener';
-import { inWave, timeHpScale } from './sim/core';
+import { FURY_ACTIVE, inWave, modifierOf, timeHpScale } from './sim/core';
+import { SHRINE_BY_ID, type ShrineOffer } from './content/variety';
+import { chooseShrine } from './sim/variety';
 import { banishChoice, evolutionReady, rerollChoices } from './sim/upgrades';
 import { chooseUpgrade, createWorld, migrateWorld, purgeItems, runResult, skipUpgrade, step } from './sim/world';
 
@@ -45,6 +47,13 @@ export interface Hud {
   combo: number;
   /** Escalón de la racha alcanzado (índice en `COMBO_TIERS`, −1 ninguno). */
   comboTier: number;
+  /** Variedad (content/variety.ts): modificador de la partida, aviso en curso, furia y mercader. */
+  modifier: { name: string; text: string } | null;
+  notice: string | null;
+  /** Barra de furia (0–1) y si la furia está activa. */
+  fury: number;
+  furyActive: boolean;
+  merchant: { price: number; afford: boolean } | null;
 }
 
 /** Ventana de la racha y escalones con su nombre: momentos de celebración, sin efecto en la partida. */
@@ -59,6 +68,8 @@ export const COMBO_TIERS: { at: number; name: string }[] = [
 const COMBO_COLORS = [0x7fe3ff, 0x5ee08a, 0xffc93d, 0xff9f3a, 0xff7ac3];
 const comboTierOf = (combo: number) => COMBO_TIERS.filter((t) => combo >= t.at).length - 1;
 
+const shrineOffers = (w: World) => (w.shrineOffers ?? []).map((id) => SHRINE_BY_ID.get(id)).filter((o): o is ShrineOffer => !!o);
+
 function cycleBossHud(w: World): Hud['cycleBoss'] {
   const boss = w.cycleBoss === 1 ? w.enemies.find((e) => !e.dead && e.def.patterns) : undefined;
   return boss ? { name: boss.def.name, hp: Math.max(0, boss.hp / boss.maxHp) } : null;
@@ -69,6 +80,8 @@ export interface GameCallbacks {
   onLevelUp(choices: UpgradeChoice[]): void;
   /** Se eligió la mejora de eliminar: hay que mostrar el inventario para elegir qué quitar. */
   onPurge(): void;
+  /** Santuario: la partida espera a que se elija una de sus ofertas con `shrine()`. */
+  onShrine(offers: ShrineOffer[]): void;
   /** Cofre abierto: la partida queda detenida hasta llamar a `closeChest()`. */
   onChest(rewards: UpgradeChoice[], gold: number): void;
   onPause(paused: boolean): void;
@@ -183,6 +196,9 @@ export class Game {
       } else if (w.phase === 'purge') {
         this.input.release();
         this.callbacks.onPurge();
+      } else if (w.phase === 'shrine') {
+        this.input.release();
+        this.callbacks.onShrine(shrineOffers(w));
       } else if (w.phase === 'dead') {
         // Breve pausa con la animación de muerte antes de la pantalla de resultado.
         this.input.release();
@@ -203,7 +219,7 @@ export class Game {
       this.hudTimer = HUD_INTERVAL;
       this.sendHud();
     }
-    const held = this.paused || this.chestOpen || w.phase === 'levelup' || w.phase === 'purge';
+    const held = this.paused || this.chestOpen || w.phase === 'levelup' || w.phase === 'purge' || w.phase === 'shrine';
     this.sound.frame(w, held);
     // En pausa los efectos se congelan con el resto de la escena.
     this.renderer.draw(
@@ -253,6 +269,11 @@ export class Game {
       graphics: this.renderer.kind,
       combo: this.combo,
       comboTier: comboTierOf(this.combo),
+      modifier: modifierOf(w) ? { name: modifierOf(w)!.name, text: modifierOf(w)!.text } : null,
+      notice: w.notice && w.notice.until > w.time ? w.notice.text : null,
+      fury: w.fury ?? 0,
+      furyActive: FURY_ACTIVE(w),
+      merchant: w.merchant ? { price: w.merchant.price, afford: w.gold >= w.merchant.price } : null,
     });
   }
 
@@ -275,6 +296,12 @@ export class Game {
     else if (w.phase === 'purge') this.callbacks.onPurge();
     this.announced = w.phase;
     this.sendHud();
+  }
+
+  /** Elige la oferta `index` del santuario (−1: ninguna). */
+  shrine(index: number) {
+    chooseShrine(this.world, index);
+    this.afterChoice();
   }
 
   /** Salta la subida de nivel sin elegir ninguna mejora. */

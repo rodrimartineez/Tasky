@@ -1,6 +1,7 @@
 import { CYCLE_BOSS_BY_ID, REAPER } from '../content/bosses';
 import { ENEMY_BY_ID } from '../content/enemies';
-import { emit, hurtPlayer, maxEnemies, rand, ringPoint, spawnEnemy } from './core';
+import { BOSS_VARIANTS } from '../content/variety';
+import { damageEnemy, emit, hurtPlayer, maxEnemies, near, queryNear, rand, ringPoint, spawnEnemy } from './core';
 import type { BossPattern, Enemy, EnemyDef, Hazard, World } from './types';
 import { enemyShot } from './weapons';
 
@@ -823,7 +824,9 @@ export function updateBoss(w: World, e: Enemy, dt: number, toPlayer: number): [n
   const patterns = cycle ? patternsOf(e, round) : (e.def.attacks ?? []);
   if (patterns.length === 0) return null;
   const enraged = round >= 1 && e.hp < e.maxHp * 0.5;
-  const cooldown = cycle ? Math.max(1, (BOSS_TUNING.cooldown / (1 + 0.15 * round)) * (enraged ? 0.7 : 1)) : BOSS_TUNING.stageCooldown;
+  // Jefe del escenario enfurecido (variedad): ataca más a menudo.
+  const fury = e.variant === 'enraged' ? BOSS_VARIANTS.enraged.cooldown : 1;
+  const cooldown = cycle ? Math.max(1, (BOSS_TUNING.cooldown / (1 + 0.15 * round)) * (enraged ? 0.7 : 1)) : BOSS_TUNING.stageCooldown * fury;
   const attack = ATTACKS[patterns[(e.pattern ?? 0) % patterns.length]];
   const warn = cycle ? 1 : BOSS_TUNING.stageWarn;
   const c: Ctx = { w, e, p: w.player, round, toPlayer, color: e.def.color ?? 0xffffff, dmg: e.damage * BOSS_TUNING.shot, warn };
@@ -873,6 +876,13 @@ export function updateHazards(w: World) {
       const hit = kind === 'blast' ? d < h.radius + 5 : d > (h.inner ?? 0) - 5 && d < h.radius + 5;
       if (hit) hurtPlayer(w, h.damage);
       emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius, color: 0xff5a3c });
+      // Meteoritos: también aplastan a los enemigos (daño fijo, sin el del personaje).
+      if (h.enemyDamage) {
+        const count = queryNear(h.x, h.y, h.radius);
+        const targets = near.slice(0, count);
+        for (const e of targets) if (e.def.ai !== 'boss') damageEnemy(w, e, h.enemyDamage / p.stats.might, -1, 0, 0, true);
+        emit(w, { type: 'puff', x: h.x, y: h.y, color: h.color ?? 0xff8a3c, count: 8 });
+      }
       continue;
     }
     if (w.time >= (h.until ?? h.at)) continue;

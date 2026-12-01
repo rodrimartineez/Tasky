@@ -5,6 +5,7 @@ import { PASSIVE_BY_ID } from '../../../game/content/passives';
 import { TUNA_IDS, WEAPON_BY_ID } from '../../../game/content/weapons';
 import { COMBO_TIERS, Game, SPEEDS, type Hud } from '../../../game/Game';
 import { overLevels, overTier } from '../../../game/sim/upgrades';
+import type { ShrineOffer } from '../../../game/content/variety';
 import { MAX_PASSIVES, MAX_WEAPONS, RUN_SECONDS, type RunConfig, type RunResult, type UpgradeChoice, type World } from '../../../game/sim/types';
 import { spriteDataUrl } from '../../../game/sprites/atlas';
 import { now } from '../../../core/clock';
@@ -179,6 +180,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   const [choices, setChoices] = useState<UpgradeChoice[] | null>(null);
   const [chest, setChest] = useState<{ rewards: UpgradeChoice[]; gold: number } | null>(null);
   const [purging, setPurging] = useState(false);
+  const [shrine, setShrine] = useState<ShrineOffer[] | null>(null);
   const [paused, setPaused] = useState(false);
   // Modo «Descartar»: el siguiente clic en una opción la quita para siempre.
   const [banishing, setBanishing] = useState(false);
@@ -232,6 +234,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
         },
         onLevelUp: (c) => setChoices([...c]),
         onPurge: () => setPurging(true),
+        onShrine: (offers) => setShrine([...offers]),
         onChest: (rewards, gold) => setChest({ rewards: [...rewards], gold }),
         onPause: setPaused,
         onEnd: (r) => {
@@ -288,6 +291,25 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
     setBanishing(false);
     gameRef.current?.skip();
   }, []);
+
+  /** Santuario: elige una oferta (o ninguna, −1). */
+  const pickShrine = useCallback((index: number) => {
+    play('select');
+    setShrine(null);
+    gameRef.current?.shrine(index);
+  }, []);
+
+  // Teclado en el santuario: 1–2 eligen la oferta y S lo deja sin tocar.
+  useEffect(() => {
+    if (!shrine) return;
+    const onKey = (e: KeyboardEvent) => {
+      const index = Number(e.key) - 1;
+      if (index >= 0 && index < shrine.length) pickShrine(index);
+      else if (e.key === 's' || e.key === 'S') pickShrine(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shrine, pickShrine]);
 
   const reroll = useCallback(() => {
     if (!hudRef.current?.rerolls) return;
@@ -387,6 +409,53 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
               {hud.comboTier >= 0 && <span key={hud.comboTier}>{COMBO_TIERS[hud.comboTier].name}</span>}
             </div>
           )}
+          {hud.notice && (
+            <div key={hud.notice} className={styles.notice} role="status">
+              {hud.notice}
+            </div>
+          )}
+          {hud.merchant && (
+            <div className={styles.merchant} data-afford={hud.merchant.afford} role="status">
+              <Icon name="i_chest" size={14} /> Cofre por {hud.merchant.price.toLocaleString('es-ES')} de oro
+              {hud.merchant.afford ? ' · quédate a su lado' : ' · te falta oro'}
+            </div>
+          )}
+          {hud.modifier && (
+            <div className={styles.modifier} title={hud.modifier.text}>
+              {hud.modifier.name}
+            </div>
+          )}
+          {hud.modifier && (
+            <div className={styles.fury} data-active={hud.furyActive} aria-label={hud.furyActive ? 'Furia activa' : `Racha ${Math.round(hud.fury * 100)} %`}>
+              <span>{hud.furyActive ? '¡Furia!' : 'Racha'}</span>
+              <i>
+                <b style={{ width: `${(hud.furyActive ? 1 : hud.fury) * 100}%` }} />
+              </i>
+            </div>
+          )}
+        </div>
+      )}
+
+      {shrine && !result && (
+        <div className={styles.overlay}>
+          <div className={styles.panel} role="dialog" aria-label="Santuario">
+            <h2 className={styles.title}>Santuario</h2>
+            <p className={styles.subtitle}>Cada ofrenda tiene su precio</p>
+            {shrine.map((o, i) => (
+              <button key={o.id} type="button" className={styles.choice} onClick={() => pickShrine(i)}>
+                <span className={styles.choiceBody}>
+                  <span className={styles.choiceName}>{o.name}</span>
+                  <span className={styles.choiceText}>{o.text}</span>
+                </span>
+                <kbd className={styles.key}>{i + 1}</kbd>
+              </button>
+            ))}
+            <div className={styles.tools}>
+              <button type="button" className={styles.tool} onClick={() => pickShrine(-1)}>
+                <SkipForward /> No tocar nada <kbd className={styles.key}>S</kbd>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -478,7 +547,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
         />
       )}
 
-      {paused && !chest && !choices && !purging && !result && (
+      {paused && !chest && !choices && !purging && !shrine && !result && (
         <PauseMenu
           hud={hud}
           onResume={() => gameRef.current?.setPaused(false)}

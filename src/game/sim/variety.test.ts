@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest';
+import { ENEMY_BY_ID } from '../content/enemies';
+import { WITHERED_WOODS } from '../content/stages';
+import { BOSS_VARIANTS, FURY, MODIFIER_BY_ID, MODIFIERS, RUN_EVENTS, SHRINES, TRAITS, type EliteTrait } from '../content/variety';
+import { botPlay } from './bot';
+import { damageEnemy, FURY_ACTIVE, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
+import { BASE_STATS, type RunConfig, type World } from './types';
+import { chooseShrine, rollBossVariant, rollModifier } from './variety';
+import { createWorld, step } from './world';
+
+const DT = 1 / 60;
+const config = (seed: number, variety = true): RunConfig => ({
+  seed,
+  level: 1,
+  stage: WITHERED_WOODS,
+  stats: { ...BASE_STATS, maxHp: 1e9 },
+  startingWeapon: 'spark',
+  sprite: 'hero',
+  ...(variety ? { variety: true } : {}),
+});
+const run = (w: World, seconds: number) => {
+  for (let t = 0; t < seconds; t += DT) step(w, DT, 0, 0);
+};
+const slime = () => ENEMY_BY_ID.get('slime')!;
+/** Mundo con variedad sin sucesos ni santuarios propios (cada test pone los suyos). */
+const quiet = (seed = 5) => {
+  const w = createWorld(config(seed));
+  w.runEvents = [];
+  w.shrineTimes = [];
+  w.notice = undefined;
+  return w;
+};
+
+describe('variedad: modificadores de partida', () => {
+  it('solo con la variedad activada; la misma semilla da el mismo modificador y salen todos', () => {
+    expect(createWorld(config(1, false)).modifier).toBeUndefined();
+    expect(createWorld(config(1)).modifier).toBe(rollModifier(1).id);
+    const seen = new Set(Array.from({ length: 300 }, (_, i) => createWorld(config(i * 31 + 7)).modifier));
+    expect(seen).toEqual(new Set(MODIFIERS.map((m) => m.id)));
+  });
+
+  it('cambian las estadísticas y los enemigos según su riesgo y su recompensa', () => {
+    const seedOf = (id: string) => Array.from({ length: 500 }, (_, i) => i + 1).find((s) => rollModifier(s).id === id)!;
+    const glass = createWorld(config(seedOf('glass')));
+    expect(glass.player.stats.might).toBeCloseTo(1.3);
+    expect(glass.player.hp).toBeCloseTo(1e9 * 0.7);
+    const blood = createWorld(config(seedOf('bloodmoon')));
+    const plain = createWorld({ ...config(seedOf('bloodmoon'), false) });
+    expect(spawnEnemy(blood, slime(), 0, 0).damage).toBeCloseTo(spawnEnemy(plain, slime(), 0, 0).damage * 1.3);
+    // Bendición: empieza con un cofre a los pies.
+    expect(createWorld(config(seedOf('blessing'))).pickups.some((p) => p.kind === 'chest')).toBe(true);
+    expect(MODIFIER_BY_ID.get('fog')?.fog).toBeGreaterThan(0);
+  });
+});
+
+describe('variedad: sucesos por sorpresa', () => {
+  it('cada partida sortea sucesos distintos en tramos separados entre los minutos 3 y 13', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const events = createWorld(config(seed)).runEvents!;
+      expect(events).toHaveLength(RUN_EVENTS.count);
+      expect(new Set(events.map((e) => e.kind)).size).toBe(RUN_EVENTS.count);
+      for (const e of events) expect(e.at > RUN_EVENTS.from && e.at < RUN_EVENTS.to).toBe(true);
+      expect(events.map((e) => e.at)).toEqual([...events.map((e) => e.at)].sort((a, b) => a - b));
+    }
+  });
+
+  it('lluvia de meteoritos: zonas marcadas que también aplastan a los enemigos', () => {
+    const w = quiet();
+    w.runEvents = [{ at: 0.1, kind: 'meteors' }];
+    run(w, 0.2);
+    const first = w.hazards!.find((h) => h.enemyDamage)!;
+    expect(first).toBeDefined();
+    const e = spawnEnemy(w, slime(), first.x, first.y);
+    e.speed = 0;
+    run(w, 1.5);
+    expect(e.hp < e.maxHp || e.dead).toBe(true);
+  });
+
+  it('estampida: una fila de enemigos cruza en línea recta y, si no se abate, se va sin dar botín', () => {
+    const w = quiet();
+    w.runEvents = [{ at: 0.1, kind: 'stampede' }];
+    w.player.weapons = []; // solo cuenta lo que se va solo
+    run(w, 0.2);
+    const rush = w.enemies.filter((e) => e.rush);
+    expect(rush.length).toBeGreaterThan(10);
+    const kills = w.kills;
+    run(w, 6);
+    expect(w.enemies.filter((e) => e.rush)).toHaveLength(0);
+    expect(w.kills).toBe(kills);
+  });
+
+  it('eclipse: oscuridad, más enemigos y élites con rasgo', () => {
+    const w = quiet();
+    w.runEvents = [{ at: 0.1, kind: 'eclipse' }];
+    run(w, 0.2);
+    expect(w.eclipseUntil).toBeGreaterThan(w.time);
+    const elites = w.enemies.filter((e) => e.elite);
+    expect(elites).toHaveLength(3);
+    for (const e of elites) expect(e.trait).toBeDefined();
+  });
+
+  it('mercader: quedarse a su lado con oro suficiente compra un cofre', () => {
+    const w = quiet();
+    w.runEvents = [{ at: 0.1, kind: 'merchant' }];
+    run(w, 0.2);
+    const m = w.merchant!;
+    w.gold = m.price + 50;
+    w.player.x = m.x;
+    w.player.y = m.y;
+    run(w, 1.2);
+    expect(w.merchant).toBeUndefined();
+    expect(w.gold).toBeGreaterThanOrEqual(50);
+    expect(w.chestRewards.length).toBeGreaterThan(0);
+  });
+});
+
+describe('variedad: santuarios', () => {
+  it('quedarse en su círculo detiene la partida con dos ofertas distintas; elegir aplica la oferta', () => {
+    const w = quiet();
+    w.shrineTimes = [0.1];
+    run(w, 0.2);
+    const s = w.shrine!;
+    w.player.x = s.x;
+    w.player.y = s.y;
+    run(w, SHRINES.hold + 0.1);
+    expect(w.phase).toBe('shrine');
+    expect(new Set(w.shrineOffers).size).toBe(2);
+    w.shrineOffers = ['wind', 'spring'];
+    const speed = w.player.stats.moveSpeed;
+    chooseShrine(w, 0);
+    expect(w.phase).toBe('playing');
+    expect(w.player.stats.moveSpeed).toBeCloseTo(speed * 1.2);
+    expect(w.shrine).toBeUndefined();
+  });
+
+  it('cada oferta tiene su precio', () => {
+    const offer = (id: string, prepare?: (w: World) => void) => {
+      const w = quiet();
+      prepare?.(w);
+      w.phase = 'shrine';
+      w.shrineOffers = [id];
+      chooseShrine(w, 0);
+      return w;
+    };
+    const arsenal = offer('arsenal');
+    expect(arsenal.player.weapons.length).toBe(2);
+    expect(arsenal.player.stats.maxHp).toBeCloseTo(1e9 * 0.8);
+    const cursed = offer('cursed');
+    expect(cursed.player.stats.curse).toBeCloseTo(1.15);
+    expect(cursed.chestRewards.length).toBeGreaterThan(0);
+    const offering = offer('offering', (w) => (w.gold = 1000));
+    expect(offering.gold).toBeLessThan(1000 + offering.chestGold!);
+    expect(offer('wisdom').pendingLevels).toBe(2);
+    // Saltar no cambia nada.
+    const skip = quiet();
+    skip.phase = 'shrine';
+    skip.shrineOffers = ['wisdom', 'wind'];
+    chooseShrine(skip, -1);
+    expect(skip.pendingLevels).toBe(0);
+    expect(skip.phase).toBe('playing');
+  });
+});
+
+describe('variedad: variantes de los jefes', () => {
+  it('a veces enfurecido (más rápido, ataca más y da doble cofre) o con escolta', () => {
+    const variants = new Set<string | undefined>();
+    for (let seed = 1; seed < 60; seed++) {
+      const w = quiet(seed);
+      const boss = spawnEnemy(w, ENEMY_BY_ID.get(WITHERED_WOODS.boss)!, 100, 0);
+      const speed = boss.speed;
+      const before = w.enemies.length;
+      rollBossVariant(w, boss);
+      variants.add(boss.variant);
+      if (boss.variant === 'enraged') {
+        expect(boss.speed).toBeCloseTo(speed * BOSS_VARIANTS.enraged.speed);
+        killEnemy(w, boss);
+        expect(w.pickups.filter((p) => p.kind === 'chest' && p.value === 2)).toHaveLength(2);
+      }
+      if (boss.variant === 'escort') expect(w.enemies.length - before).toBe(BOSS_VARIANTS.escort.count);
+    }
+    expect(variants).toEqual(new Set([undefined, 'enraged', 'escort']));
+  });
+});
+
+describe('variedad: rasgos de los élites', () => {
+  const elite = (trait: EliteTrait) => {
+    const w = quiet();
+    const e = spawnEnemy(w, slime(), 60, 0, true);
+    e.trait = trait;
+    e.traitT = 0;
+    e.speed = 0;
+    return { w, e };
+  };
+
+  it('todos los élites con variedad llevan un rasgo; sin ella, ninguno', () => {
+    expect(spawnEnemy(quiet(), slime(), 0, 0, true).trait).toBeDefined();
+    expect(spawnEnemy(createWorld(config(5, false)), slime(), 0, 0, true).trait).toBeUndefined();
+  });
+
+  it('acorazado: de frente apenas recibe daño; por la espalda, entero', () => {
+    const { w, e } = elite('armored');
+    w.player.stats.critChance = 0;
+    const hp = e.hp;
+    damageEnemy(w, e, 100, -1, 10, 0, true); // empujado lejos del jugador: golpe de frente
+    expect(hp - e.hp).toBe(Math.round(100 * TRAITS.armored));
+    const mid = e.hp;
+    damageEnemy(w, e, 100, -1, -10, 0, true); // empujado hacia el jugador: por la espalda
+    expect(mid - e.hp).toBe(100);
+  });
+
+  it('divisible, charcos, saltarín y sanador', () => {
+    const split = elite('splitter');
+    killEnemy(split.w, split.e);
+    expect(split.w.enemies.filter((x) => !x.dead && x.champion)).toHaveLength(TRAITS.splits);
+
+    const puddles = elite('puddles');
+    run(puddles.w, 0.1);
+    expect(puddles.w.hazards?.some((h) => h.kind === 'zone')).toBe(true);
+
+    const blink = elite('blink');
+    blink.e.x = 250;
+    run(blink.w, 0.05);
+    expect(Math.hypot(blink.e.x - blink.w.player.x, blink.e.y - blink.w.player.y)).toBeCloseTo(TRAITS.blinkDistance, 0);
+
+    const healer = elite('healer');
+    const hurt = spawnEnemy(healer.w, slime(), 70, 0);
+    hurt.speed = 0;
+    hurt.hp = hurt.maxHp * 0.5;
+    rebuildGrid(healer.w);
+    run(healer.w, 0.05);
+    expect(hurt.hp).toBeGreaterThan(hurt.maxHp * 0.5);
+  });
+});
+
+describe('variedad: rachas y furia', () => {
+  it('las bajas llenan la barra; llena, da furia (más daño); un golpe vacía la barra', () => {
+    const w = quiet();
+    w.player.stats.critChance = 0;
+    w.time = 600; // con pocas bajas en la partida, basta con el mínimo de `FURY.kills`
+    for (let i = 0; i < 10; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    expect(w.fury).toBeGreaterThan(0);
+    w.player.hurtTimer = 0;
+    hurtPlayer(w, 5);
+    expect(w.fury).toBe(0);
+    for (let i = 0; i < FURY.kills + 1 && !FURY_ACTIVE(w); i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    expect(FURY_ACTIVE(w)).toBe(true);
+    const e = spawnEnemy(w, slime(), 200, 0);
+    e.hp = e.maxHp = 1000;
+    damageEnemy(w, e, 10, -1, 0, 0, true);
+    expect(1000 - e.hp).toBe(Math.round(10 * FURY.might));
+    run(w, FURY.duration + 0.1);
+    expect(FURY_ACTIVE(w)).toBe(false);
+  });
+});
+
+describe('variedad: partida completa', () => {
+  it('el bot juega una partida con sucesos y santuarios sin errores', () => {
+    const w = createWorld(config(9));
+    // Todo pronto para no simular 13 minutos.
+    w.runEvents = w.runEvents!.map((e, i) => ({ ...e, at: 5 + i * 25 }));
+    w.shrineTimes = [10, 60];
+    botPlay(w, 100, DT);
+    expect(w.runEventsDone).toBe(RUN_EVENTS.count);
+    expect(w.shrinesSpawned).toBe(2);
+    expect(['playing', 'levelup']).toContain(w.phase);
+    expect([w.player.x, w.player.y, w.player.hp, w.gold].every(Number.isFinite)).toBe(true);
+  });
+});
