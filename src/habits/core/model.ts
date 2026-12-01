@@ -72,11 +72,6 @@ export const ledgerKindSchema = z.enum([
    * reenviar o enviar varias veces al día nunca suma dos veces los mismos pasos.
    */
   'steps',
-  /**
-   * `screen:<inicio>` — una sesión de uso del iPhone medida por el Atajo (`ingest_screen_time`; `points` = segundos), o
-   * `screen_total:<día>:<instante>` (`details.total`) — total del día fijado a mano. Ver core/screenTime.ts.
-   */
-  'screen_time',
 ]);
 const detailValue = z.union([z.string(), z.number(), z.boolean()]);
 export const ledgerEntrySchema = z.object({

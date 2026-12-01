@@ -76,12 +76,12 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'lens',
     {
       id: 'deathspiral',
-      name: 'Red de Obeliscos',
-      description: 'Siembra tres obeliscos a la vez; cada uno dispara a tres enemigos y entre los cercanos se tienden vallas de energía que queman lo que las cruza.',
-      icon: 'w_obeliskweb',
+      name: 'Carro de Runas',
+      description: 'Tres ruedas enormes que dejan un rastro de runas ardientes y, al pararse, estallan en rayos de luz.',
+      icon: 'w_runechariot',
       color: 0x8afff0,
     },
-    { damage: 36, cooldown: 2.6, amount: 3, area: 96, duration: 8, knockback: 6 },
+    { damage: 34, cooldown: 2, amount: 3, pierce: 999, area: 21, speed: 90, duration: 4, knockback: 50 },
   ),
   evolution(
     'boomerang',
@@ -125,7 +125,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'cloud',
     'lodestone',
     { id: 'plague', name: 'Brebaje Santo', description: 'Charcos que crecen y te siguen allá donde vas.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
-    { damage: 320, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
+    { damage: 256, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
   ),
   evolution(
     'ricochet',
@@ -133,11 +133,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Cuatro prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan; cada poco, sueltan un pulso de luz.',
+      description: 'Tres prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 4, area: 34, duration: 1.6, knockback: 70 },
+    { damage: 30, cooldown: 1.6, amount: 3, area: 34, duration: 1.6, knockback: 30 },
   ),
   evolution(
     'storm',
@@ -149,7 +149,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'pentagram',
     'tome',
     { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes, y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
-    { damage: 650, cooldown: 40, area: 260 },
+    { damage: 700, cooldown: 40, area: 260 },
   ),
   evolution(
     'mana',
@@ -220,7 +220,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'quake',
     'scales',
     { id: 'sunquake', name: 'Cataclismo Solar', description: 'Ondas enormes que aturden; al llegar a su borde estallan columnas de luz.', icon: 'w_sunquake', color: 0xffe08a, interval: 0.3 },
-    { damage: 75, cooldown: 2.3, amount: 2, area: 90, duration: 0.4, knockback: 75 },
+    { damage: 80, cooldown: 2.3, amount: 3, area: 90, duration: 0.4, knockback: 75 },
   ),
   evolution(
     'vortex',

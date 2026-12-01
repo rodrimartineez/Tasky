@@ -15,12 +15,6 @@ function elites(types: [string, string, string, string]): StageEvent[] {
 /** Atajos para escribir las tablas de aparición y de eventos (minutos de partida). */
 const spawn = (enemy: string, from: number, to: number, rateStart: number, rateEnd: number): SpawnRule => ({ enemy, from, to, rateStart, rateEnd });
 const ring = (minute: number, enemy: string, count: number): StageEvent => ({ at: minute * MIN, kind: 'ring', enemy, count });
-/** Jefe a los 10 y 20 minutos, y dos juntos a los 28. */
-const bosses = (enemy: string): StageEvent[] => [
-  { at: 10 * MIN, kind: 'boss', enemy, count: 1 },
-  { at: 20 * MIN, kind: 'boss', enemy, count: 1 },
-  { at: 28 * MIN, kind: 'boss', enemy, count: 2 },
-];
 const timeline = (events: StageEvent[]) => events.sort((a, b) => a.at - b.at);
 
 /** Bosque Marchito: escenario inicial. Abierto, sin obstáculos, con oleadas que crecen minuto a minuto. */
@@ -42,6 +36,7 @@ export const WITHERED_WOODS: StageDef = {
     spawn('bones', 14, 30, 1.6, 2.6),
     spawn('wisp', 22, 30, 1.8, 3),
   ],
+  boss: 'elder',
   events: timeline([
     ring(2.5, 'bat', 16),
     ring(5, 'slime', 40),
@@ -50,7 +45,6 @@ export const WITHERED_WOODS: StageDef = {
     ring(16, 'blob', 24),
     ring(22, 'bones', 50),
     ring(25, 'wisp', 60),
-    ...bosses('elder'),
     ...elites(['bones', 'shroom', 'blob', 'golem']),
   ]),
 };
@@ -74,6 +68,7 @@ export const GLOOM_BOG: StageDef = {
     spawn('leech', 12, 30, 1.4, 2.4),
     spawn('golem', 16, 30, 0.05, 0.3),
   ],
+  boss: 'bog_king',
   events: timeline([
     ring(2.5, 'bat', 16),
     ring(5, 'leech', 40),
@@ -82,7 +77,6 @@ export const GLOOM_BOG: StageDef = {
     ring(16, 'blob', 24),
     ring(22, 'leech', 60),
     ring(25, 'toad', 24),
-    ...bosses('bog_king'),
     ...elites(['toad', 'toad', 'blob', 'golem']),
   ]),
 };
@@ -106,6 +100,7 @@ export const FORGOTTEN_CRYPT: StageDef = {
     spawn('golem', 16, 30, 0.05, 0.3),
     spawn('archer', 20, 30, 0.6, 0.9),
   ],
+  boss: 'bone_lord',
   events: timeline([
     ring(2, 'rat', 60),
     ring(4.5, 'rat', 80),
@@ -115,7 +110,6 @@ export const FORGOTTEN_CRYPT: StageDef = {
     ring(18, 'archer', 16),
     ring(24, 'rat', 120),
     ring(26, 'bones', 60),
-    ...bosses('bone_lord'),
     ...elites(['bones', 'archer', 'blob', 'golem']),
   ]),
 };
@@ -138,6 +132,7 @@ export const CRYSTAL_CAVES: StageDef = {
     spawn('crystal', 14, 30, 0.6, 1),
     spawn('imp', 18, 30, 0.8, 1.4),
   ],
+  boss: 'crystal_titan',
   events: timeline([
     ring(3, 'bones', 20),
     ring(6, 'shroom', 16),
@@ -146,7 +141,6 @@ export const CRYSTAL_CAVES: StageDef = {
     ring(17, 'imp', 30),
     ring(23, 'crystal', 20),
     ring(26, 'golem', 16),
-    ...bosses('crystal_titan'),
     ...elites(['shroom', 'crystal', 'crystal', 'golem']),
   ]),
 };
@@ -172,6 +166,7 @@ export const ASH_WASTES: StageDef = {
     spawn('wisp', 20, 30, 1.6, 2.6),
     spawn('crystal', 24, 30, 0.6, 0.9),
   ],
+  boss: 'cinder_lord',
   events: timeline([
     ring(2, 'bat', 20),
     ring(4.5, 'imp', 30),
@@ -182,7 +177,6 @@ export const ASH_WASTES: StageDef = {
     ring(22, 'bones', 60),
     ring(24, 'archer', 20),
     ring(26, 'wisp', 70),
-    ...bosses('cinder_lord'),
     ...elites(['imp', 'archer', 'crystal', 'golem']),
   ]),
 };

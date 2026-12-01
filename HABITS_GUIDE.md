@@ -317,10 +317,6 @@ Reglas pedidas por el usuario el 11/11/2026. Todas las fases posteriores deben r
   se conceden siempre los puntos de habilidad según la racha, sin intentos adicionales para los de construir.
 - Los intentos se acumulan indefinidamente: no hay reinicio a las 00:00 ni se pierden por cambiar de día, cerrar la app
   o dejar de jugar. Sin intentos no se puede jugar.
-- **Tiempo de uso del móvil** (hábito especial, siempre el primero; `habits/core/screenTime.ts`): de reducir, diario,
-  límite 6 h por defecto (cambiable); no se puede borrar ni archivar. Si el día cerrado no pasa del límite: +1 intento
-  y +2.000 puntos de habilidad; un día sin datos no cuenta. Los datos llegan del Atajo de iOS
-  (`ATAJO_TIEMPO_USO_IOS.md`).
 - Implementación: `attemptsEarned` en `habits/core/economy.ts`. Se cuentan las porciones semanales netas de días
   cerrados y las recompensas de periodos cerrados del ledger. Disponibles = ganados − partidas
   empezadas (todas las modalidades).

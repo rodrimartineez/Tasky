@@ -41,7 +41,7 @@ export function stagePreviewUrl(stage: StageDef): string {
     const sprite = ENEMY_BY_ID.get(id)?.sprite;
     if (sprite) items.push({ name: sprite, x: WIDTH / 2 + Math.cos(angle) * 46, y: HEIGHT / 2 + 12 + Math.sin(angle) * 26 });
   });
-  const boss = ENEMY_BY_ID.get(stage.events.find((e) => e.kind === 'boss')?.enemy ?? '')?.sprite;
+  const boss = ENEMY_BY_ID.get(stage.boss)?.sprite;
   if (boss) items.push({ name: boss, x: WIDTH - 30, y: 40 });
   items.push({ name: 'hero_0', x: WIDTH / 2, y: HEIGHT / 2 + 12 });
   for (const item of items.sort((a, b) => a.y - b.y)) draw(item.name, item.x, item.y);

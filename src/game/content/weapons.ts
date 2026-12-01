@@ -73,23 +73,23 @@ export const WEAPONS: WeaponDef[] = [
     ],
   },
   {
-    // Id histórico «axe» (antes Hacha; rediseño completo el 01/12/2026).
+    // Id histórico «axe» (antes Hacha; rediseñada el 01/12/2026 como Obelisco Vigía y de nuevo como Rueda Rúnica).
     id: 'axe',
-    name: 'Obelisco Vigía',
-    description: 'Planta obeliscos rúnicos delante de ti que disparan rayos a todo lo que entra en su radio y estallan al apagarse.',
-    attack: 'Torre fija que vigila una zona',
-    icon: 'w_obelisk',
+    name: 'Rueda Rúnica',
+    description: 'Echa a rodar ruedas de luz hacia donde caminas: arrollan y empujan a los enemigos y rebotan en los bordes de la pantalla antes de estallar.',
+    attack: 'Ruedas que arrollan en línea recta',
+    icon: 'w_runewheel',
     color: 0x6ff2d2,
-    // `area` = radio de vigilancia; `duration` = segundos que dura cada obelisco; `amount` = obeliscos por siembra.
-    base: s({ damage: 18, cooldown: 3.2, amount: 1, area: 72, duration: 6, knockback: 4 }),
+    // `area` = radio de la rueda; `speed` = lo que rueda; `duration` = segundos que rueda antes de estallar.
+    base: s({ damage: 18, cooldown: 2.1, amount: 1, pierce: 999, area: 13, speed: 80, duration: 3, knockback: 40 }),
     levels: [
-      L('+15 % de alcance', { area: 11 }),
+      L('Ruedas un 20 % mayores', { area: 2.6 }),
       L('+6 de daño', { damage: 6 }),
-      L('Un obelisco más', { amount: 1 }),
-      L('Duran 1,5 s más', { duration: 1.5 }),
+      L('Una rueda más', { amount: 1 }),
+      L('Ruedan 0,5 s más', { duration: 0.5 }),
       L('+6 de daño', { damage: 6 }),
-      L('Un obelisco más', { amount: 1 }),
-      L('+15 % de alcance y +6 de daño', { area: 11, damage: 6 }),
+      L('Una rueda más', { amount: 1 }),
+      L('Ruedas un 20 % mayores y +6 de daño', { area: 2.6, damage: 6 }),
     ],
   },
   {
@@ -101,7 +101,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_dice',
     color: 0xfff0c8,
     // `area` = radio del estallido de un 4 (las demás caras, en proporción); `duration` = segundos de vuelo.
-    base: s({ damage: 16, cooldown: 1.6, amount: 2, area: 24, duration: 0.55, knockback: 30 }),
+    base: s({ damage: 15, cooldown: 1.6, amount: 2, area: 24, duration: 0.55, knockback: 30 }),
     levels: [
       L('Un dado más', { amount: 1 }),
       L('+6 de daño', { damage: 6 }),
@@ -174,15 +174,16 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Charco de daño',
     icon: 'w_cloud',
     interval: 0.3,
-    base: s({ damage: 11, cooldown: 3.4, area: 32, duration: 2 }),
+    // Daño −20 % el 01/12/2026 (antes 11, +10, +10, +10 y +6).
+    base: s({ damage: 9, cooldown: 3.4, area: 32, duration: 2 }),
     levels: [
       L('Un frasco más', { amount: 1 }),
-      L('+20 % de área y +10 de daño', { area: 6.4, damage: 10 }),
+      L('+20 % de área y +8 de daño', { area: 6.4, damage: 8 }),
       L('Un frasco más y duran 0,5 s más', { amount: 1, duration: 0.5 }),
-      L('+10 de daño y +20 % de área', { damage: 10, area: 6.4 }),
+      L('+8 de daño y +20 % de área', { damage: 8, area: 6.4 }),
       L('Un frasco más', { amount: 1 }),
-      L('+10 de daño y duran 0,5 s más', { damage: 10, duration: 0.5 }),
-      L('+20 % de área y +6 de daño', { area: 6.4, damage: 6 }),
+      L('+8 de daño y duran 0,5 s más', { damage: 8, duration: 0.5 }),
+      L('+20 % de área y +5 de daño', { area: 6.4, damage: 5 }),
     ],
   },
   {

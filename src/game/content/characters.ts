@@ -12,7 +12,7 @@ export interface CharacterDef {
   sprite: string;
   price: number;
   weapon: string;
-  /** Armas adicionales con las que empieza (solo los legendarios). */
+  /** Armas adicionales con las que empieza (los legendarios y el Oráculo, cuyo Laurel no hace daño). */
   bonusWeapons?: string[];
   /** Si existe, al empezar la partida se eligen `count` armas (o evoluciones) iniciales en lugar de `weapon`/`bonusWeapons`. */
   pickStart?: { count: number; from: 'weapons' | 'evolutions' };
@@ -85,6 +85,19 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'artificer',
+    name: 'Artificiera',
+    sprite: 'c_artificer',
+    price: 5_000,
+    weapon: 'firewand',
+    trait: '+15 % de daño y +10 % de área, pero −20 % de vida.',
+    apply: (s) => {
+      s.might *= 1.15;
+      s.area *= 1.1;
+      s.maxHp *= 0.8;
+    },
+  },
+  {
     id: 'gladiator',
     name: 'Gladiadora',
     sprite: 'c_gladiator',
@@ -112,6 +125,19 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'mirrorist',
+    name: 'Espejista',
+    sprite: 'c_mirrorist',
+    price: 15_000,
+    weapon: 'ricochet',
+    trait: '+2 de armadura y +15 % de duración, pero −15 % de daño.',
+    apply: (s) => {
+      s.armor += 2;
+      s.duration *= 1.15;
+      s.might *= 0.85;
+    },
+  },
+  {
     id: 'stormcaller',
     name: 'Tormentista',
     sprite: 'c_stormcaller',
@@ -121,6 +147,19 @@ export const CHARACTERS: CharacterDef[] = [
     apply: (s) => {
       s.amount += 1;
       s.maxHp *= 0.7;
+    },
+  },
+  {
+    id: 'windwalker',
+    name: 'Peregrina del Viento',
+    sprite: 'c_windwalker',
+    price: 28_000,
+    weapon: 'vento',
+    trait: '+20 % de velocidad y +10 % de área, pero −20 % de vida.',
+    apply: (s) => {
+      s.moveSpeed *= 1.2;
+      s.area *= 1.1;
+      s.maxHp *= 0.8;
     },
   },
   {
@@ -149,6 +188,19 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'champion',
+    name: 'Campeona',
+    sprite: 'c_champion',
+    price: 65_000,
+    weapon: 'victory',
+    trait: '+20 % de daño y +10 % de crítico, pero −25 % de vida.',
+    apply: (s) => {
+      s.might *= 1.2;
+      s.critChance += 0.1;
+      s.maxHp *= 0.75;
+    },
+  },
+  {
     id: 'prism',
     name: 'Prismática',
     sprite: 'c_prism',
@@ -162,6 +214,19 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'bard',
+    name: 'Juglar',
+    sprite: 'c_bard',
+    price: 100_000,
+    weapon: 'mana',
+    trait: '+25 % de duración y +20 % de suerte, pero −15 % de daño.',
+    apply: (s) => {
+      s.duration *= 1.25;
+      s.luck *= 1.2;
+      s.might *= 0.85;
+    },
+  },
+  {
     id: 'hermit',
     name: 'Ermitaño Lunar',
     sprite: 'c_hermit',
@@ -172,6 +237,19 @@ export const CHARACTERS: CharacterDef[] = [
       s.area *= 1.15;
       s.armor += 1;
       s.might *= 0.85;
+    },
+  },
+  {
+    id: 'occultist',
+    name: 'Ocultista',
+    sprite: 'c_occultist',
+    price: 150_000,
+    weapon: 'pentagram',
+    trait: '+20 % de área y +15 % de daño, pero ataca un 20 % más despacio.',
+    apply: (s) => {
+      s.area *= 1.2;
+      s.might *= 1.15;
+      s.cooldown *= 1.2;
     },
   },
   {
@@ -202,6 +280,21 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'oracle',
+    name: 'Oráculo',
+    sprite: 'c_oracle',
+    price: 260_000,
+    weapon: 'laurel',
+    // El Laurel solo protege: sin un arma que haga daño no podría ganar experiencia.
+    bonusWeapons: ['spark'],
+    trait: 'Empieza también con la Varita Mágica. Regenera +0,3 de vida por segundo y +20 % de vida, pero −20 % de daño.',
+    apply: (s) => {
+      s.regen += 0.3;
+      s.maxHp *= 1.2;
+      s.might *= 0.8;
+    },
+  },
+  {
     id: 'knight',
     name: 'Caballero del Alba',
     sprite: 'c_knight',
@@ -217,6 +310,19 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    id: 'clockmaker',
+    name: 'Relojera',
+    sprite: 'c_clockmaker',
+    price: 350_000,
+    weapon: 'clock',
+    trait: '+20 % de duración y ataca un 10 % más rápido, pero un 15 % más lenta.',
+    apply: (s) => {
+      s.duration *= 1.2;
+      s.cooldown *= 0.9;
+      s.moveSpeed *= 0.85;
+    },
+  },
+  {
     id: 'archmage',
     name: 'Archimaga',
     sprite: 'c_archmage',
@@ -229,6 +335,19 @@ export const CHARACTERS: CharacterDef[] = [
       s.duration *= 1.15;
       s.cooldown *= 0.9;
       s.maxHp *= 0.6;
+    },
+  },
+  {
+    id: 'angler',
+    name: 'Pescadora',
+    sprite: 'c_angler',
+    price: 550_000,
+    weapon: 'tuna1',
+    trait: '+40 % de oro y +15 % de velocidad de proyectiles, pero −20 % de vida.',
+    apply: (s) => {
+      s.greed *= 1.4;
+      s.projSpeed *= 1.15;
+      s.maxHp *= 0.8;
     },
   },
   // ── Legendarios: objetivos de años. Cada uno rompe una regla del juego (revivir, empezar con varias armas…).

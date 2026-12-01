@@ -139,7 +139,7 @@ describe('catálogo cerrado', () => {
       ...EVOLUTIONS.flatMap((e) => [e.def.icon, e.def.proj ?? e.def.icon]),
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...['stinger', 'obelisk', 'die', 'magma', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
+      ...['stinger', 'die', 'magma', 'rune', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
       ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
@@ -353,15 +353,18 @@ describe('mecánicas propias de las armas', () => {
     expect(side.hp).toBeLessThan(side.maxHp);
   });
 
-  it('el Obelisco Vigía se planta delante y dispara a lo que entra en su radio', () => {
+  it('la Rueda Rúnica rueda hacia donde mira el jugador, arrolla lo que pilla y empuja hacia delante', () => {
     const w = createWorld(config('axe', tough));
     w.player.weapons[0].timer = 0;
-    const near = dummy(w, w.player.x + 80, w.player.y);
-    const far = dummy(w, w.player.x - 200, w.player.y);
-    run(w, 1.5);
-    expect(w.projectiles.some((p) => p.kind === 'obelisk')).toBe(true);
-    expect(near.hp).toBeLessThan(near.maxHp);
-    expect(far.hp).toBe(far.maxHp);
+    const ahead = dummy(w, w.player.x + 60, w.player.y + 4);
+    const behind = dummy(w, w.player.x - 60, w.player.y + 4);
+    ahead.def = { ...ahead.def, knockResist: 0 };
+    const x0 = ahead.x;
+    run(w, 1.2);
+    expect(w.projectiles.some((p) => p.kind === 'wheel')).toBe(true);
+    expect(ahead.hp).toBeLessThan(ahead.maxHp);
+    expect(ahead.x).toBeGreaterThan(x0);
+    expect(behind.hp).toBe(behind.maxHp);
   });
 
   it('los Dados del Destino caen sobre un enemigo y sacan una cara del 1 al 6', () => {
@@ -655,6 +658,7 @@ describe('equilibrio de builds (daño)', () => {
     ws.stats = statsAt(def, ws.level);
     w.time = 300;
     w.nextEvent = WITHERED_WOODS.events.length;
+    w.bossesSpawned = w.bossTimes!.length;
     while (w.time < 390 && w.phase !== 'dead') {
       if (w.phase === 'levelup') {
         w.pendingLevels = 0;

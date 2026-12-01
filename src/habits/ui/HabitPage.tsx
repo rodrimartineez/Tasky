@@ -9,8 +9,6 @@ import { SHIELD_EVERY } from '../core/rewards';
 import { useHabits } from '../state/store';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
-import { ScreenTimeCard } from './ScreenTimeCard';
-import { isScreenHabit } from '../core/screenTime';
 import { FlameIcon, ShieldIcon, SwordIcon } from './icons';
 import { useHabitViews, withUnit } from './view';
 import styles from './HabitPage.module.css';
@@ -34,8 +32,6 @@ export function HabitPage() {
   const closed = results.filter((r) => r.closed);
   const metCount = closed.filter((r) => r.met).length;
   const unitWord = habit.period === 'daily' ? 'días' : 'semanas';
-  // El hábito de tiempo de uso es permanente: sin menú (solo se cambia su límite desde su tarjeta).
-  const special = isScreenHabit(habit.id);
 
   const items: MenuItem[] = [
     { label: 'Editar', icon: <Pencil />, onSelect: () => setEditing(true) },
@@ -51,7 +47,7 @@ export function HabitPage() {
         <Link to="/habits" className={styles.back}>
           <ArrowLeft /> Hábitos
         </Link>
-        {!special && <Menu label="Acciones del hábito" trigger={<Ellipsis />} items={items} triggerClassName={styles.menu} />}
+        <Menu label="Acciones del hábito" trigger={<Ellipsis />} items={items} triggerClassName={styles.menu} />
       </div>
 
       <header className={styles.header}>
@@ -64,7 +60,7 @@ export function HabitPage() {
         {archived && <p className={styles.archived}>Archivado: no se registra ni da intentos hasta que lo restaures.</p>}
       </header>
 
-      {special ? <ScreenTimeCard view={view} linked={false} /> : <HabitCard view={view} />}
+      <HabitCard view={view} />
 
       <div className={styles.stats}>
         <Stat label="Racha actual" value={streak} unit={unitWord} icon={<FlameIcon size={16} />} />

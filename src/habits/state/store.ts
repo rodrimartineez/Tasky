@@ -18,7 +18,6 @@ import {
   type HabitPatch,
 } from '../core/habits';
 import { comebackFor, type Comeback } from '../core/comeback';
-import { ensureScreenHabit, setScreenTotal } from '../core/screenTime';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
   buyUpgrade,
@@ -69,8 +68,6 @@ interface HabitsState {
   reorderHabits(orderedIds: string[]): void;
   deleteHabit(id: string): void;
   log(id: string, direction: 1 | -1): void;
-  /** Fija a mano el tiempo de uso del móvil de hoy (minutos). */
-  setScreenTotal(minutes: number): void;
 
   // Juego (lanzan EconomyError con un mensaje para el usuario si no se puede).
   buyUpgrade(id: string): void;
@@ -179,10 +176,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
       try {
         const loaded = parseHabitsData(await s.load(), now());
         set({ status: 'ready', data: loaded });
-        commit((d) => {
-          const withProfile = ensureProfile(d, deviceTimeZone(), todayIn(d));
-          return ensureScreenHabit(withProfile, todayIn(withProfile));
-        });
+        commit((d) => ensureProfile(d, deviceTimeZone(), todayIn(d)));
       } catch (e) {
         console.error(e);
         // Sin estado 'ready' no se guarda nada: el archivo existente nunca se sobrescribe.
@@ -210,8 +204,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
 
     clearLocalData() {
       if (get().status !== 'ready') return;
-      const fresh = ensureProfile(emptyHabitsData(), deviceTimeZone(), todayIn(emptyHabitsData()));
-      const data = ensureScreenHabit(fresh, todayIn(fresh));
+      const data = ensureProfile(emptyHabitsData(), deviceTimeZone(), todayIn(emptyHabitsData()));
       set({ data });
       persist(data);
     },
@@ -226,7 +219,6 @@ export const useHabits = create<HabitsState>()((set, get) => {
     reorderHabits: (orderedIds) => commit((d) => reorderHabits(d, orderedIds, now())),
     deleteHabit: (id) => commit((d) => deleteHabit(d, id, now())),
     log: (id, direction) => commit((d) => logHabit(d, id, direction, newId(), now(), todayIn(d))),
-    setScreenTotal: (minutes) => commit((d) => setScreenTotal(d, todayIn(d), minutes, now())),
 
     buyUpgrade: (id) => {
       if (get().testMode) {

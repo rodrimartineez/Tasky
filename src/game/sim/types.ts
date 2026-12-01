@@ -240,7 +240,7 @@ export interface SpawnRule {
 export interface StageEvent {
   /** Segundo de la partida en el que ocurre. */
   at: number;
-  kind: 'ring' | 'elite' | 'boss';
+  kind: 'ring' | 'elite';
   enemy: string;
   count: number;
 }
@@ -254,6 +254,8 @@ export interface StageDef {
   ground: string;
   props: string[];
   spawns: SpawnRule[];
+  /** Jefe del escenario: aparece `MAP_BOSSES.count` veces por partida en momentos al azar (sim/world.ts). */
+  boss: string;
   events: StageEvent[];
 }
 
@@ -435,8 +437,8 @@ export type ProjKind =
   | 'hand'
   /** Aguijón de Ámbar: recto (o buscando presa en la Colmena) y se clava en el primer enemigo que toca. */
   | 'sting'
-  /** Obelisco Vigía: fijo en el suelo, lanza rayos a lo que entra en su radio (`orbitR`). */
-  | 'obelisk'
+  /** Rueda Rúnica: rueda en línea recta, rebota en los bordes y arrolla lo que pilla (`orbitR` = giro de la rueda). */
+  | 'wheel'
   /** Dado del Destino: vuela en arco de (sx, sy) a (tx, ty) y, al caer, saca una cara (`orbitR`, 1–6). */
   | 'die'
   /** Chispa del Reguero de Pólvora: recorre `path` (x, y, …) haciendo estallar cada grano. */
@@ -582,6 +584,13 @@ export interface World {
   /** Acumuladores de aparición por regla y siguiente evento del escenario. */
   spawnAcc: number[];
   nextEvent: number;
+  /**
+   * Segundos (reales) en que aparecen los jefes del escenario, cuántos han salido ya y el segundo del jefe de nivel. Se
+   * sortean en cada partida (sim/world.ts `bossSchedule`).
+   */
+  bossTimes?: number[];
+  bossesSpawned?: number;
+  cycleBossAt?: number;
   bossAlive: boolean;
   /** Se llegó al minuto 15 (en modo normal o reflejo): ha aparecido La Muerte. */
   completed?: boolean;

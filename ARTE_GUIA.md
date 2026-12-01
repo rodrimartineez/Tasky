@@ -50,7 +50,7 @@ contraste), sin copiar personajes, enemigos ni arte de ningún juego existente.
 |---|---|---|
 | Fuego | `F` `o` `y` `h` `R` | Reguero de Pólvora, Llamas de Hechizografía |
 | Rayo | `y` `h` `w` `u` | Anillo Relámpago, Reloj de Escarcha, Fasor, Égida Espejo |
-| Arcano | `p` `P` `m` `x` `c` | Varita Mágica, Biblia del Rey, Agua Bendita, Obelisco Vigía, Pentáculo, Canción de Maná, formas del atún |
+| Arcano | `p` `P` `m` `x` `c` | Varita Mágica, Biblia del Rey, Agua Bendita, Rueda Rúnica, Pentáculo, Canción de Maná, formas del atún |
 | Veneno | `l` `g` `G` `v` | Ajo, Rayo Sobrenatural, Aguijones de Ámbar |
 | Acero | `W` `s` `S` `L` `b` | Látigo, Dados del Destino, Viento Sacro, Espada de la Victoria, Munición Espantosa, Atún Insuperable |
 

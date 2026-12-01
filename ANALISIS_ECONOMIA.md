@@ -238,14 +238,16 @@ que se puede comprar cada uno **comprándolo todo en orden** (modelo de ingresos
 | Cripta Olvidada (escenario) | 25.000 | ~85 | ~76 | ~390 |
 | Cavernas de Cristal (escenario) | 75.000 | ~160 | ~145 | ~3,5 años |
 | Páramo de Ceniza (escenario) | 150.000 | ~270 | ~240 | ~9 años |
-| Archimaga (último normal) | 400.000 | ~480 | ~430 | — |
+| Archimaga | 400.000 | ~480 | ~430 | — |
+| Pescadora (último normal) | 550.000 | — | — | — |
 | Fénix Renacido (legendario) | 750.000 | ~590 | ~530 | — |
 | Coleccionista (legendario) | 1.500.000 | ~760 | ~685 | — |
 | Cronomante (legendario) | 4.000.000 | ~3 años | ~2,75 años | — |
 | **Sol Eterno (legendario)** | **10.000.000** | **~4,8 años** | **~4,3 años** | — |
 
-Precios intermedios de personajes: 2.600 · 9.000 · 12.000 · 19.000 · 40.000 · 50.000 · 85.000 · 120.000 · 190.000 ·
-230.000 · 300.000.
+Precios intermedios de personajes: 2.600 · 5.000 · 9.000 · 12.000 · 15.000 · 19.000 · 28.000 · 40.000 · 50.000 ·
+65.000 · 85.000 · 100.000 · 120.000 · 150.000 · 190.000 · 230.000 · 260.000 · 300.000 · 350.000 · 400.000 · 550.000
+(desde el 01/12/2026 hay un personaje normal por cada arma).
 
 Lectura:
 - **Siempre hay un objetivo**: el último legendario queda a más de 4 años y, entre medias, cada desbloqueo está a

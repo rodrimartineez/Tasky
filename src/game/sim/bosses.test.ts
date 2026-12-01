@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CYCLE_BOSSES, CYCLE_BOSS_AT, cycleBossFor, isBossLevel, REAPER } from '../content/bosses';
+import { CYCLE_BOSSES, CYCLE_BOSS_WINDOW, cycleBossFor, isBossLevel, REAPER } from '../content/bosses';
 import { ENEMIES } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { SPRITES } from '../sprites/data';
 import { EGG, EGG_HATCH, patternsOf, reaperStrike, spawnCycleBoss } from './bosses';
 import { damageEnemy, hpScale, spawnEnemy } from './core';
-import { BASE_STATS, RUN_SECONDS, TIMELINE, type RunConfig, type World } from './types';
-import { chooseUpgrade, createWorld, purgeItems, runResult, step } from './world';
+import { BASE_STATS, RUN_SECONDS, type RunConfig, type World } from './types';
+import { bossSchedule, chooseUpgrade, createWorld, MAP_BOSSES, migrateWorld, purgeItems, runResult, step } from './world';
 
 const DT = 1 / 60;
 const run = (w: World, seconds: number) => {
@@ -84,9 +84,9 @@ describe('jefes de ciclo', () => {
     expect(boss.maxHp / (def.hp * hpScale(w))).toBeCloseTo(1);
   });
 
-  it('aparece en el minuto 20; sin vencerlo, llegar al 30 no supera el nivel', () => {
+  it('aparece en su momento sorteado; sin vencerlo, llegar al final no supera el nivel', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12, might: 0.001 }));
-    w.time = CYCLE_BOSS_AT / TIMELINE - 1;
+    w.time = w.cycleBossAt! - 1;
     run(w, 3);
     expect(w.cycleBoss).toBe(1);
     expect(bossOf(w)).toBeDefined();
@@ -97,7 +97,7 @@ describe('jefes de ciclo', () => {
 
   it('venciéndolo y llegando al 30, el nivel queda superado', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12 }));
-    w.time = CYCLE_BOSS_AT / TIMELINE - 1;
+    w.time = w.cycleBossAt! - 1;
     run(w, 2);
     damageEnemy(w, bossOf(w)!, 1e15, 0, 0, 0);
     expect(w.cycleBoss).toBe(2);
@@ -110,7 +110,7 @@ describe('jefes de ciclo', () => {
     const first = createWorld(bossLevel(7));
     const third = createWorld({ ...bossLevel(7), cycleBoss: { id: cycleBossFor(7)!.id, round: 2 } });
     for (const w of [first, third]) {
-      w.time = CYCLE_BOSS_AT / TIMELINE - 1;
+      w.time = w.cycleBossAt! - 1;
       run(w, 2);
     }
     const a = bossOf(first)!;
@@ -123,7 +123,7 @@ describe('jefes de ciclo', () => {
     for (let i = 0; i < 30; i++) {
       const level = (i + 1) * 7;
       const w = createWorld(bossLevel(level, { ...BASE_STATS, maxHp: 1e12 }));
-      w.time = CYCLE_BOSS_AT / TIMELINE - 1;
+      w.time = w.cycleBossAt! - 1;
       run(w, 45);
       const boss = bossOf(w);
       expect(boss, `nivel ${level}`).toBeDefined();
@@ -138,7 +138,7 @@ describe('ataques propios de los jefes', () => {
     const spawned = new Set<string>();
     for (let k = 1; k <= 20; k++) {
       const w = createWorld(bossLevel(7 * k, { ...BASE_STATS, maxHp: 1e12 }));
-      w.time = CYCLE_BOSS_AT / TIMELINE - 1;
+      w.time = w.cycleBossAt! - 1;
       for (let s = 0; s < 45 && w.phase !== 'dead'; s++) {
         run(w, 1);
         for (const h of w.hazards ?? []) kinds.add(h.kind ?? 'blast');
@@ -182,5 +182,62 @@ describe('La Muerte', () => {
     for (let i = 0; i < 60 / DT && w.phase !== 'dead'; i++) step(w, DT, 0, 0);
     expect(w.phase).toBe('dead');
     expect(runResult(w).won).toBe(true);
+  });
+});
+
+describe('apariciones de los jefes al azar', () => {
+  const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 1);
+
+  it('siempre salen 4 jefes del escenario entre los minutos 2 y 14, sin un patrón fijo', () => {
+    const schedules = seeds.map((seed) => bossSchedule(seed));
+    for (const times of schedules) {
+      expect(times).toHaveLength(MAP_BOSSES.count);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      for (const t of times) expect(t >= 2 * 60 && t <= 14 * 60, `${t}`).toBe(true);
+    }
+    // Cada partida es distinta, y hay de todo: jefes casi a la vez y jefes muy separados.
+    expect(new Set(schedules.map((t) => t.map(Math.round).join())).size).toBe(seeds.length);
+    const gaps = schedules.map((t) => Math.min(...t.slice(1).map((x, i) => x - t[i])));
+    expect(gaps.some((g) => g < 15)).toBe(true);
+    expect(gaps.some((g) => g > 90)).toBe(true);
+    // La misma semilla repite los mismos momentos (partidas reproducibles).
+    expect(bossSchedule(42)).toEqual(bossSchedule(42));
+  });
+
+  it('en la partida aparecen los 4 jefes en sus momentos', () => {
+    const w = createWorld({ ...bossLevel(1, { ...BASE_STATS, maxHp: 1e12 }), seed: 11 });
+    const times = w.bossTimes!;
+    let seen = 0;
+    while (w.time < 14 * 60 + 2) {
+      if (w.phase === 'levelup') chooseUpgrade(w, 0);
+      run(w, 1);
+      const expected = times.filter((t) => t <= w.time).length;
+      expect(w.bossesSpawned).toBe(expected);
+      seen = expected;
+    }
+    expect(seen).toBe(4);
+  }, 120_000);
+
+  it('el jefe de nivel aparece entre los minutos 9 y 12, en un momento distinto cada partida', () => {
+    const times = seeds.map((seed) => createWorld({ ...bossLevel(7), seed }).cycleBossAt!);
+    for (const t of times) expect(t >= CYCLE_BOSS_WINDOW.from && t <= CYCLE_BOSS_WINDOW.to, `${t}`).toBe(true);
+    expect(new Set(times.map(Math.round)).size).toBeGreaterThan(100);
+    expect(createWorld(bossLevel(1)).cycleBossAt).toBeUndefined();
+  });
+
+  it('una partida guardada con los jefes en las tablas se adapta sin repetir los que ya salieron', () => {
+    const w = createWorld(bossLevel(7));
+    const old = JSON.parse(JSON.stringify(w)) as World;
+    // Así se guardaba antes: sin sorteo y con los jefes como eventos del escenario.
+    delete old.bossTimes;
+    delete old.bossesSpawned;
+    delete old.cycleBossAt;
+    old.time = 13 * 60;
+    old.config = { ...old.config, stage: { ...WITHERED_WOODS, events: [...WITHERED_WOODS.events, { at: 1680, kind: 'elite', enemy: 'elder', count: 2 }] } };
+    const m = migrateWorld(old);
+    expect(m.config.stage).toBe(WITHERED_WOODS);
+    expect(m.nextEvent).toBe(WITHERED_WOODS.events.filter((e) => e.at <= 13 * 60 * 2).length);
+    expect(m.bossesSpawned).toBe(m.bossTimes!.filter((t) => t <= 13 * 60).length);
+    expect(m.cycleBossAt).toBeGreaterThanOrEqual(13 * 60);
   });
 });

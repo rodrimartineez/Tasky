@@ -15,18 +15,19 @@ const finite = (w: World) =>
   [w.player.x, w.player.y, w.player.hp, w.gold, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
 
 describe('contenido', () => {
-  it('hay 16 personajes y 4 legendarios con precios crecientes, armas y sprites que existen', () => {
-    expect(CHARACTERS).toHaveLength(20);
+  it('hay un personaje por arma (25) y 4 legendarios con precios crecientes, armas y sprites que existen', () => {
+    expect(CHARACTERS).toHaveLength(29);
     expect(CHARACTERS.filter((c) => c.legendary)).toHaveLength(4);
     expect(CHARACTERS[0].price).toBe(0);
     const prices = CHARACTERS.map((c) => c.price);
     expect(prices.every((p, i) => i === 0 || p > prices[i - 1])).toBe(true);
     expect(prices.at(-1)).toBe(10_000_000);
-    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(20);
-    expect(new Set(CHARACTERS.map((c) => c.sprite)).size).toBe(20);
+    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(29);
+    expect(new Set(CHARACTERS.map((c) => c.sprite)).size).toBe(29);
     // Cada personaje normal empieza con un arma distinta (los legendarios quedan fuera de esta regla).
     const normal = CHARACTERS.filter((c) => !c.legendary).map((c) => c.weapon);
     expect(new Set(normal).size).toBe(normal.length);
+    expect(new Set(normal)).toEqual(new Set(WEAPONS.map((w) => w.id)));
     for (const c of CHARACTERS) {
       for (const w of [c.weapon, ...(c.bonusWeapons ?? [])]) expect(WEAPON_BY_ID.has(w), `${c.name}: arma ${w}`).toBe(true);
       expect(SPRITES[`${c.sprite}_0`], `${c.name}: fotograma 0`).toBeDefined();
@@ -62,8 +63,7 @@ describe('contenido', () => {
     for (const stage of STAGES) {
       for (const name of stage.props) expect(SPRITES[name], `${stage.name}: ${name}`).toBeDefined();
       for (const rule of stage.spawns) expect(ENEMY_BY_ID.has(rule.enemy), `${stage.name}: ${rule.enemy}`).toBe(true);
-      const bosses = stage.events.filter((e) => e.kind === 'boss');
-      expect(bosses.map((e) => e.at)).toEqual([600, 1200, 1680]);
+      expect(ENEMY_BY_ID.get(stage.boss)?.ai, `${stage.name}: jefe ${stage.boss}`).toBe('boss');
       for (const event of stage.events) expect(ENEMY_BY_ID.has(event.enemy), `${stage.name}: ${event.enemy}`).toBe(true);
       expect(stage.events.map((e) => e.at)).toEqual([...stage.events.map((e) => e.at)].sort((a, b) => a - b));
     }

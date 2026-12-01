@@ -1,4 +1,5 @@
-import { CYCLE_BOSS_AT } from '../content/bosses';
+import { CYCLE_BOSS_WINDOW } from '../content/bosses';
+import { STAGE_BY_ID } from '../content/stages';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { EGG_HATCH, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
 import { championChance, curseOf, emit, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, spawnEnemy, WAVES, waveFactor } from './core';
@@ -17,6 +18,42 @@ const seedRoll = (seed: number, salt: number) => (Math.imul((seed ^ salt) | 0, 2
 export const PURGE = { chance: 0.2, from: 8, span: 30 };
 const purgeLevel = (seed: number) =>
   seedRoll(seed, 0x5bd1e995) < PURGE.chance ? PURGE.from + Math.floor(seedRoll(seed, 0x27d4eb2f) * PURGE.span) : undefined;
+
+/**
+ * Jefes del escenario: `count` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
+ * `to`. Sin patrón fijo: pueden salir separados, casi seguidos o varios a la vez; en una fracción `pair` de las partidas,
+ * además, dos de ellos llegan juntos a propósito (con menos de `pairGap` s de diferencia).
+ */
+export const MAP_BOSSES = { count: 4, from: 2 * 60, to: 14 * 60, pair: 0.3, pairGap: 15 };
+
+/** Azar propio de los jefes (mulberry32 a partir de la semilla): no consume el azar de la partida. */
+function bossRandom(seed: number, salt: number) {
+  let state = Math.floor(seedRoll(seed, salt) * 4294967296) | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
+export function bossSchedule(seed: number, loop = 0): number[] {
+  const roll = bossRandom(seed, 0x68e31da4 + loop * 0x1b873593);
+  const { count, from, to, pair, pairGap } = MAP_BOSSES;
+  const times = Array.from({ length: count }, () => from + roll() * (to - from));
+  if (roll() < pair) {
+    const i = Math.floor(roll() * count);
+    const j = (i + 1 + Math.floor(roll() * (count - 1))) % count;
+    times[j] = Math.min(to, Math.max(from, times[i] + (roll() - 0.5) * 2 * pairGap));
+  }
+  return times.map((t) => t + loop * RUN_SECONDS).sort((a, b) => a - b);
+}
+
+/** Segundo (real) en que aparece el jefe de nivel: al azar entre los minutos 9 y 12. */
+export const cycleBossTime = (seed: number) =>
+  CYCLE_BOSS_WINDOW.from + bossRandom(seed, 0x3c6ef372)() * (CYCLE_BOSS_WINDOW.to - CYCLE_BOSS_WINDOW.from);
 
 export function createWorld(config: RunConfig): World {
   return {
@@ -55,6 +92,9 @@ export function createWorld(config: RunConfig): World {
     chestRewards: [],
     spawnAcc: config.stage.spawns.map(() => 0),
     nextEvent: 0,
+    bossTimes: bossSchedule(config.seed),
+    bossesSpawned: 0,
+    cycleBossAt: config.cycleBoss ? cycleBossTime(config.seed) : undefined,
     bossAlive: false,
   };
 }
@@ -112,26 +152,33 @@ function updateSpawns(w: World, dt: number) {
     }
   }
 
-  if (w.config.cycleBoss && !w.cycleBoss && w.time * TIMELINE >= CYCLE_BOSS_AT) spawnCycleBoss(w);
+  if (w.config.cycleBoss && !w.cycleBoss && w.time >= (w.cycleBossAt ?? CYCLE_BOSS_WINDOW.from)) spawnCycleBoss(w);
 
   const loops = w.eventLoops ?? 0;
   if (w.config.mode === 'infinite' && w.nextEvent >= stage.events.length && w.time >= (loops + 1) * RUN_SECONDS) {
     w.eventLoops = loops + 1;
     w.nextEvent = 0;
+    w.bossTimes = [...(w.bossTimes ?? []), ...bossSchedule(w.config.seed, loops + 1)];
+  }
+  // Jefes del escenario en sus momentos sorteados; llegan por un punto al azar alrededor del jugador.
+  const bossDef = ENEMY_BY_ID.get(stage.boss);
+  const bossTimes = w.bossTimes ?? [];
+  while (bossDef && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
+    w.bossesSpawned = (w.bossesSpawned ?? 0) + 1;
+    const at = ringPoint(w);
+    spawnEnemy(w, bossDef, at.x, at.y);
+    w.bossAlive = true;
   }
   const offset = (w.eventLoops ?? 0) * RUN_SECONDS * TIMELINE;
   while (w.nextEvent < stage.events.length && stage.events[w.nextEvent].at + offset <= w.time * TIMELINE) {
     const event = stage.events[w.nextEvent++];
     const def = ENEMY_BY_ID.get(event.enemy);
     if (!def) continue;
-    // En los niveles de jefe, el jefe de ciclo sustituye al del escenario del minuto 10 (20 de las tablas).
-    if (w.config.cycleBoss && event.kind === 'boss' && event.at === CYCLE_BOSS_AT) continue;
     for (let i = 0; i < event.count; i++) {
       // Los anillos rodean al jugador a intervalos iguales; élites y jefes llegan por un punto al azar.
       const at = event.kind === 'ring' ? ringPoint(w, (i / event.count) * Math.PI * 2, 300) : ringPoint(w);
       spawnEnemy(w, def, at.x, at.y, event.kind === 'elite');
     }
-    if (event.kind === 'boss') w.bossAlive = true;
   }
 }
 
@@ -634,10 +681,16 @@ const RETIRED: Record<string, string> = {
   hunger: 'scythe',
 };
 
-/** Armas rediseñadas el 01/12/2026 con su id histórico (y sus evoluciones): sus valores guardados son los antiguos. */
-const REDESIGNED = new Set(['lance', 'axe', 'boomerang', 'firewand', 'ricochet', 'dawnlance', 'deathspiral', 'scythe', 'hellfire', 'luckyblades']);
+/**
+ * Armas rediseñadas o reequilibradas el 01/12/2026 con su id histórico (y sus evoluciones): sus valores guardados son
+ * los antiguos.
+ */
+const REDESIGNED = new Set([
+  ...['lance', 'axe', 'boomerang', 'firewand', 'ricochet', 'dawnlance', 'deathspiral', 'scythe', 'hellfire', 'luckyblades'],
+  ...['cloud', 'plague', 'sunquake', 'fullmoon'],
+]);
 /** Tipos de proyectil que ya no existen (los de esas armas antes del rediseño). */
-const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin']);
+const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin', 'obelisk']);
 
 /**
  * Partida guardada antes del rediseño: las armas rediseñadas toman los valores nuevos de su nivel y desaparecen sus
@@ -648,10 +701,27 @@ function refreshRedesigned(w: World) {
   w.projectiles = w.projectiles.filter((x) => !RETIRED_KINDS.has(x.kind) && !('burst' in x));
 }
 
+/**
+ * Partida guardada antes de que los jefes salieran al azar (01/12/2026): sus tablas de eventos incluían a los jefes, así
+ * que el índice del siguiente evento se recalcula sin ellos y se sortean los jefes que aún no habían salido.
+ */
+function migrateBosses(w: World) {
+  if (w.bossTimes) return;
+  // La partida guarda el escenario entero: se cambia por su definición actual (con `boss` y sin los eventos de jefe).
+  w.config = { ...w.config, stage: STAGE_BY_ID.get(w.config.stage.id) ?? w.config.stage };
+  const offset = (w.eventLoops ?? 0) * RUN_SECONDS;
+  const now = (w.time - offset) * TIMELINE;
+  w.nextEvent = w.config.stage.events.filter((e) => e.at <= now).length;
+  w.bossTimes = bossSchedule(w.config.seed, w.eventLoops ?? 0);
+  w.bossesSpawned = w.bossTimes.filter((t) => t <= w.time).length;
+  if (w.config.cycleBoss) w.cycleBossAt = Math.max(w.time, cycleBossTime(w.config.seed));
+}
+
 /** Adapta una partida guardada al catálogo actual (sin duplicar armas) y recalcula sus valores. */
 export function migrateWorld(w: World): World {
   const p = w.player;
   refreshRedesigned(w);
+  migrateBosses(w);
   const known = (id: string) => WEAPON_BY_ID.has(id);
   const changed = p.weapons.some((ws) => !known(ws.id)) || p.passives.some((x) => !PASSIVE_BY_ID.has(x.id));
   if (!changed) return w;

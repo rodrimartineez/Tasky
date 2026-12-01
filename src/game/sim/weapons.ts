@@ -268,8 +268,9 @@ const pentagram: Fire = (w, ws, index) => {
   for (const e of targets) {
     if (e.elite || e.def.ai === 'boss' || e.def.ai === 'reaper') damageEnemy(w, e, ws.stats.damage, index, 0, 0);
     else if (!e.dead) {
-      // Borrado: cuenta como su daño nominal (no la vida que tuviera) para el resumen y el equilibrio.
-      ws.dealt += ws.stats.damage;
+      // Borrado: cuenta la vida que le quedaba (como mucho el daño nominal) para el resumen y el equilibrio; contar
+      // siempre el nominal inflaba la cifra con cada enemigo débil de la pantalla.
+      ws.dealt += Math.min(e.hp, ws.stats.damage);
       killEnemy(w, e);
     }
   }
@@ -846,56 +847,28 @@ function stick(w: World, p: Projectile, e: Enemy) {
 }
 
 /**
- * Obelisco Vigía: cada cuánto dispara, objetivos por disparo (y en la Red), multiplicador del estallido final, cada cuánto
- * dañan las vallas de la Red, distancia máxima entre obeliscos enlazados, daño de la valla (× el suyo), distancia a la
- * que se planta delante del jugador y tope de obeliscos vivos.
+ * Rueda Rúnica: cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
+ * estallido final (radio × el suyo, daño × el suyo) y, en el Carro de Runas, cada cuántos px deja una runa ardiente,
+ * su daño (× el de la rueda), su tic, su vida y las chispas en que se deshace.
  */
-export const OBELISK = { tick: 0.4, targets: 2, evolvedTargets: 3, finale: 2, fenceTick: 0.3, fenceRange: 170, fence: 0.6, ahead: 26, cap: 9 };
+export const WHEEL = { rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6 };
 
-const obelisk: Fire = (w, ws, index, n) => {
-  const { player } = w;
-  const angle = facing(w);
-  const live = w.projectiles.filter((q) => q.kind === 'obelisk' && q.weapon === index && !q.dead);
+/** Rueda Rúnica: una rueda de luz que rueda por el suelo hacia donde caminas, arrollando y empujando lo que pilla. */
+const runeWheel: Fire = (w, ws, index, n) => {
+  const base = facing(w);
   for (let i = 0; i < n; i++) {
-    const spread = (i - (n - 1) / 2) * 26;
-    const x = player.x + Math.cos(angle) * OBELISK.ahead - Math.sin(angle) * spread;
-    const y = player.y + Math.sin(angle) * OBELISK.ahead + Math.cos(angle) * spread;
-    const p = spawnProjectile(w, 'obelisk', look(ws, 'x_obelisk'), index, x, y);
-    p.orbitR = ws.stats.area * player.stats.area;
-    p.life = ws.stats.duration * player.stats.duration;
-    p.damage = ws.stats.damage;
-    p.knockback = ws.stats.knockback;
-    p.radius = 6;
-    p.total = 0.2; // primer disparo casi al plantarse
-    p.vx = 0; // cronómetro de las vallas
+    const angle = base + (i - (n - 1) / 2) * WHEEL.spread;
+    const p = shot(w, ws, index, 'wheel', 'px', angle);
+    p.pierce = 999;
+    p.total = 0; // cronómetro para volver a golpear
+    p.sx = 0; // distancia desde la última runa (Carro)
     p.color = tint(ws, 0x6ff2d2);
-    live.push(p);
-    emit(w, { type: 'puff', x, y: y + 4, color: 0xbfeee0, count: 5 });
+    p.x += Math.cos(angle) * 8;
+    p.y += Math.sin(angle) * 8 + 4;
+    emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
   }
-  // Demasiados: se apagan los más viejos (sin estallido).
-  live.sort((a, b) => a.life - b.life);
-  for (let i = 0; i < live.length - OBELISK.cap; i++) live[i].dead = true;
+  emit(w, { type: 'shake', power: 0.6 * Math.min(2, n) });
 };
-
-/** Distancia de un punto al segmento (ax, ay)–(bx, by). */
-function segmentDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
-}
-
-/** Red de Obeliscos: valla eléctrica entre dos obeliscos cercanos. */
-function fence(w: World, a: Projectile, b: Projectile) {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const count = queryNear(mx, my, Math.hypot(b.x - a.x, b.y - a.y) / 2 + 8);
-  for (let i = 0; i < count; i++) {
-    const e = near[i];
-    if (segmentDistance(e.x, e.y, a.x, a.y - 8, b.x, b.y - 8) > 6 + e.radius) continue;
-    damageEnemy(w, e, a.damage * OBELISK.fence, a.weapon, 0, 0, true);
-  }
-}
 
 /**
  * Dados del Destino: segundos que el dado se queda en el suelo enseñando la cara, saltos de la cara 5, alcance del
@@ -1030,8 +1003,12 @@ const powder: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma y giro de la Égida. */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.8, pulse: 1.6 };
+/**
+ * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
+ * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
+ * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s.
+ */
+export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1054,6 +1031,7 @@ const mirror: Fire = (w, ws, index, n) => {
     p.damage = ws.stats.damage;
     p.knockback = ws.stats.knockback;
     p.radius = radius * MIRROR.arc * 0.5 + 6;
+    p.ty = 0; // recarga del prisma
     p.color = tint(ws, 0xbfe8ff);
   }
 };
@@ -1103,7 +1081,7 @@ const FIRE: Record<string, Fire> = {
   whip,
   spark: wand,
   lance: stinger,
-  axe: obelisk,
+  axe: runeWheel,
   boomerang: dice,
   orbs: bible,
   firewand: powder,
@@ -1562,37 +1540,47 @@ export function updateProjectiles(w: World, dt: number) {
         }
         break;
       }
-      case 'obelisk': {
-        const evolved = weaponOf(w, p) === 'deathspiral';
+      case 'wheel': {
+        // Rueda Rúnica: rueda en línea recta (gira según avanza), rebota en los bordes y arrolla lo que encuentra.
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        p.orbitR += (speed / Math.max(4, p.radius)) * dt * (p.vx < 0 ? -1 : 1); // giro de la rueda
+        if (bounceEdges(w, p)) emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
         p.total -= dt;
         if (p.total <= 0) {
-          p.total += OBELISK.tick;
-          const struck: number[] = [];
-          for (let k = 0; k < (evolved ? OBELISK.evolvedTargets : OBELISK.targets); k++) {
-            const e = nearestEnemy(w, p.x, p.y, p.orbitR, struck);
-            if (!e) break;
-            struck.push(e.uid);
-            const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
-            emit(w, { type: 'line', x: p.x, y: p.y - 12, x2: e.x, y2: e.y, color: p.color ?? 0x6ff2d2 });
-            damageEnemy(w, e, p.damage, p.weapon, ((e.x - p.x) / d) * p.knockback, ((e.y - p.y) / d) * p.knockback);
-            hitFx(w, p, e.x, e.y);
-          }
+          p.total += WHEEL.rehit;
+          p.hit.length = 0;
         }
+        const count = queryNear(p.x, p.y, p.radius);
+        for (let i = 0; i < count; i++) {
+          const e = near[i];
+          if (p.hit.includes(e.uid)) continue;
+          p.hit.push(e.uid);
+          damageEnemy(w, e, p.damage, p.weapon, (p.vx / speed) * p.knockback, (p.vy / speed) * p.knockback);
+          hitFx(w, p, e.x, e.y);
+        }
+        const evolved = weaponOf(w, p) === 'deathspiral';
         if (evolved) {
-          p.vx -= dt;
-          if (p.vx <= 0) {
-            p.vx += OBELISK.fenceTick;
-            // Cada valla la cobra solo uno de sus dos extremos (el que va antes en la lista).
-            let after = false;
-            for (const q of w.projectiles) {
-              if (q === p) after = true;
-              else if (after && q.kind === 'obelisk' && q.weapon === p.weapon && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < OBELISK.fenceRange) fence(w, p, q);
-            }
+          // Carro de Runas: deja runas ardientes por el camino.
+          p.sx += speed * dt;
+          if (p.sx >= WHEEL.trailEvery) {
+            p.sx = 0;
+            const { x, y, radius, damage, weapon } = p;
+            deferred.push(() => pool(w, weapon, 'x_rune', x, y + radius * 0.4, radius * 0.55, damage * WHEEL.trail, WHEEL.trailLife, WHEEL.trailTick, 0x8afff0));
           }
         }
         if (p.life <= 0) {
-          const { x, y, orbitR, damage, weapon, color } = p;
-          deferred.push(() => blast(w, x, y, orbitR * 0.5, damage * OBELISK.finale, weapon, 40, color ?? 0x6ff2d2, 0.8, true));
+          // Se deshace en un estallido (y, en el Carro, en rayos de luz).
+          const { x, y, radius, damage, weapon, knockback, color } = p;
+          deferred.push(() => {
+            blast(w, x, y, radius * WHEEL.burst.radius, damage * WHEEL.burst.damage, weapon, knockback, color ?? 0x6ff2d2, evolved ? 1.2 : 0.6, true);
+            if (evolved)
+              for (let k = 0; k < WHEEL.sparks; k++) {
+                const a = (k / WHEEL.sparks) * Math.PI * 2 + w.time;
+                ray(w, weapon, x, y, x + Math.cos(a) * radius * 2.4, y + Math.sin(a) * radius * 2.4, 2, color ?? 0x8afff0, 0.25);
+              }
+          });
         }
         break;
       }
@@ -1653,16 +1641,27 @@ export function updateProjectiles(w: World, dt: number) {
         for (let i = 0; i < count; i++) {
           const e = near[i];
           if (e.contactCd > 0) continue;
-          e.contactCd = 0.5;
+          e.contactCd = bastion ? MIRROR.bastionBash : 0.5;
           damageEnemy(w, e, p.damage, p.weapon, Math.cos(p.angle) * p.knockback, Math.sin(p.angle) * p.knockback);
           hitFx(w, p, e.x, e.y);
         }
-        // Refleja los disparos enemigos (también los de los jefes).
+        // Refleja los disparos enemigos (también los de los jefes); los prismas del Bastión se recargan tras cada reflejo
+        // (`ty` lleva la cuenta atrás).
+        if (bastion && p.ty > 0) {
+          p.ty -= dt;
+          break;
+        }
         for (const s of w.projectiles) {
           if (s.kind !== 'enemyShot' || s.dead) continue;
           const dx = s.x - p.x;
           const dy = s.y - p.y;
-          if (dx * dx + dy * dy < p.radius * p.radius) reflect(w, p, s);
+          if (dx * dx + dy * dy < p.radius * p.radius) {
+            reflect(w, p, s);
+            if (bastion) {
+              p.ty = MIRROR.prismRecharge;
+              break;
+            }
+          }
         }
         break;
       }
@@ -1686,7 +1685,7 @@ export function updateProjectiles(w: World, dt: number) {
 }
 
 /** Proyectiles del jugador que destruyen los disparos blandos (flechas y espinas de enemigos normales) al cruzarse. */
-const INTERCEPTORS = new Set<ProjKind>(['bolt', 'lance', 'orbit', 'bounce', 'critter', 'flare', 'sting', 'slash', 'wave']);
+const INTERCEPTORS = new Set<ProjKind>(['bolt', 'lance', 'orbit', 'bounce', 'critter', 'flare', 'sting', 'slash', 'wave', 'wheel']);
 
 /**
  * Contramedida a las lluvias de flechas: cualquier proyectil del jugador que se cruce con una flecha la parte (los

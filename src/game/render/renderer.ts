@@ -3,7 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { Application, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
 import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
-import { COLUMN_HALF, DICE, emberRadius, OBELISK } from '../sim/weapons';
+import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import type { Fx, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
@@ -107,6 +107,10 @@ const PIPS: [number, number][][] = [
   [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
   [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 ];
+/** Brillo de cada cara del dado al caer: blanco las bajas, celeste las medias, violeta el 5 y oro el 6. */
+/** Opacidad de los círculos grandes de las armas cuando tapan a un jefe o a la zona de uno de sus ataques. */
+const BOSS_YIELD = 0.35;
+const DIE_COLORS = [0xffffff, 0xffffff, 0x9fe6ff, 0x9fe6ff, 0xd0a8ff, 0xffd75e];
 
 interface Ring {
   x: number;
@@ -166,6 +170,8 @@ export class Renderer {
   private shots: Pool;
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
+  /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
+  private bosses: Pool;
   private threats: Pool;
   private numbers: FloatingNumber[] = [];
   private particles: Particle[] = [];
@@ -173,6 +179,22 @@ export class Renderer {
   private bolts: Bolt[] = [];
   private hits: Hit[] = [];
   private surges: Surge[] = [];
+  /** Dados que ya han soltado sus chispas al caer. */
+  private landed = new WeakSet<Projectile>();
+  /** Jefes y zonas de sus ataques en este fotograma: los círculos grandes de las armas se atenúan sobre ellos. */
+  private spotlight: { x: number; y: number; r: number }[] = [];
+  private zones: { x: number; y: number; r: number }[] = [];
+
+  /**
+   * Opacidad de un círculo grande de arma (charcos del Agua Bendita y el Brebaje Santo, vórtices de la Singularidad y el
+   * Horizonte de Sucesos): baja si tapa a un jefe o la zona de uno de sus ataques, para que se lea dónde está y dónde va a
+   * golpear. Lejos de ellos el efecto queda igual.
+   */
+  private yieldTo(x: number, y: number, radius: number): number {
+    for (const list of [this.spotlight, this.zones])
+      for (const o of list) if (Math.hypot(o.x - x, o.y - y) < radius + o.r) return BOSS_YIELD;
+    return 1;
+  }
   /** Destello de pantalla y pausa de impacto pendientes. */
   private flash!: Sprite;
   private flashAlpha = 0;
@@ -204,6 +226,7 @@ export class Renderer {
     this.enemies = layer();
     this.shots = layer();
     this.effects = layer();
+    this.bosses = layer();
     this.threats = layer();
     // El personaje y su barra de vida van siempre encima: las armas salen desde detrás de él y nada lo tapa.
     this.actors = layer();
@@ -696,6 +719,7 @@ export class Renderer {
     for (const ws of p.weapons) if (ws.trail?.length) this.drawPowder(ws.trail, ws.id === 'hellfire');
     // Zonas marcadas por los jefes: el relleno va en el suelo; bordes y rayos, en la capa de amenazas (sim/bosses.ts).
     this.threats.begin();
+    this.zones = (w.hazards ?? []).filter((h) => (h.kind ?? 'blast') !== 'beam').map((h) => ({ x: h.x, y: h.y, r: h.radius }));
     for (const h of w.hazards ?? []) {
       const kind = h.kind ?? 'blast';
       if (kind !== 'beam' && !visible(h.x, h.y)) continue;
@@ -844,19 +868,22 @@ export class Renderer {
         s.scale.set(p.x < e.x ? -size : size, size);
       } else if ((e.chill ?? 0) > 0 && e.flash <= 0) s.tint = 0xc8b8ff;
     }
-    // Jefes encima del resto de enemigos, mucho más grandes que el jugador y con un aura de su color.
+    // Jefes en su propia capa (encima de charcos, vórtices y efectos de las armas), mucho más grandes que el jugador y con
+    // un aura de su color. Se apuntan sus posiciones para que los círculos grandes de las armas se atenúen sobre ellos.
+    this.bosses.begin();
+    this.spotlight = [];
     for (const e of w.enemies) {
       if (!visible(e.x, e.y) || e.def.ai !== 'boss') continue;
       const color = e.def.color ?? 0xff5a5a;
       // Altura en pantalla fija (jefes de ciclo ~64 px, de escenario ~54 px), sea cual sea el tamaño de su sprite.
       const size = (e.def.patterns ? 64 : 54) / this.tex(e.def.sprite).height;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4 + e.uid);
-      const aura = this.enemies.next(this.tex('disc'));
+      const aura = this.bosses.next(this.tex('disc'));
       aura.position.set(e.x, e.y + 4);
       aura.scale.set(((e.radius + 10) * size * 0.6) / CIRCLE_RADIUS, ((e.radius + 10) * size * 0.3) / CIRCLE_RADIUS);
       aura.tint = color;
       aura.alpha = 0.22 + pulse * 0.12;
-      const rim = this.enemies.next(this.tex('ring'));
+      const rim = this.bosses.next(this.tex('ring'));
       rim.position.copyFrom(aura.position);
       rim.scale.copyFrom(aura.scale);
       rim.tint = color;
@@ -865,7 +892,7 @@ export class Renderer {
       const flip = p.x < e.x ? -size : size;
       // Resplandor del jefe: capas de luz aditiva y una silueta de su color que late detrás del sprite.
       for (let k = 0; k < 3; k++) {
-        const glow = this.enemies.next(this.tex('disc'));
+        const glow = this.bosses.next(this.tex('disc'));
         glow.position.set(e.x, e.y - 4);
         glow.scale.set(((e.radius + 14) * size * (0.55 + k * 0.3)) / CIRCLE_RADIUS);
         glow.tint = color;
@@ -873,7 +900,7 @@ export class Renderer {
         glow.blendMode = 'add';
       }
       for (const grow of [1.2, 1.1]) {
-        const halo = this.enemies.next(this.tex(e.def.sprite, true));
+        const halo = this.bosses.next(this.tex(e.def.sprite, true));
         halo.position.set(e.x, e.y - 4);
         halo.scale.set(flip * (2 - bounce) * grow, size * bounce * grow);
         halo.tint = color;
@@ -884,7 +911,7 @@ export class Renderer {
       for (let k = 0; k < 6; k++) {
         const a = this.clock * 1.3 + (k / 6) * Math.PI * 2 + e.uid;
         const orbit = (e.radius + 14) * size * 0.75;
-        const spark = this.enemies.next(this.tex('disc'));
+        const spark = this.bosses.next(this.tex('disc'));
         spark.position.set(e.x + Math.cos(a) * orbit, e.y - 4 + Math.sin(a) * orbit * 0.55);
         spark.scale.set((2.2 + Math.sin(this.clock * 6 + k) * 0.8) / CIRCLE_RADIUS);
         spark.tint = k % 2 ? 0xffffff : color;
@@ -892,11 +919,13 @@ export class Renderer {
         spark.blendMode = 'add';
       }
       // Un jefe que recibe daño sin parar no se vuelve blanco: conserva su sprite y solo se enrojece un poco.
-      const s = this.enemies.next(this.tex(e.def.sprite));
+      const s = this.bosses.next(this.tex(e.def.sprite));
       if (e.flash > 0) s.tint = 0xffa8a8;
       s.scale.set(flip * (2 - bounce), size * bounce);
       s.position.set(e.x, e.y - 4);
+      this.spotlight.push({ x: e.x, y: e.y - 4, r: (e.radius + 14) * size });
     }
+    this.bosses.end();
     this.enemies.end();
 
     this.actors.begin();
@@ -978,7 +1007,6 @@ export class Renderer {
       if (shot.kind === 'enemyShot') this.drawEnemyShot(shot);
       else this.drawShot(shot);
     }
-    this.drawFences(w.projectiles);
     // Aguijones de Ámbar clavados: uno por aguijón, encima del enemigo.
     for (const e of w.enemies) {
       if (!e.stings || (e.stingT ?? 0) < w.time || !visible(e.x, e.y)) continue;
@@ -1202,7 +1230,7 @@ export class Renderer {
         }
         // Abierto: disco de acreción que gira, brazos en espiral que caen al centro y un núcleo negro.
         const r = shot.radius;
-        const fade = Math.min(1, shot.life * 3);
+        const fade = Math.min(1, shot.life * 3) * this.yieldTo(shot.x, shot.y, r);
         const glow = pool.next(this.tex('disc'));
         glow.position.set(shot.x, shot.y);
         glow.scale.set((r * 1.15) / CIRCLE_RADIUS);
@@ -1278,7 +1306,8 @@ export class Renderer {
         // Charco: disco tenue del color del arma con un borde y bocanadas (o burbujas) que giran despacio.
         const pulse = 1 + Math.sin(this.clock * 3 + shot.x) * 0.04;
         const color = shot.color ?? 0x6bc5ff;
-        const fade = Math.min(1, shot.life * 2);
+        const yieldAlpha = this.yieldTo(shot.x, shot.y, shot.radius);
+        const fade = Math.min(1, shot.life * 2) * yieldAlpha;
         const base = pool.next(this.tex('disc'));
         base.position.set(shot.x, shot.y);
         base.scale.set((shot.radius * pulse) / CIRCLE_RADIUS);
@@ -1298,7 +1327,7 @@ export class Renderer {
           puff.position.set(shot.x + Math.cos(a) * shot.radius * 0.5, shot.y + Math.sin(a) * shot.radius * 0.4 - rise * 10);
           // Con mucha área, las bocanadas no crecen más (se verían como bloques que tapan a los enemigos).
           puff.scale.set(bubbles ? 1 : Math.min(3, Math.max(1, shot.radius / 22)));
-          puff.alpha = Math.min(0.55, shot.life * 0.8) * (1 - rise * 0.6);
+          puff.alpha = Math.min(0.55, shot.life * 0.8) * (1 - rise * 0.6) * yieldAlpha;
         }
         // Destellos que suben del charco.
         for (let i = 0; i < 4; i++) {
@@ -1341,32 +1370,14 @@ export class Renderer {
         s.rotation = shot.angle;
         return;
       }
-      case 'obelisk': {
-        // Obelisco: sombra, radio de vigilancia apenas marcado y la piedra flotando; parpadea al apagarse.
-        const color = shot.color ?? 0x6ff2d2;
-        const fading = shot.life < 0.6 ? 0.5 + 0.5 * Math.abs(Math.sin(this.clock * 18)) : 1;
-        const shadow = pool.next(this.tex('disc'));
-        shadow.position.set(shot.x, shot.y + 6);
-        shadow.scale.set(8 / CIRCLE_RADIUS, 3 / CIRCLE_RADIUS);
-        shadow.tint = 0x000000;
-        shadow.alpha = 0.3;
-        const range = pool.next(this.tex('ring'));
-        range.position.set(shot.x, shot.y);
-        range.scale.set(shot.orbitR / CIRCLE_RADIUS);
-        range.tint = color;
-        range.alpha = 0.14 * fading;
-        const glow = pool.next(this.tex('disc'));
-        glow.position.set(shot.x, shot.y - 12);
-        glow.scale.set((5 + Math.sin(this.clock * 6 + shot.x) * 1.2) / CIRCLE_RADIUS);
-        glow.tint = color;
-        glow.alpha = 0.55 * fading;
-        glow.blendMode = 'add';
-        const s = pool.next(this.tex(shot.sprite));
-        s.position.set(shot.x, shot.y - 4 + Math.sin(this.clock * 3 + shot.x) * 1.2);
-        s.alpha = fading;
+      case 'wheel':
+        this.drawWheel(pool, shot);
         return;
-      }
       case 'die': {
+        if (this.weaponIds[shot.weapon] === 'boomerang') {
+          this.drawDie(pool, shot);
+          return;
+        }
         const shadow = pool.next(this.tex('disc'));
         const flight = shot.life - DICE.linger;
         const t = flight > 0 ? 1 - flight / shot.total : 1;
@@ -1402,6 +1413,11 @@ export class Renderer {
       case 'fuse': {
         // Chispa: recorre el reguero que queda por prender.
         const path = shot.path ?? [];
+        if (this.weaponIds[shot.weapon] === 'firewand') {
+          this.drawPowderLine(pool, path, shot.orbitR * 2, 2);
+          if (shot.total >= 0) this.drawFuseSpark(pool, shot);
+          return;
+        }
         for (let i = shot.orbitR * 2; i < path.length; i += 2) this.grain(pool, path[i], path[i + 1], 0x4a3020, 0xffb347, i);
         if (shot.total < 0) return;
         const glow = pool.next(this.tex('disc'));
@@ -1421,9 +1437,14 @@ export class Renderer {
         return;
       }
       case 'mirror': {
+        if (this.weaponIds[shot.weapon] === 'ricochet') {
+          this.drawAegis(pool, shot);
+          return;
+        }
         // Espejo: arco de cristal alrededor del jugador con un brillo que lo recorre.
         const color = shot.color ?? 0xbfe8ff;
-        const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
+        // Un prisma del Bastión que se está recargando (`ty` > 0) se ve apagado: por ahí pasan los disparos.
+        const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2) * (shot.ty > 0 ? 0.3 : 1);
         const arc = 0.75;
         const parts = 6;
         const shine = (this.clock * 1.5 + shot.sx) % 1;
@@ -1510,6 +1531,10 @@ export class Renderer {
         return;
       }
       case 'flare': {
+        if (shot.sprite === 'x_flare') {
+          this.drawSpellFlame(pool, shot);
+          return;
+        }
         // Llamarada: crece, sube un poco y se apaga.
         const t = 1 - Math.max(0, shot.life) / shot.total;
         const s = pool.next(this.tex(shot.sprite));
@@ -1675,34 +1700,334 @@ export class Renderer {
 
   /** Reguero de Pólvora (y del Sendero Volcánico) que el jugador va dejando. */
   private drawPowder(trail: number[], volcano: boolean) {
+    if (!volcano) {
+      this.drawPowderLine(this.under, trail, 0, 3);
+      return;
+    }
     for (let i = 0; i < trail.length; i += 3)
-      this.grain(this.under, trail[i], trail[i + 1], volcano ? 0x6a2010 : 0x4a3020, volcano ? 0xff5a1f : 0xffb347, i);
+      this.grain(this.under, trail[i], trail[i + 1], 0x6a2010, 0xff5a1f, i);
   }
 
-  /** Red de Obeliscos: vallas eléctricas entre obeliscos cercanos (las mismas que daña sim/weapons.ts). */
-  private drawFences(shots: Projectile[]) {
-    const stones = shots.filter((q) => q.kind === 'obelisk' && !q.dead && this.weaponIds[q.weapon] === 'deathspiral');
-    for (let i = 0; i < stones.length; i++)
-      for (let j = i + 1; j < stones.length; j++) {
-        const a = stones[i];
-        const b = stones[j];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const d = Math.hypot(dx, dy);
-        if (d >= OBELISK.fenceRange) continue;
-        for (const [width, alpha, tint] of [
-          [3, 0.25, a.color ?? 0x8afff0],
-          [0.7, 0.8 + Math.sin(this.clock * 30 + i) * 0.2, 0xffffff],
-        ] as const) {
-          const line = this.shots.next(this.tex('px'));
-          line.position.set(a.x + dx / 2, a.y - 8 + dy / 2);
-          line.rotation = Math.atan2(dy, dx);
-          line.scale.set(d / 2, width);
-          line.tint = tint;
-          line.alpha = alpha;
-          line.blendMode = 'add';
-        }
+  /** Rueda Rúnica (y Carro de Runas): llanta de luz que gira, radios, runas en el borde, sombra y polvo detrás. */
+  private drawWheel(pool: Pool, shot: Projectile) {
+    const color = shot.color ?? 0x6ff2d2;
+    const r = shot.radius;
+    const speed = Math.hypot(shot.vx, shot.vy) || 1;
+    const dx = shot.vx / speed;
+    const dy = shot.vy / speed;
+    const fade = Math.min(1, shot.life / 0.2);
+    const shadow = pool.next(this.tex('disc'));
+    shadow.position.set(shot.x, shot.y + r * 0.85);
+    shadow.scale.set((r * 0.9) / CIRCLE_RADIUS, (r * 0.3) / CIRCLE_RADIUS);
+    shadow.tint = 0x000000;
+    shadow.alpha = 0.3 * fade;
+    // Estela: dos llantas tenues detrás.
+    for (let k = 2; k >= 1; k--) {
+      const ghost = pool.next(this.tex('ring'));
+      ghost.position.set(shot.x - dx * r * 0.45 * k, shot.y - dy * r * 0.45 * k);
+      ghost.scale.set(r / CIRCLE_RADIUS);
+      ghost.tint = color;
+      ghost.alpha = (0.28 - k * 0.1) * fade;
+      ghost.blendMode = 'add';
+    }
+    const glow = pool.next(this.tex('disc'));
+    glow.position.set(shot.x, shot.y);
+    glow.scale.set((r * 1.35) / CIRCLE_RADIUS);
+    glow.tint = color;
+    glow.alpha = 0.22 * fade;
+    glow.blendMode = 'add';
+    const body = pool.next(this.tex('disc'));
+    body.position.set(shot.x, shot.y);
+    body.scale.set(r / CIRCLE_RADIUS);
+    body.tint = 0x0e2a2a;
+    body.alpha = 0.45 * fade;
+    for (const [scale, tint, alpha] of [
+      [1, color, 0.95],
+      [0.9, 0xffffff, 0.55],
+      [0.55, color, 0.6],
+    ] as const) {
+      const rim = pool.next(this.tex('ring'));
+      rim.position.set(shot.x, shot.y);
+      rim.scale.set((r * scale) / CIRCLE_RADIUS);
+      rim.tint = tint;
+      rim.alpha = alpha * fade;
+      rim.blendMode = 'add';
+    }
+    // Radios que giran con la rueda.
+    for (let k = 0; k < 4; k++) {
+      const spoke = pool.next(this.tex('px'));
+      spoke.position.set(shot.x, shot.y);
+      spoke.rotation = shot.orbitR + (k * Math.PI) / 4;
+      spoke.scale.set(r * 0.85, k % 2 ? 0.5 : 0.8);
+      spoke.tint = k % 2 ? color : 0xe8fffb;
+      spoke.alpha = 0.8 * fade;
+    }
+    // Runas del borde.
+    const runes = 8;
+    for (let k = 0; k < runes; k++) {
+      const a = shot.orbitR + (k / runes) * Math.PI * 2;
+      const rune = pool.next(this.tex('px'));
+      rune.position.set(shot.x + Math.cos(a) * r * 0.75, shot.y + Math.sin(a) * r * 0.75);
+      rune.rotation = a;
+      rune.scale.set(k % 2 ? 1 : 0.7);
+      rune.tint = k % 2 ? 0xffffff : color;
+      rune.alpha = fade;
+      rune.blendMode = 'add';
+    }
+    const hub = pool.next(this.tex('disc'));
+    hub.position.set(shot.x, shot.y);
+    hub.scale.set((r * 0.22) / CIRCLE_RADIUS);
+    hub.tint = 0xffffff;
+    hub.alpha = fade;
+    // Polvo que levanta al rodar.
+    if (Math.random() < 0.35) this.spark(shot.x - dx * r, shot.y + r * 0.8, -dx * 20 + (Math.random() - 0.5) * 20, -12 - Math.random() * 10, 0.4, 0xc8b89a, { size: 1.5, drag: 2, grav: 20 });
+  }
+
+  /** Dados del Destino: marca de caída, dado que voltea en el aire con estela y, al caer, la cara con un golpe de luz. */
+  private drawDie(pool: Pool, shot: Projectile) {
+    const flight = shot.life - DICE.linger;
+    const t = flight > 0 ? 1 - flight / shot.total : 1;
+    const gx = shot.sx + (shot.tx - shot.sx) * t;
+    const gy = shot.sy + (shot.ty - shot.sy) * t;
+    const shadow = pool.next(this.tex('disc'));
+    shadow.position.set(gx, gy + 6);
+    shadow.scale.set((3 + t * 4) / CIRCLE_RADIUS, (1.2 + t * 1.6) / CIRCLE_RADIUS);
+    shadow.tint = 0x000000;
+    shadow.alpha = 0.2 + t * 0.2;
+    if (shot.orbitR === 0) {
+      // Retícula donde va a caer: se cierra según se acerca.
+      const mark = pool.next(this.tex('ring'));
+      mark.position.set(shot.tx, shot.ty);
+      mark.scale.set((shot.radius * (1.3 - t * 0.6)) / CIRCLE_RADIUS);
+      mark.tint = 0xfff0c8;
+      mark.alpha = 0.15 + t * 0.35;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + this.clock * 3;
+        const tick = pool.next(this.tex('px'));
+        tick.position.set(shot.tx + Math.cos(a) * shot.radius * (1.3 - t * 0.6), shot.ty + Math.sin(a) * shot.radius * (1.3 - t * 0.6));
+        tick.rotation = a;
+        tick.scale.set(1.6, 0.6);
+        tick.tint = 0xffffff;
+        tick.alpha = mark.alpha + 0.2;
       }
+      for (let k = 2; k >= 1; k--) {
+        const ghost = pool.next(this.tex(shot.sprite));
+        const back = 1 - k * 0.07;
+        ghost.position.set(shot.sx + (shot.tx - shot.sx) * t * back, shot.sy + (shot.ty - shot.sy) * t * back - Math.sin(Math.PI * t * back) * 28);
+        ghost.rotation = shot.angle - k * 0.5;
+        ghost.alpha = 0.22 / k;
+        ghost.blendMode = 'add';
+      }
+      // Voltea: se estrecha y ensancha como si girara sobre sí mismo.
+      const s = pool.next(this.tex(shot.sprite));
+      s.position.set(shot.x, shot.y);
+      s.rotation = shot.angle * 0.6;
+      s.scale.set(1.2 * (0.45 + 0.55 * Math.abs(Math.cos(shot.angle))), 1.2);
+      return;
+    }
+    // En el suelo: aparece de golpe más grande y se asienta; el brillo es del color de la cara.
+    const elapsed = DICE.linger - shot.life;
+    const pop = 1.25 + 0.5 * Math.max(0, 1 - elapsed / 0.12);
+    const fade = Math.min(1, shot.life / 0.15);
+    const face = shot.orbitR;
+    const color = DIE_COLORS[face - 1] ?? 0xffffff;
+    const halo = pool.next(this.tex('disc'));
+    halo.position.set(shot.x, shot.y);
+    halo.scale.set((8 + face * 1.6) / CIRCLE_RADIUS);
+    halo.tint = color;
+    halo.alpha = (0.35 + face * 0.04) * fade;
+    halo.blendMode = 'add';
+    if (elapsed < 0.2) {
+      const wave = pool.next(this.tex('ring'));
+      wave.position.set(shot.x, shot.y);
+      wave.scale.set((shot.radius * (0.4 + elapsed * 4)) / CIRCLE_RADIUS);
+      wave.tint = color;
+      wave.alpha = 1 - elapsed / 0.2;
+      wave.blendMode = 'add';
+    }
+    const s = pool.next(this.tex(shot.sprite));
+    s.position.set(shot.x, shot.y);
+    s.scale.set(pop);
+    s.alpha = fade;
+    for (const [px, py] of PIPS[face - 1] ?? []) {
+      const pip = pool.next(this.tex('disc'));
+      pip.position.set(shot.x + px * 3.2 * (pop / 1.25), shot.y + py * 3.2 * (pop / 1.25));
+      pip.scale.set((1.8 * pop) / 1.25 / CIRCLE_RADIUS);
+      pip.tint = face === 6 ? 0xd8302a : 0x241612;
+      pip.alpha = fade;
+    }
+    if (!this.landed.has(shot)) {
+      this.landed.add(shot);
+      for (let k = 0; k < 6 + face * 2; k++) {
+        const a = (k / (6 + face * 2)) * Math.PI * 2;
+        const v = 40 + face * 8;
+        this.spark(shot.x, shot.y, Math.cos(a) * v, Math.sin(a) * v - 10, 0.35, k % 2 ? color : 0xffffff, { size: 1.2, drag: 4, grav: 30 });
+      }
+    }
+  }
+
+  /** Reguero de Pólvora: el rastro como una línea de pólvora negra con montoncitos que brillan. */
+  private drawPowderLine(pool: Pool, xs: number[], from: number, step: number) {
+    let px = NaN;
+    let py = NaN;
+    for (let i = from; i + 1 < xs.length; i += step) {
+      const x = xs[i];
+      const y = xs[i + 1];
+      if (!Number.isNaN(px)) {
+        const dx = x - px;
+        const dy = y - py;
+        const len = Math.hypot(dx, dy) / 2 + 0.5;
+        const rotation = Math.atan2(dy, dx);
+        // Brasa tenue bajo la pólvora (se lee como «peligro» desde lejos) y la línea de pólvora encima.
+        const ember = pool.next(this.tex('px'));
+        ember.position.set(px + dx / 2, py + dy / 2);
+        ember.rotation = rotation;
+        ember.scale.set(len, 2.6);
+        ember.tint = 0xff6a2a;
+        ember.alpha = 0.13 + 0.06 * Math.sin(this.clock * 4 + i * 0.5);
+        ember.blendMode = 'add';
+        const line = pool.next(this.tex('px'));
+        line.position.copyFrom(ember.position);
+        line.rotation = rotation;
+        line.scale.set(len, 1.5);
+        line.tint = 0x2a1a10;
+        line.alpha = 0.9;
+      }
+      const pile = pool.next(this.tex('x_grain'));
+      pile.position.set(x, y);
+      pile.rotation = (i % 7) * 0.4;
+      pile.scale.set(1.5);
+      if (Math.sin(this.clock * 6 + i) > 0.6) {
+        const glint = pool.next(this.tex('px'));
+        glint.position.set(x + 1, y - 1);
+        glint.tint = 0xffd27a;
+        glint.blendMode = 'add';
+      }
+      px = x;
+      py = y;
+    }
+  }
+
+  /** Chispa del Reguero: llama viva que chisporrotea, suelta humo y se ve desde lejos. */
+  private drawFuseSpark(pool: Pool, shot: Projectile) {
+    const flicker = 0.85 + Math.random() * 0.3;
+    const glow = pool.next(this.tex('disc'));
+    glow.position.set(shot.x, shot.y);
+    glow.scale.set((11 * flicker) / CIRCLE_RADIUS);
+    glow.tint = 0xff7a2a;
+    glow.alpha = 0.45;
+    glow.blendMode = 'add';
+    const flame = pool.next(this.tex('x_flametongue'));
+    flame.position.set(shot.x, shot.y - 5);
+    flame.scale.set(0.55 * flicker, 0.7 * flicker);
+    flame.tint = 0xffb347;
+    flame.blendMode = 'add';
+    const core = pool.next(this.tex('disc'));
+    core.position.set(shot.x, shot.y);
+    core.scale.set(2.6 / CIRCLE_RADIUS);
+    core.tint = 0xffffff;
+    for (let k = 0; k < 2; k++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const v = 50 + Math.random() * 50;
+      this.spark(shot.x, shot.y, Math.cos(a) * v, Math.sin(a) * v, 0.3 + Math.random() * 0.2, Math.random() < 0.5 ? 0xffe08a : 0xff6a2a, { size: 1, drag: 2, grav: 120, streak: true });
+    }
+    if (Math.random() < 0.3) this.spark(shot.x, shot.y - 4, (Math.random() - 0.5) * 10, -18, 0.8, 0x5a5048, { size: 3, drag: 1, grav: -6 });
+  }
+
+  /** Égida Espejo: espejo curvo de cristal con marco oscuro, reflejo interior, destello que lo recorre y puntas que brillan. */
+  private drawAegis(pool: Pool, shot: Projectile) {
+    const color = shot.color ?? 0xbfe8ff;
+    const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
+    const arc = 0.75;
+    const parts = 9;
+    const { x: hx, y: hy } = this.heroAt;
+    const R = shot.orbitR;
+    const at = (k: number, r: number) => {
+      const a = shot.angle + (k / (parts - 1) - 0.5) * arc;
+      return { a, x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r };
+    };
+    const halo = pool.next(this.tex('disc'));
+    const mid = at((parts - 1) / 2, R);
+    halo.position.set(mid.x, mid.y);
+    halo.scale.set((R * arc * 0.6) / CIRCLE_RADIUS);
+    halo.tint = color;
+    halo.alpha = 0.16 * fade;
+    halo.blendMode = 'add';
+    const len = (R * arc) / (parts - 1) / 2 + 0.7;
+    for (const [r, width, tint, alpha, add] of [
+      [R, 3.4, 0x16223a, 0.85, false],
+      [R, 2.2, color, 0.9, false],
+      [R - 1, 0.7, 0xffffff, 0.85, true],
+    ] as const) {
+      for (let k = 0; k < parts; k++) {
+        const p = at(k, r);
+        const seg = pool.next(this.tex('px'));
+        seg.position.set(p.x, p.y);
+        seg.rotation = p.a + Math.PI / 2;
+        seg.scale.set(len, width / 2);
+        seg.tint = tint;
+        seg.alpha = alpha * fade;
+        if (add) seg.blendMode = 'add';
+      }
+    }
+    // Destello que recorre el cristal.
+    const shine = ((this.clock * 1.2 + shot.sx) % 1.4) / 1.4;
+    const g = at(shine * (parts - 1), R);
+    const glint = pool.next(this.tex('disc'));
+    glint.position.set(g.x, g.y);
+    glint.scale.set(3.2 / CIRCLE_RADIUS);
+    glint.tint = 0xffffff;
+    glint.alpha = 0.9 * fade;
+    glint.blendMode = 'add';
+    // Puntas: estrellitas que laten.
+    for (const k of [0, parts - 1]) {
+      const p = at(k, R);
+      for (const rot of [0, Math.PI / 2]) {
+        const star = pool.next(this.tex('px'));
+        star.position.set(p.x, p.y);
+        star.rotation = rot + Math.PI / 4;
+        star.scale.set(1.6 + Math.sin(this.clock * 8 + k) * 0.5, 0.35);
+        star.tint = 0xffffff;
+        star.alpha = fade;
+        star.blendMode = 'add';
+      }
+    }
+  }
+
+  /** Llamas de Hechizografía: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */
+  private drawSpellFlame(pool: Pool, shot: Projectile) {
+    const t = 1 - Math.max(0, shot.life) / shot.total;
+    const R = shot.radius * 2.1 * (t > 0.8 ? 1 - (t - 0.8) * 2.5 : 1);
+    const fade = 1 - t * t;
+    const speed = Math.hypot(shot.vx, shot.vy) || 1;
+    // La llama apunta hacia arriba y se inclina hacia atrás según avanza.
+    const lean = Math.max(-0.7, Math.min(0.7, (-shot.vx / speed) * 0.6));
+    const seed = shot.sx * 0.37 + shot.sy * 0.11;
+    const glow = pool.next(this.tex('disc'));
+    glow.position.set(shot.x, shot.y - R * 0.2);
+    glow.scale.set((R * 1.25) / CIRCLE_RADIUS);
+    glow.tint = 0xff4a1a;
+    glow.alpha = 0.3 * fade;
+    glow.blendMode = 'add';
+    for (const [size, tint, alpha, lift, wob] of [
+      [1, 0xd8301a, 0.85, 0.15, 18],
+      [0.78, 0xff8a2a, 0.9, 0.22, 23],
+      [0.52, 0xffd35a, 0.95, 0.3, 29],
+      [0.28, 0xfff4d0, 1, 0.36, 35],
+    ] as const) {
+      const f = pool.next(this.tex('x_flametongue'));
+      const flick = 1 + Math.sin(this.clock * wob + seed) * 0.12;
+      f.position.set(shot.x + Math.sin(this.clock * wob * 0.5 + seed) * R * 0.05, shot.y - R * lift);
+      f.rotation = lean + Math.sin(this.clock * 9 + seed + size) * 0.12;
+      f.scale.set((R * size * (2 - flick)) / 6, (R * size * flick) / 7);
+      f.tint = tint;
+      f.alpha = alpha * fade;
+      f.blendMode = 'add';
+    }
+    if (Math.random() < 0.3 * fade) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+      this.spark(shot.x + (Math.random() - 0.5) * R, shot.y - R * 0.5, Math.cos(a) * 30, Math.sin(a) * 40, 0.4 + Math.random() * 0.3, Math.random() < 0.5 ? 0xffb347 : 0xff5a1f, { size: 1 + Math.random(), drag: 2, grav: -40 });
+    }
   }
 
   /** Estallido al morir: sangre y humo en la derrota; luz dorada y blanca al completar el nivel. */
