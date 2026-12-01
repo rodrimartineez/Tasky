@@ -170,6 +170,6 @@ export const TRAITS = {
 
 /**
  * Cada baja llena un poco la barra de furia: `kills` bajas seguidas sin recibir daño la llenan (recibir daño la vacía;
- * no se vacía sola). Llena, da `duration` s de furia: `might` × daño y `speed` × velocidad.
+ * no se vacía sola). Llena, da `duration` s de furia: `might` × daño y `speed` × velocidad, además de inmunidad al daño.
  */
 export const FURY = { kills: 250, duration: 6, might: 1.5, speed: 1.2 };

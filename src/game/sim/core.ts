@@ -463,7 +463,7 @@ export function hurtPlayer(w: World, amount: number) {
 
 /**
  * Racha (variedad): cada baja llena un poco la barra de furia (`FURY.kills` bajas sin recibir daño la llenan); llena,
- * da unos segundos de furia (más daño y velocidad).
+ * da unos segundos de furia (más daño y velocidad, e inmunidad al daño).
  */
 function gainFury(w: World) {
   if (FURY_ACTIVE(w)) return;
