@@ -939,21 +939,16 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(WEAPON_BY_ID.get('axe')!.base.duration).toBe(4);
   });
 
-  it('Égida Espejo: más lejos con cada nivel; el Bastión, aún más y siempre con cuatro prismas', () => {
-    const orbit = (id: string, level?: number, amount = 0) => {
-      const { w } = only(id, level);
+  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión siempre lleva cuatro', () => {
+    const mirrors = (id: string, amount = 0) => {
+      const { w } = only(id);
       w.player.stats.amount += amount;
       updateWeapons(w, 0);
-      return w.projectiles.filter((p) => p.kind === 'mirror');
+      return w.projectiles.filter((p) => p.kind === 'mirror').length;
     };
-    const low = orbit('ricochet', 1);
-    const high = orbit('ricochet');
-    expect(high[0].orbitR).toBeGreaterThan(low[0].orbitR);
-    expect(orbit('ricochet', undefined, 3)).toHaveLength(high.length);
-    const bastion = orbit('luckyblades');
-    expect(bastion).toHaveLength(4);
-    expect(orbit('luckyblades', undefined, 3)).toHaveLength(4);
-    expect(bastion[0].orbitR).toBeGreaterThan(high[0].orbitR * 1.5);
+    expect(mirrors('ricochet', 3)).toBe(mirrors('ricochet'));
+    expect(mirrors('luckyblades')).toBe(4);
+    expect(mirrors('luckyblades', 3)).toBe(4);
   });
 
   it('Colmena: los aguijones salen en ocho direcciones y luego persiguen al enemigo más cercano', () => {

@@ -190,12 +190,12 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «ricochet» (antes Runa Trazadora; rediseño completo el 01/12/2026).
     id: 'ricochet',
     name: 'Égida Espejo',
-    description: 'Alza un espejo a cierta distancia hacia donde caminas (más lejos con cada nivel) que empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
+    description: 'Alza un espejo hacia donde caminas que empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
     attack: 'Escudo que refleja proyectiles',
     icon: 'w_aegis',
     color: 0xbfe8ff,
     // `area` = tamaño del espejo; `duration` = segundos alzado; `amount` = espejos (repartidos alrededor; no les afectan los
-    // proyectiles extra del jugador). La distancia al jugador crece con el nivel (sim/weapons.ts `MIRROR`).
+    // proyectiles extra del jugador).
     base: s({ damage: 16, cooldown: 2.2, amount: 1, area: 26, duration: 0.9, knockback: 60 }),
     levels: [
       L('+6 de daño', { damage: 6 }),

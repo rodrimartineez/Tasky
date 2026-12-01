@@ -133,7 +133,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Cuatro prismas giran sin parar lejos a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Cuatro prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },

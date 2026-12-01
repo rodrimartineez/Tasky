@@ -1047,12 +1047,11 @@ const powder: Fire = (w, ws, index, n) => {
 };
 
 /**
- * Égida Espejo: distancia al jugador (px; +`perLevel` por nivel, y `bastionDistance` en el Bastión), largo del arco
- * (× su tamaño), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
+ * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
  * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
  * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s.
  */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, distance: 24, perLevel: 3, bastionDistance: 85 };
+export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1065,14 +1064,11 @@ const mirror: Fire = (w, ws, index, n) => {
     if (live.length === n) return;
     for (const q of live) q.dead = true;
   }
-  // Separado del jugador (así bloquea antes de que lleguen); la Égida se aleja con cada nivel.
-  const distance = bastion ? MIRROR.bastionDistance : MIRROR.distance + MIRROR.perLevel * (ws.level - 1);
   for (let i = 0; i < n; i++) {
     const p = spawnProjectile(w, 'mirror', 'px', index, player.x, player.y);
     p.sx = (i / n) * Math.PI * 2; // desfase respecto a hacia donde se mira
     p.angle = facing(w) + p.sx;
-    p.orbitR = distance;
-    p.tx = (radius * MIRROR.arc) / distance; // abertura del arco (rad): mismo largo a cualquier distancia
+    p.orbitR = radius;
     p.life = bastion ? 1e6 : ws.stats.duration * player.stats.duration;
     p.total = p.life;
     p.damage = ws.stats.damage;

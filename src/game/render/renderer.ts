@@ -2191,8 +2191,7 @@ export class Renderer {
   private drawAegis(pool: Pool, shot: Projectile) {
     const color = shot.color ?? 0xbfe8ff;
     const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
-    // Abertura del arco guardada en `tx` (las partidas de antes del 02/12/2026 no la traen).
-    const arc = shot.tx > 0 && shot.tx < Math.PI ? shot.tx : 0.75;
+    const arc = 0.75;
     const parts = 9;
     const { x: hx, y: hy } = this.heroAt;
     const R = shot.orbitR;
