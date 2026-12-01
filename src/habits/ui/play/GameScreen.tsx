@@ -414,12 +414,6 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
               {hud.notice}
             </div>
           )}
-          {hud.merchant && (
-            <div className={styles.merchant} data-afford={hud.merchant.afford} role="status">
-              <Icon name="i_chest" size={14} /> Cofre por {hud.merchant.price.toLocaleString('es-ES')} de oro
-              {hud.merchant.afford ? ' · quédate a su lado' : ' · te falta oro'}
-            </div>
-          )}
           {hud.modifier && (
             <div className={styles.modifier} title={hud.modifier.text}>
               {hud.modifier.name}

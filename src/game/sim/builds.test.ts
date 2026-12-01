@@ -917,3 +917,82 @@ describe('purga', () => {
     expect(w.player.hurtTimer).toBe(UPGRADE_GRACE);
   });
 });
+
+describe('ajustes de armas (02/12/2026)', () => {
+  /** Partida solo con `id` (al nivel indicado) y sin proyectiles; devuelve su estado. */
+  const only = (id: string, level = maxLevelOf(id)) => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    w.projectiles = [];
+    const ws = put(w, id, level);
+    ws.timer = 0;
+    return { w, ws };
+  };
+  const dir = (p: { vx: number; vy: number }) => Math.round(Math.atan2(p.vy, p.vx) / (Math.PI / 4));
+
+  it('Carro de Runas: una rueda por cada diagonal; la Rueda dura más', () => {
+    const { w } = only('deathspiral');
+    updateWeapons(w, 0);
+    const wheels = w.projectiles.filter((p) => p.kind === 'wheel');
+    expect(wheels).toHaveLength(4);
+    expect(new Set(wheels.map(dir))).toEqual(new Set([1, 3, -1, -3]));
+    expect(WEAPON_BY_ID.get('axe')!.base.duration).toBe(4);
+  });
+
+  it('Égida Espejo: más lejos con cada nivel; el Bastión, aún más y siempre con cuatro prismas', () => {
+    const orbit = (id: string, level?: number, amount = 0) => {
+      const { w } = only(id, level);
+      w.player.stats.amount += amount;
+      updateWeapons(w, 0);
+      return w.projectiles.filter((p) => p.kind === 'mirror');
+    };
+    const low = orbit('ricochet', 1);
+    const high = orbit('ricochet');
+    expect(high[0].orbitR).toBeGreaterThan(low[0].orbitR);
+    expect(orbit('ricochet', undefined, 3)).toHaveLength(high.length);
+    const bastion = orbit('luckyblades');
+    expect(bastion).toHaveLength(4);
+    expect(orbit('luckyblades', undefined, 3)).toHaveLength(4);
+    expect(bastion[0].orbitR).toBeGreaterThan(high[0].orbitR * 1.5);
+  });
+
+  it('Colmena: los aguijones salen en ocho direcciones y luego persiguen al enemigo más cercano', () => {
+    const { w } = only('dawnlance');
+    const seen = new Set<object>();
+    const dirs = new Set<number>();
+    for (let t = 0; t < 0.6; t += 0.01) {
+      updateWeapons(w, 0.01);
+      for (const p of w.projectiles)
+        if (p.kind === 'sting' && !seen.has(p)) {
+          seen.add(p);
+          dirs.add((dir(p) + 8) % 8);
+        }
+    }
+    expect(dirs.size).toBe(8);
+    // Un aguijón que sale hacia arriba gira hacia un enemigo a su derecha.
+    const e = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + 120, w.player.y - 60);
+    e.speed = 0;
+    rebuildGrid(w);
+    w.projectiles = [];
+    w.player.weapons[0].timer = 0;
+    w.player.weapons[0].step = 0;
+    updateWeapons(w, 0);
+    const up = w.projectiles.find((p) => p.kind === 'sting' && dir(p) === -2)!;
+    expect(up).toBeDefined();
+    for (let i = 0; i < 20; i++) step(w, 1 / 60, 0, 0);
+    expect(up.vx).toBeGreaterThan(0);
+  });
+
+  it('Gran Jackpot: los dados se reparten entre enemigos distintos y alejados', () => {
+    const { w } = only('scythe');
+    for (let x = -3; x <= 3; x++)
+      for (let y = -2; y <= 2; y++) spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + x * 45, w.player.y + y * 45).speed = 0;
+    rebuildGrid(w);
+    updateWeapons(w, 0);
+    const dice = w.projectiles.filter((p) => p.kind === 'die');
+    expect(dice.length).toBeGreaterThanOrEqual(5);
+    let closest = Infinity;
+    for (const a of dice) for (const b of dice) if (a !== b) closest = Math.min(closest, Math.hypot(a.tx - b.tx, a.ty - b.ty));
+    expect(closest).toBeGreaterThan(30);
+  });
+});

@@ -796,9 +796,11 @@ const singularity: Fire = (w, ws, index, n) => {
 
 /**
  * Aguijones de Ámbar: aguijones clavados para que estalle (`stack`), multiplicador del estallido, segundos que tardan
- * en caerse, esquirlas de la Colmena por estallido y tope de aguijones vivos (para que las cadenas no se disparen).
+ * en caerse, esquirlas de la Colmena por estallido y tope de aguijones vivos (para que las cadenas no se disparen). La
+ * Colmena sale en `directions` direcciones, vuela recta `straight` s y luego gira (`homing` rad/s) hacia el enemigo más
+ * cercano dentro de `seek` px.
  */
-export const STING = { stack: 3, evolvedStack: 2, burst: 2.2, decay: 3, shards: 4, shardDamage: 0.5, shardCap: 140, homing: 6 };
+export const STING = { stack: 3, evolvedStack: 2, burst: 2.2, decay: 3, shards: 4, shardDamage: 0.5, shardCap: 140, homing: 7, directions: 8, straight: 0.15, seek: 260 };
 
 /** Aguijón: recto al enemigo más cercano; se clava en el primero que no atraviesa. `orbitR` = radio del estallido. */
 function sting(w: World, ws: WeaponState, index: number, x: number, y: number, angle: number, shard = false) {
@@ -814,13 +816,23 @@ function sting(w: World, ws: WeaponState, index: number, x: number, y: number, a
   p.life = shard ? 0.5 : ws.stats.duration * player.stats.duration;
   p.pierce = shard ? 1 : ws.stats.pierce;
   p.knockback = ws.stats.knockback;
-  // `total` = 1 aguijón normal, 0 esquirla (no se clava ni encadena estallidos).
+  // `total` = 1 aguijón normal, 0 esquirla (no se clava ni encadena estallidos); `tx` = segundo en que sale.
   p.total = shard ? 0 : 1;
+  p.tx = w.time;
   p.color = tint(ws, 0xffb02e);
 }
 
 const stinger: Fire = (w, ws, index, n) => {
   const { player } = w;
+  if (ws.id === 'dawnlance') {
+    // Colmena: cada aguijón de la ráfaga sale en la siguiente de las ocho direcciones (N, NE, E, SE, S, SO, O y NO).
+    for (let i = 0; i < n; i++) {
+      const dir = (ws.step ?? 0) % STING.directions;
+      ws.step = dir + 1;
+      sting(w, ws, index, player.x, player.y - 2, -Math.PI / 2 + (dir / STING.directions) * Math.PI * 2);
+    }
+    return;
+  }
   for (let i = 0; i < n; i++) sting(w, ws, index, player.x, player.y - 2, aimAngle(w, 170) + (rand(w) - 0.5) * 0.18);
 };
 
@@ -848,10 +860,12 @@ function stick(w: World, p: Projectile, e: Enemy) {
 
 /**
  * Rueda Rúnica: alcance con el que apunta al enemigo más cercano, cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
+ * fracción de la media pantalla en la que rebotan (antes del borde, para aprovechar los rebotes), ruedas mínimas del
+ * Carro (una por diagonal),
  * estallido final (radio × el suyo, daño × el suyo) y, en el Carro de Runas, cada cuántos px deja una runa ardiente,
  * su daño (× el de la rueda), su tic, su vida y las chispas en que se deshace.
  */
-export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6 };
+export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6, bounds: 0.6, chariot: 4 };
 
 /** Rueda Rúnica: una rueda de luz que rueda por el suelo hacia donde caminas, arrollando y empujando lo que pilla. */
 const runeWheel: Fire = (w, ws, index, n) => {
@@ -859,8 +873,11 @@ const runeWheel: Fire = (w, ws, index, n) => {
   const { player } = w;
   const target = nearestEnemy(w, player.x, player.y, WHEEL.aim);
   const base = target ? Math.atan2(target.y - player.y, target.x - player.x) : facing(w);
-  for (let i = 0; i < n; i++) {
-    const angle = base + (i - (n - 1) / 2) * WHEEL.spread;
+  // Carro de Runas: una rueda por diagonal (NE, NO, SE y SO); las que sobren, por los ejes.
+  const chariot = ws.id === 'deathspiral';
+  const count = chariot ? Math.max(WHEEL.chariot, n) : n;
+  for (let i = 0; i < count; i++) {
+    const angle = chariot ? (i < 4 ? Math.PI / 4 : 0) + ((i % 4) * Math.PI) / 2 + Math.floor(i / 8) * (Math.PI / 8) : base + (i - (n - 1) / 2) * WHEEL.spread;
     const p = shot(w, ws, index, 'wheel', 'px', angle);
     p.pierce = 999;
     p.total = 0; // cronómetro para volver a golpear
@@ -892,12 +909,35 @@ export const DICE = {
   ],
 };
 
+/**
+ * Gran Jackpot: los dados se reparten por la pantalla. Cada uno va al enemigo (de unos cuantos al azar) más alejado de
+ * donde caen los anteriores; sin enemigos libres, a un punto al azar de la pantalla.
+ */
+function scatterTarget(w: World, targets: Enemy[], taken: { x: number; y: number }[]): { x: number; y: number } {
+  const { player } = w;
+  let best: Enemy | null = null;
+  let bestD = -1;
+  for (let k = 0; k < 8 && targets.length > 0; k++) {
+    const e = targets[Math.floor(rand(w) * targets.length)];
+    const d = taken.length ? Math.min(...taken.map((t) => Math.hypot(t.x - e.x, t.y - e.y))) : Math.hypot(e.x - player.x, e.y - player.y);
+    if (d > bestD) {
+      bestD = d;
+      best = e;
+    }
+  }
+  if (best && bestD > 24) return best;
+  return { x: player.x + (rand(w) * 2 - 1) * VIEW.hw * 0.8, y: player.y + (rand(w) * 2 - 1) * VIEW.hh * 0.8 };
+}
+
 const dice: Fire = (w, ws, index, n) => {
   const { player } = w;
   const targets = onScreen(w);
+  const scatter = ws.id === 'scythe';
+  const taken: { x: number; y: number }[] = [];
   ws.rolls = [];
   for (let i = 0; i < n; i++) {
-    const t = pick(w, targets);
+    const t = scatter ? scatterTarget(w, targets, taken) : pick(w, targets);
+    if (t) taken.push(t);
     const angle = t ? 0 : facing(w) + (i - (n - 1) / 2) * 0.7;
     const p = spawnProjectile(w, 'die', look(ws, 'x_die'), index, player.x, player.y);
     p.tx = t ? t.x + (rand(w) - 0.5) * 10 : player.x + Math.cos(angle) * 80;
@@ -1007,11 +1047,12 @@ const powder: Fire = (w, ws, index, n) => {
 };
 
 /**
- * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
+ * Égida Espejo: distancia al jugador (px; +`perLevel` por nivel, y `bastionDistance` en el Bastión), largo del arco
+ * (× su tamaño), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
  * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
  * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s.
  */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8 };
+export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, distance: 24, perLevel: 3, bastionDistance: 85 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1024,11 +1065,14 @@ const mirror: Fire = (w, ws, index, n) => {
     if (live.length === n) return;
     for (const q of live) q.dead = true;
   }
+  // Separado del jugador (así bloquea antes de que lleguen); la Égida se aleja con cada nivel.
+  const distance = bastion ? MIRROR.bastionDistance : MIRROR.distance + MIRROR.perLevel * (ws.level - 1);
   for (let i = 0; i < n; i++) {
     const p = spawnProjectile(w, 'mirror', 'px', index, player.x, player.y);
     p.sx = (i / n) * Math.PI * 2; // desfase respecto a hacia donde se mira
     p.angle = facing(w) + p.sx;
-    p.orbitR = radius;
+    p.orbitR = distance;
+    p.tx = (radius * MIRROR.arc) / distance; // abertura del arco (rad): mismo largo a cualquier distancia
     p.life = bastion ? 1e6 : ws.stats.duration * player.stats.duration;
     p.total = p.life;
     p.damage = ws.stats.damage;
@@ -1111,7 +1155,7 @@ const FIRE: Record<string, Fire> = {
 };
 
 /** Armas que no usan los proyectiles extra del jugador. */
-const OWN_AMOUNT = new Set(['mana', 'cataract', 'clock', 'eternal', 'laurel', 'thornmail', 'pentagram', 'fullmoon', 'sole', 'ember', 'pyre']);
+const OWN_AMOUNT = new Set(['mana', 'cataract', 'clock', 'eternal', 'laurel', 'thornmail', 'pentagram', 'fullmoon', 'sole', 'ember', 'pyre', 'ricochet', 'luckyblades']);
 
 /** Proyectiles de un disparo: los del arma, los del jugador y, en el Fasor, cuatro haces por cada uno. */
 function amountOf(w: World, ws: WeaponState): number {
@@ -1121,6 +1165,8 @@ function amountOf(w: World, ws: WeaponState): number {
   if (hasArcana(w, 'beginning') && (ws.id === w.config.startingWeapon || WEAPON_BY_ID.get(ws.id)?.evolvedFrom === w.config.startingWeapon)) n += 2;
   const behaviour = behaviourOf(ws.id);
   if (behaviour === 'phaser') n *= 4;
+  // Colmena: al menos un aguijón por dirección.
+  if (ws.id === 'dawnlance') n = Math.max(STING.directions, n);
   if (behaviour === 'unearthly') n += comboRules(w).amount;
   return n;
 }
@@ -1211,14 +1257,17 @@ function bounceToNext(w: World, p: Projectile): boolean {
 }
 
 /** Rebota en los bordes de la pantalla (alrededor del jugador). Devuelve si ha rebotado. */
-function bounceEdges(w: World, p: Projectile): boolean {
+/** Rebota en los bordes de la pantalla (o, con `scale` < 1, en un recuadro más pequeño alrededor del jugador). */
+function bounceEdges(w: World, p: Projectile, scale = 1): boolean {
   const { player } = w;
+  const hw = VIEW.hw * scale;
+  const hh = VIEW.hh * scale;
   let bounced = false;
-  if ((p.x < player.x - VIEW.hw && p.vx < 0) || (p.x > player.x + VIEW.hw && p.vx > 0)) {
+  if ((p.x < player.x - hw && p.vx < 0) || (p.x > player.x + hw && p.vx > 0)) {
     p.vx = -p.vx;
     bounced = true;
   }
-  if ((p.y < player.y - VIEW.hh && p.vy < 0) || (p.y > player.y + VIEW.hh && p.vy > 0)) {
+  if ((p.y < player.y - hh && p.vy < 0) || (p.y > player.y + hh && p.vy > 0)) {
     p.vy = -p.vy;
     bounced = true;
   }
@@ -1514,9 +1563,9 @@ export function updateProjectiles(w: World, dt: number) {
         break;
       }
       case 'sting': {
-        // La Colmena busca presa (no las esquirlas, que salen en estrella).
-        if (p.total === 1 && weaponOf(w, p) === 'dawnlance') {
-          const prey = nearestEnemy(w, p.x, p.y, 140, p.hit);
+        // La Colmena, tras salir en estrella, persigue al enemigo más cercano (no las esquirlas).
+        if (p.total === 1 && weaponOf(w, p) === 'dawnlance' && w.time - p.tx >= STING.straight) {
+          const prey = nearestEnemy(w, p.x, p.y, STING.seek, p.hit);
           if (prey) {
             const want = Math.atan2(prey.y - p.y, prey.x - p.x);
             const diff = Math.atan2(Math.sin(want - p.angle), Math.cos(want - p.angle));
@@ -1549,7 +1598,7 @@ export function updateProjectiles(w: World, dt: number) {
         p.y += p.vy * dt;
         const speed = Math.hypot(p.vx, p.vy) || 1;
         p.orbitR += (speed / Math.max(4, p.radius)) * dt * (p.vx < 0 ? -1 : 1); // giro de la rueda
-        if (bounceEdges(w, p)) emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
+        if (bounceEdges(w, p, WHEEL.bounds)) emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
         p.total -= dt;
         if (p.total <= 0) {
           p.total += WHEEL.rehit;

@@ -54,13 +54,16 @@ describe('variedad: modificadores de partida', () => {
 });
 
 describe('variedad: sucesos por sorpresa', () => {
-  it('cada partida sortea sucesos distintos en tramos separados entre los minutos 3 y 13', () => {
-    for (let seed = 1; seed < 60; seed++) {
+  it('un suceso de cada tipo: meteoritos hacia la mitad, eclipse entre los minutos 3 y 13, separados y nunca en el primer minuto', () => {
+    for (let seed = 1; seed < 200; seed++) {
       const events = createWorld(config(seed)).runEvents!;
-      expect(events).toHaveLength(RUN_EVENTS.count);
-      expect(new Set(events.map((e) => e.kind)).size).toBe(RUN_EVENTS.count);
-      for (const e of events) expect(e.at > RUN_EVENTS.from && e.at < RUN_EVENTS.to).toBe(true);
-      expect(events.map((e) => e.at)).toEqual([...events.map((e) => e.at)].sort((a, b) => a - b));
+      expect(events.map((e) => e.kind).sort()).toEqual(['eclipse', 'meteors']);
+      for (const e of events) {
+        const { from, to } = RUN_EVENTS.windows[e.kind];
+        expect(e.at >= from && e.at <= to + RUN_EVENTS.gap && e.at > 60).toBe(true);
+      }
+      expect(Math.abs(events[1].at - events[0].at)).toBeGreaterThanOrEqual(RUN_EVENTS.gap - 1e-9);
+      expect(events[0].at).toBeLessThanOrEqual(events[1].at);
     }
   });
 
@@ -76,19 +79,6 @@ describe('variedad: sucesos por sorpresa', () => {
     expect(e.hp < e.maxHp || e.dead).toBe(true);
   });
 
-  it('estampida: una fila de enemigos cruza en línea recta y, si no se abate, se va sin dar botín', () => {
-    const w = quiet();
-    w.runEvents = [{ at: 0.1, kind: 'stampede' }];
-    w.player.weapons = []; // solo cuenta lo que se va solo
-    run(w, 0.2);
-    const rush = w.enemies.filter((e) => e.rush);
-    expect(rush.length).toBeGreaterThan(10);
-    const kills = w.kills;
-    run(w, 6);
-    expect(w.enemies.filter((e) => e.rush)).toHaveLength(0);
-    expect(w.kills).toBe(kills);
-  });
-
   it('eclipse: oscuridad, más enemigos y élites con rasgo', () => {
     const w = quiet();
     w.runEvents = [{ at: 0.1, kind: 'eclipse' }];
@@ -98,31 +88,26 @@ describe('variedad: sucesos por sorpresa', () => {
     expect(elites).toHaveLength(3);
     for (const e of elites) expect(e.trait).toBeDefined();
   });
-
-  it('mercader: quedarse a su lado con oro suficiente compra un cofre', () => {
-    const w = quiet();
-    w.runEvents = [{ at: 0.1, kind: 'merchant' }];
-    run(w, 0.2);
-    const m = w.merchant!;
-    w.gold = m.price + 50;
-    w.player.x = m.x;
-    w.player.y = m.y;
-    run(w, 1.2);
-    expect(w.merchant).toBeUndefined();
-    expect(w.gold).toBeGreaterThanOrEqual(50);
-    expect(w.chestRewards.length).toBeGreaterThan(0);
-  });
 });
 
 describe('variedad: santuarios', () => {
-  it('quedarse en su círculo detiene la partida con dos ofertas distintas; elegir aplica la oferta', () => {
+  it('repartidos por la partida, nunca en el primer minuto', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const times = createWorld(config(seed)).shrineTimes!;
+      expect(times).toHaveLength(SHRINES.count);
+      for (const t of times) expect(t > 60 && t < SHRINES.to).toBe(true);
+      expect(times[times.length - 1]).toBeGreaterThan(SHRINES.to / 2);
+    }
+  });
+
+  it('pasar por su círculo abre al momento dos ofertas distintas; elegir aplica la oferta', () => {
     const w = quiet();
     w.shrineTimes = [0.1];
     run(w, 0.2);
     const s = w.shrine!;
     w.player.x = s.x;
     w.player.y = s.y;
-    run(w, SHRINES.hold + 0.1);
+    step(w, DT, 0, 0);
     expect(w.phase).toBe('shrine');
     expect(new Set(w.shrineOffers).size).toBe(2);
     w.shrineOffers = ['wind', 'spring'];
@@ -260,7 +245,7 @@ describe('variedad: partida completa', () => {
     w.runEvents = w.runEvents!.map((e, i) => ({ ...e, at: 5 + i * 25 }));
     w.shrineTimes = [10, 60];
     botPlay(w, 100, DT);
-    expect(w.runEventsDone).toBe(RUN_EVENTS.count);
+    expect(w.runEventsDone).toBe(2);
     expect(w.shrinesSpawned).toBe(2);
     expect(['playing', 'levelup']).toContain(w.phase);
     expect([w.player.x, w.player.y, w.player.hp, w.gold].every(Number.isFinite)).toBe(true);

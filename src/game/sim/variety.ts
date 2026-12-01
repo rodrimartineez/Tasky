@@ -4,20 +4,17 @@ import {
   ECLIPSE,
   ELITE_TRAITS,
   FURY,
-  MERCHANT,
   METEORS,
   MODIFIERS,
   RUN_EVENT_NAMES,
   RUN_EVENTS,
   SHRINE_OFFERS,
   SHRINES,
-  STAMPEDE,
   TRAITS,
   type RunEventKind,
   type RunModifier,
 } from '../content/variety';
 import { damageScale, dropPickup, emit, FURY_ACTIVE, heal, hpScale, modifierOf, near, queryNear, rand, ringPoint, seededRandom, spawnEnemy } from './core';
-import { runGold } from './difficulty';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
 import { applyChoice, openChest, recomputeStats, rollChoices } from './upgrades';
 
@@ -44,17 +41,27 @@ function slots(roll: () => number, count: number, from: number, to: number): num
   return Array.from({ length: count }, (_, i) => from + span * (i + 0.15 + roll() * 0.7));
 }
 
-/** Sorteo inicial: modificador, sucesos (sin repetir tipo), santuarios y el cofre de la Bendición. */
+/** Momentos de los sucesos: uno de cada tipo en su ventana, separados al menos `RUN_EVENTS.gap` s, en orden. */
+export function eventSchedule(seed: number): { at: number; kind: RunEventKind }[] {
+  const roll = seededRandom(seed, 0x2c1b3c6d);
+  const { windows, gap } = RUN_EVENTS;
+  const at = (kind: RunEventKind) => windows[kind].from + roll() * (windows[kind].to - windows[kind].from);
+  const meteors = at('meteors');
+  let eclipse = at('eclipse');
+  // Si caen demasiado juntos se vuelve a sortear el eclipse (siempre hay sitio: su ventana es mucho más amplia).
+  for (let i = 0; i < 20 && Math.abs(eclipse - meteors) < gap; i++) eclipse = at('eclipse');
+  if (Math.abs(eclipse - meteors) < gap) eclipse = meteors + gap;
+  return [
+    { at: meteors, kind: 'meteors' as const },
+    { at: eclipse, kind: 'eclipse' as const },
+  ].sort((a, b) => a.at - b.at);
+}
+
+/** Sorteo inicial: modificador, sucesos, santuarios y el cofre de la Bendición. */
 export function initVariety(w: World, mod: RunModifier) {
   const { seed } = w.config;
   w.modifier = mod.id;
-  const roll = seededRandom(seed, 0x2c1b3c6d);
-  const kinds: RunEventKind[] = ['meteors', 'stampede', 'eclipse', 'merchant'];
-  for (let i = kinds.length - 1; i > 0; i--) {
-    const j = Math.floor(roll() * (i + 1));
-    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
-  }
-  w.runEvents = slots(roll, RUN_EVENTS.count, RUN_EVENTS.from, RUN_EVENTS.to).map((at, i) => ({ at, kind: kinds[i] }));
+  w.runEvents = eventSchedule(seed);
   w.runEventsDone = 0;
   w.shrineTimes = slots(seededRandom(seed, 0x297a2d39), SHRINES.count, SHRINES.from, SHRINES.to);
   w.shrinesSpawned = 0;
@@ -66,7 +73,7 @@ export function initVariety(w: World, mod: RunModifier) {
 /** Ritmo de aparición extra del modificador y del eclipse. */
 export const varietyDensity = (w: World) => (modifierOf(w)?.density ?? 1) * ((w.eclipseUntil ?? 0) > w.time ? ECLIPSE.density : 1);
 
-/** Enemigo que aparece ahora en el escenario (el último de las reglas activas): estampidas, eclipses y escoltas. */
+/** Enemigo que aparece ahora en el escenario (el último de las reglas activas): eclipses y escoltas. */
 function currentEnemy(w: World): EnemyDef | undefined {
   const minute = Math.min(29.9, (w.time * TIMELINE) / 60);
   const rule = w.config.stage.spawns.filter((r) => minute >= r.from && minute < r.to).pop() ?? w.config.stage.spawns[0];
@@ -82,42 +89,20 @@ function around(w: World, distance: number) {
 }
 
 function startEvent(w: World, kind: RunEventKind) {
+  // Las partidas guardadas pueden traer sucesos retirados (mercader y estampida, 02/12/2026): se ignoran.
+  if (!(kind in RUN_EVENT_NAMES)) return;
   notify(w, RUN_EVENT_NAMES[kind], 4);
   emit(w, { type: 'shake', power: 3 });
   if (kind === 'meteors') {
     w.meteorsUntil = w.time + METEORS.duration;
     w.meteorNext = w.time;
-  } else if (kind === 'eclipse') {
+  } else {
     w.eclipseUntil = w.time + ECLIPSE.duration;
     const def = currentEnemy(w);
     for (let i = 0; i < ECLIPSE.elites && def; i++) {
       const at = ringPoint(w);
       spawnEnemy(w, def, at.x, at.y, true);
     }
-  } else if (kind === 'merchant') {
-    const at = around(w, MERCHANT.distance);
-    const price = Math.round((MERCHANT.price + MERCHANT.perMinute * (w.time / 60)) * runGold(w.config));
-    w.merchant = { ...at, until: w.time + MERCHANT.duration, price, hold: 0 };
-  } else stampede(w);
-}
-
-/** Una fila de enemigos muy rápidos cruza la pantalla en línea recta por un lado, con un hueco para pasar. */
-function stampede(w: World) {
-  const def = currentEnemy(w);
-  if (!def) return;
-  const a = rand(w) * Math.PI * 2;
-  const dx = Math.cos(a);
-  const dy = Math.sin(a);
-  const gap = (rand(w) - 0.5) * STAMPEDE.width * 0.6;
-  const start = ringPoint(w, a + Math.PI, 330);
-  for (let i = 0; i < STAMPEDE.count; i++) {
-    const offset = -STAMPEDE.width / 2 + (i / (STAMPEDE.count - 1)) * STAMPEDE.width;
-    if (Math.abs(offset - gap) < STAMPEDE.gap / 2) continue;
-    const e = spawnEnemy(w, def, start.x - dy * offset, start.y + dx * offset);
-    e.rush = true;
-    const speed = Math.max(e.speed, 40) * STAMPEDE.speed;
-    e.vx = dx * speed;
-    e.vy = dy * speed;
   }
 }
 
@@ -188,30 +173,13 @@ function updateTraits(w: World, dt: number) {
   }
 }
 
-/** Mercader: quedarse a su lado compra un cofre si llega el oro de la partida. */
-function updateMerchant(w: World, dt: number) {
-  const m = w.merchant;
-  if (!m) return;
-  if (w.time >= m.until) {
-    w.merchant = undefined;
-    return;
-  }
-  const near = Math.hypot(w.player.x - m.x, w.player.y - m.y) < MERCHANT.radius;
-  m.hold = near && w.gold >= m.price ? m.hold + dt : 0;
-  if (m.hold < MERCHANT.hold) return;
-  w.gold -= m.price;
-  w.merchant = undefined;
-  openChest(w, false);
-  emit(w, { type: 'ring', x: m.x, y: m.y, radius: 30, color: 0xffd25a });
-}
-
-/** Santuarios: aparecen cerca del jugador; quedarse en su círculo abre la elección entre dos ofertas. */
-function updateShrines(w: World, dt: number) {
+/** Santuarios: aparecen cerca del jugador; entrar en su círculo abre al momento la elección entre dos ofertas. */
+function updateShrines(w: World) {
   const times = w.shrineTimes ?? [];
   if ((w.shrinesSpawned ?? 0) < times.length && times[w.shrinesSpawned ?? 0] <= w.time) {
     w.shrinesSpawned = (w.shrinesSpawned ?? 0) + 1;
-    w.shrine = { ...around(w, SHRINES.distance), until: w.time + SHRINES.duration, hold: 0 };
-    notify(w, '¡Ha aparecido un santuario! Quédate en su círculo para usarlo');
+    w.shrine = { ...around(w, SHRINES.distance), until: w.time + SHRINES.duration };
+    notify(w, '¡Ha aparecido un santuario! Pasa por su círculo para usarlo');
   }
   const s = w.shrine;
   if (!s) return;
@@ -219,9 +187,8 @@ function updateShrines(w: World, dt: number) {
     w.shrine = undefined;
     return;
   }
-  const inside = Math.hypot(w.player.x - s.x, w.player.y - s.y) < SHRINES.radius;
-  s.hold = inside ? s.hold + dt : Math.max(0, s.hold - dt * 2);
-  if (s.hold < SHRINES.hold || w.player.hp <= 0) return;
+  // Se activa en cuanto se entra en su círculo: sin quedarse quieto (y sin recibir golpes mientras tanto).
+  if (Math.hypot(w.player.x - s.x, w.player.y - s.y) >= SHRINES.radius || w.player.hp <= 0) return;
   // Dos ofertas distintas (la ofrenda solo si hay oro que ofrecer).
   const pool = SHRINE_OFFERS.filter((o) => o.id !== 'offering' || w.gold >= 10).map((o) => o.id);
   const first = pool.splice(Math.floor(rand(w) * pool.length), 1)[0];
@@ -302,7 +269,6 @@ export function updateVariety(w: World, dt: number) {
     meteor(w);
   }
   updateTraits(w, dt);
-  updateMerchant(w, dt);
-  updateShrines(w, dt);
+  updateShrines(w);
   if (!FURY_ACTIVE(w)) w.fury = Math.max(0, (w.fury ?? 0) - FURY.decay * dt);
 }

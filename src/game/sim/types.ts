@@ -413,8 +413,6 @@ export interface Enemy {
   traitT?: number;
   /** Jefes del escenario (variedad): enfurecido o con escolta. */
   variant?: 'enraged' | 'escort';
-  /** Estampida: cruza en línea recta a (vx, vy) sin perseguir y desaparece al alejarse. */
-  rush?: boolean;
 }
 
 export type ProjKind =
@@ -633,12 +631,10 @@ export interface World {
   meteorNext?: number;
   /** Eclipse en curso: hasta cuándo. */
   eclipseUntil?: number;
-  /** Mercader en el mapa: posición, hasta cuándo, precio del cofre y segundos que lleva el jugador a su lado. */
-  merchant?: { x: number; y: number; until: number; price: number; hold: number };
   /** Santuarios: momentos sorteados, cuántos han salido, el que está en el mapa y las ofertas que se eligen. */
   shrineTimes?: number[];
   shrinesSpawned?: number;
-  shrine?: { x: number; y: number; until: number; hold: number };
+  shrine?: { x: number; y: number; until: number };
   shrineOffers?: string[];
   /** Furia: barra (0–1) y segundo hasta el que dura la furia activa. */
   fury?: number;

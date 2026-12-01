@@ -876,12 +876,16 @@ export function updateHazards(w: World) {
       const hit = kind === 'blast' ? d < h.radius + 5 : d > (h.inner ?? 0) - 5 && d < h.radius + 5;
       if (hit) hurtPlayer(w, h.damage);
       emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius, color: 0xff5a3c });
-      // Meteoritos: también aplastan a los enemigos (daño fijo, sin el del personaje).
+      // Meteoritos: también aplastan a los enemigos (daño fijo, sin el del personaje); el impacto, a lo grande.
       if (h.enemyDamage) {
         const count = queryNear(h.x, h.y, h.radius);
         const targets = near.slice(0, count);
         for (const e of targets) if (e.def.ai !== 'boss') damageEnemy(w, e, h.enemyDamage / p.stats.might, -1, 0, 0, true);
-        emit(w, { type: 'puff', x: h.x, y: h.y, color: h.color ?? 0xff8a3c, count: 8 });
+        emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius * 1.6, color: 0xffd25a });
+        emit(w, { type: 'puff', x: h.x, y: h.y, color: h.color ?? 0xff8a3c, count: 16 });
+        emit(w, { type: 'puff', x: h.x, y: h.y, color: 0x3a2a2a, count: 6 });
+        emit(w, { type: 'death', x: h.x, y: h.y, size: 1 });
+        emit(w, { type: 'shake', power: 2.5 });
       }
       continue;
     }

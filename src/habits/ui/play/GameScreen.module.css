@@ -786,7 +786,7 @@
   }
 }
 
-/* Variedad de las partidas: avisos de sucesos, mercader, modificador y barra de furia. */
+/* Variedad de las partidas: avisos de sucesos, modificador y barra de furia. */
 .notice {
   position: absolute;
   left: 50%;
@@ -803,25 +803,6 @@
   text-align: center;
   animation: comboTier 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
   pointer-events: none;
-}
-.merchant {
-  position: absolute;
-  left: 50%;
-  top: calc(22% + 44px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  background: rgba(7, 6, 15, 0.75);
-  border-radius: 4px;
-  color: #ffd25a;
-  font-size: 13px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.merchant[data-afford='false'] {
-  color: #b3abd6;
 }
 .modifier {
   position: absolute;

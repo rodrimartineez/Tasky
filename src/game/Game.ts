@@ -47,13 +47,12 @@ export interface Hud {
   combo: number;
   /** Escalón de la racha alcanzado (índice en `COMBO_TIERS`, −1 ninguno). */
   comboTier: number;
-  /** Variedad (content/variety.ts): modificador de la partida, aviso en curso, furia y mercader. */
+  /** Variedad (content/variety.ts): modificador de la partida, aviso en curso y furia. */
   modifier: { name: string; text: string } | null;
   notice: string | null;
   /** Barra de furia (0–1) y si la furia está activa. */
   fury: number;
   furyActive: boolean;
-  merchant: { price: number; afford: boolean } | null;
 }
 
 /** Ventana de la racha y escalones con su nombre: momentos de celebración, sin efecto en la partida. */
@@ -273,7 +272,6 @@ export class Game {
       notice: w.notice && w.notice.until > w.time ? w.notice.text : null,
       fury: w.fury ?? 0,
       furyActive: FURY_ACTIVE(w),
-      merchant: w.merchant ? { price: w.merchant.price, afford: w.gold >= w.merchant.price } : null,
     });
   }
 

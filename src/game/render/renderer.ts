@@ -6,8 +6,8 @@ import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
 import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
-import { ECLIPSE, ELITE_TRAITS, MERCHANT, SHRINES } from '../content/variety';
-import type { Fx, Projectile, World } from '../sim/types';
+import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
+import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
 
@@ -103,7 +103,7 @@ const FAMILY_GLOW: Record<string, number> = { fire: 0xff8a3a, lightning: 0x9fe6f
 /** Proyectiles con sprite propio que reciben brillo de familia y, con sobremejora, halo de su tramo. */
 const GLOWING = new Set(['bolt', 'lance', 'orbit', 'bomb', 'bounce', 'meteor', 'critter', 'leap', 'flare', 'sting']);
 
-/** Puntos de cada cara del dado (en una rejilla de 3 × 3, de −1 a 1). */
+/** Puntos de cada cara del dado de oro del Gran Jackpot (en una rejilla de 3 × 3, de −1 a 1). */
 const PIPS: [number, number][][] = [
   [[0, 0]],
   [[-1, -1], [1, 1]],
@@ -112,9 +112,11 @@ const PIPS: [number, number][][] = [
   [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
   [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 ];
-/** Brillo de cada cara del dado al caer: blanco las bajas, celeste las medias, violeta el 5 y oro el 6. */
 /** Opacidad de los círculos grandes de las armas cuando tapan a un jefe o a la zona de uno de sus ataques. */
 const BOSS_YIELD = 0.35;
+/** Dados del Destino en el aire: fotogramas del cubo dando vueltas (sprites/art/arsenal.ts). */
+const DIE_TUMBLE = ['x_die', 'x_die2', 'x_die3'];
+/** Brillo de cada cara del dado al caer: blanco las bajas, celeste las medias, violeta el 5 y oro el 6. */
 const DIE_COLORS = [0xffffff, 0xffffff, 0x9fe6ff, 0x9fe6ff, 0xd0a8ff, 0xffd75e];
 
 interface Ring {
@@ -826,19 +828,9 @@ export class Renderer {
         continue;
       }
       const lasting = kind === 'zone' || kind === 'slow';
-      if (h.enemyDamage && !armed) {
-        // Meteorito (variedad): la roca cae en diagonal sobre su aviso.
-        const rock = this.threats.next(this.tex('disc'));
-        rock.position.set(h.x + left * 40, h.y - left * 110);
-        rock.scale.set(5 / CIRCLE_RADIUS);
-        rock.tint = 0xffb05a;
-        rock.blendMode = 'add';
-        const tail = this.threats.next(this.tex('px'));
-        tail.position.set(rock.x + 8, rock.y - 22);
-        tail.rotation = Math.atan2(110, -40);
-        tail.scale.set(12, 1.6);
-        tail.tint = 0xff7a2e;
-        tail.alpha = 0.6;
+      if (h.enemyDamage) {
+        if (!armed) this.drawMeteor(h, w.time);
+        continue;
       }
       if (!lasting && !armed) {
         // Aviso de estallido: un relleno que crece desde el centro hasta el borde justo cuando estalla.
@@ -878,7 +870,7 @@ export class Renderer {
     }
 
     this.pickups.begin();
-    this.drawShrineAndMerchant(w);
+    this.drawShrine(w, dt);
     for (const item of w.pickups) {
       if (!visible(item.x, item.y)) continue;
       const name =
@@ -1121,65 +1113,146 @@ export class Renderer {
     this.app.render();
   }
 
-  /** Santuario (columna de luz violeta y círculo que se llena al quedarse dentro) y mercader con su cofre. */
-  private drawShrineAndMerchant(w: World) {
-    const layer = this.pickups;
+  /**
+   * Santuario: altar con un cristal violeta flotante dentro de un círculo de runas que gira (su zona: entrar lo activa),
+   * con un haz de luz, motas que suben y un parpadeo cuando está a punto de desaparecer.
+   */
+  private drawShrine(w: World, dt: number) {
     const shrine = w.shrine;
-    if (shrine) {
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3);
-      const base = layer.next(this.tex('disc'));
-      base.position.set(shrine.x, shrine.y);
-      base.scale.set(SHRINES.radius / CIRCLE_RADIUS);
-      base.tint = 0xb58cff;
-      base.alpha = 0.15 + pulse * 0.08;
-      const fill = layer.next(this.tex('disc'));
-      fill.position.set(shrine.x, shrine.y);
-      fill.scale.set((SHRINES.radius * Math.min(1, shrine.hold / SHRINES.hold)) / CIRCLE_RADIUS);
-      fill.tint = 0xe0ccff;
-      fill.alpha = 0.45;
-      fill.blendMode = 'add';
-      const rim = layer.next(this.tex('ring'));
-      rim.position.set(shrine.x, shrine.y);
-      rim.scale.set(SHRINES.radius / CIRCLE_RADIUS);
-      rim.tint = 0xd8c2ff;
-      rim.alpha = 0.6 + pulse * 0.3;
-      const column = layer.next(this.tex('px'));
-      column.position.set(shrine.x, shrine.y - 20);
-      column.scale.set(2 + pulse, 20);
-      column.tint = 0xb58cff;
-      column.alpha = 0.55;
-      column.blendMode = 'add';
-      const stone = layer.next(this.tex('px'));
-      stone.position.set(shrine.x, shrine.y - 4);
-      stone.scale.set(4, 5);
-      stone.tint = 0x4a4470;
+    if (!shrine) return;
+    const layer = this.pickups;
+    const { x, y } = shrine;
+    const R = SHRINES.radius;
+    const left = shrine.until - w.time;
+    const fade = left < 5 ? 0.55 + 0.45 * Math.abs(Math.sin(this.clock * 8)) : 1;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3);
+    const violet = 0xb58cff;
+    const glow = layer.next(this.tex('disc'));
+    glow.position.set(x, y);
+    glow.scale.set((R * 1.35) / CIRCLE_RADIUS);
+    glow.tint = 0x6a44c9;
+    glow.alpha = (0.18 + pulse * 0.1) * fade;
+    glow.blendMode = 'add';
+    for (const [r, tint, alpha] of [
+      [R, 0xe0ccff, 0.85],
+      [R * 0.74, violet, 0.55],
+    ] as const) {
+      const ring = layer.next(this.tex('ring'));
+      ring.position.set(x, y);
+      ring.scale.set(r / CIRCLE_RADIUS);
+      ring.tint = tint;
+      ring.alpha = alpha * fade;
+      ring.blendMode = 'add';
     }
-    const m = w.merchant;
-    if (m) {
-      const glow = layer.next(this.tex('disc'));
-      glow.position.set(m.x, m.y);
-      glow.scale.set(MERCHANT.radius / CIRCLE_RADIUS);
-      glow.tint = 0xffd25a;
-      glow.alpha = 0.15;
-      const fill = layer.next(this.tex('disc'));
-      fill.position.set(m.x, m.y);
-      fill.scale.set((MERCHANT.radius * Math.min(1, m.hold / MERCHANT.hold)) / CIRCLE_RADIUS);
-      fill.tint = 0xffe8a0;
-      fill.alpha = 0.4;
-      fill.blendMode = 'add';
-      const rim = layer.next(this.tex('ring'));
-      rim.position.set(m.x, m.y);
-      rim.scale.set(MERCHANT.radius / CIRCLE_RADIUS);
-      rim.tint = w.gold >= m.price ? 0xffd25a : 0x8d89a6;
-      rim.alpha = 0.7;
-      const chest = layer.next(this.tex('i_chest'));
-      chest.position.set(m.x, m.y - 4 + Math.sin(this.clock * 4) * 1.5);
-      for (let k = 0; k < 3; k++) {
-        const a = this.clock * 2 + (k / 3) * Math.PI * 2;
-        const coin = layer.next(this.tex('i_coin'));
-        coin.position.set(m.x + Math.cos(a) * 12, m.y - 4 + Math.sin(a) * 6);
-      }
+    // Runas que giran entre los dos anillos.
+    for (let k = 0; k < 12; k++) {
+      const a = this.clock * 0.7 + (k / 12) * Math.PI * 2;
+      const rune = layer.next(this.tex('px'));
+      rune.position.set(x + Math.cos(a) * R * 0.87, y + Math.sin(a) * R * 0.87);
+      rune.rotation = a + (k % 2 ? Math.PI / 2 : Math.PI / 4);
+      rune.scale.set(k % 3 === 0 ? 1.8 : 1.2, 0.5);
+      rune.tint = k % 3 === 0 ? 0xffffff : 0xd8c2ff;
+      rune.alpha = (0.6 + 0.4 * Math.sin(this.clock * 4 + k)) * fade;
+      rune.blendMode = 'add';
     }
+    // Haz de luz que sube desde el cristal.
+    for (const [width, tint, alpha] of [
+      [3.5 + pulse, violet, 0.22],
+      [1, 0xffffff, 0.3],
+    ] as const) {
+      const beam = layer.next(this.tex('px'));
+      beam.position.set(x, y - 48);
+      beam.scale.set(width, 36);
+      beam.tint = tint;
+      beam.alpha = alpha * fade;
+      beam.blendMode = 'add';
+    }
+    const altar = layer.next(this.tex(`o_shrine_${Math.floor(this.clock * 2.5) % 2}`));
+    altar.position.set(x, y - 9);
+    altar.alpha = fade;
+    const crystal = layer.next(this.tex('disc'));
+    crystal.position.set(x, y - 24);
+    crystal.scale.set((7 + pulse * 3) / CIRCLE_RADIUS);
+    crystal.tint = 0xd8c2ff;
+    crystal.alpha = 0.5 * fade;
+    crystal.blendMode = 'add';
+    if (dt > 0 && Math.random() < dt * 10) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * R;
+      this.spark(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, -18 - Math.random() * 14, 1.1, Math.random() < 0.5 ? violet : 0xffffff, { size: 1, drag: 0.5 });
+    }
+  }
+
+  /**
+   * Meteorito (variedad): en el suelo, una diana roja que se cierra y una sombra que crece; en el cielo, una roca en
+   * llamas que cae en picado con una estela de fuego y humo, cada vez más grande.
+   */
+  private drawMeteor(h: Hazard, now: number) {
+    const t = Math.max(0, Math.min(1, 1 - (h.at - now) / METEORS.warn));
+    const R = h.radius;
+    const scorch = this.under.next(this.tex('disc'));
+    scorch.position.set(h.x, h.y);
+    scorch.scale.set(R / CIRCLE_RADIUS);
+    scorch.tint = 0x5a0a0a;
+    scorch.alpha = 0.25 + t * 0.3;
+    const heat = this.under.next(this.tex('disc'));
+    heat.position.set(h.x, h.y);
+    heat.scale.set((R * t) / CIRCLE_RADIUS);
+    heat.tint = t > 0.8 ? 0xffd25a : 0xff6a2a;
+    heat.alpha = 0.25 + t * 0.35;
+    heat.blendMode = 'add';
+    const shadow = this.under.next(this.tex('disc'));
+    shadow.position.set(h.x, h.y);
+    shadow.scale.set((R * (0.2 + 0.5 * t)) / CIRCLE_RADIUS, (R * (0.12 + 0.3 * t)) / CIRCLE_RADIUS);
+    shadow.tint = 0x000000;
+    shadow.alpha = 0.25 + 0.35 * t;
+    // Borde que late cada vez más deprisa y anillo exterior que se cierra hasta el borde justo al caer.
+    const rim = this.threats.next(this.tex('ring'));
+    rim.position.set(h.x, h.y);
+    rim.scale.set(R / CIRCLE_RADIUS);
+    rim.tint = 0xff3c2e;
+    rim.alpha = 0.6 + 0.4 * Math.sin(this.clock * (10 + t * 30));
+    const closing = this.threats.next(this.tex('ring'));
+    closing.position.set(h.x, h.y);
+    closing.scale.set((R * (1 + (1 - t) * 1.4)) / CIRCLE_RADIUS);
+    closing.tint = 0xffb05a;
+    closing.alpha = 0.3 + t * 0.6;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      const tick = this.threats.next(this.tex('px'));
+      tick.position.set(h.x + Math.cos(a) * R * 0.75, h.y + Math.sin(a) * R * 0.75);
+      tick.rotation = a;
+      tick.scale.set(2.5, 0.6);
+      tick.tint = 0xffffff;
+      tick.alpha = 0.5 + t * 0.5;
+    }
+    // La roca: baja en picado desde arriba a la derecha.
+    const fall = (1 - t) * (1 - t);
+    const dx = 0.4;
+    const dy = -1;
+    const height = 190;
+    const rx = h.x + dx * height * fall;
+    const ry = h.y + dy * height * fall;
+    for (let k = 9; k >= 1; k--) {
+      const d = k * (5 + t * 3);
+      const smoke = k > 6;
+      const puff = this.threats.next(this.tex('disc'));
+      puff.position.set(rx + dx * d + Math.sin(this.clock * 20 + k) * 1.2, ry + dy * d);
+      puff.scale.set((smoke ? 5 + k * 0.4 : 7 - k * 0.6 + t * 2) / CIRCLE_RADIUS);
+      puff.tint = smoke ? 0x2a1a1a : k < 3 ? 0xffe08a : k < 5 ? 0xff9f3a : 0xff4a1a;
+      puff.alpha = smoke ? 0.3 : 0.75 - k * 0.07;
+      if (!smoke) puff.blendMode = 'add';
+    }
+    const halo = this.threats.next(this.tex('disc'));
+    halo.position.set(rx, ry);
+    halo.scale.set((10 + t * 8) / CIRCLE_RADIUS);
+    halo.tint = 0xff7a2e;
+    halo.alpha = 0.55;
+    halo.blendMode = 'add';
+    const rock = this.threats.next(this.tex(`x_meteor_${Math.floor(this.clock * 10) % 2}`));
+    rock.position.set(rx, ry);
+    rock.rotation = this.clock * 7;
+    rock.scale.set(1.1 + t * 0.9);
   }
 
   /** Rasgo de un élite (variedad): anillo de su color y, en los acorazados, el escudo de cara al jugador. */
@@ -1225,10 +1298,9 @@ export class Renderer {
     const right = (width / 2 - inset.right) / zoom - margin;
     const top = (height / 2 - inset.top - ARROW_TOP) / zoom;
     const bottom = (height / 2 - inset.bottom) / zoom - margin;
-    // Cofres y, con variedad, el santuario (violeta) y el mercader (con su cofre).
+    // Cofres y, con variedad, el santuario (violeta).
     const targets = w.pickups.filter((item) => item.kind === 'chest' && !item.dead).map((item) => ({ x: item.x, y: item.y, gold: item.value > 1 ? 0xffd25a : 0xf2a63c, icon: true }));
     if (w.shrine) targets.push({ x: w.shrine.x, y: w.shrine.y, gold: 0xb58cff, icon: false });
-    if (w.merchant) targets.push({ x: w.merchant.x, y: w.merchant.y, gold: 0xffd25a, icon: true });
     for (const item of targets) {
       const dx = item.x - p.x;
       const dy = item.y - p.y;
@@ -1544,6 +1616,9 @@ export class Renderer {
         return;
       case 'sting': {
         this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, 5);
+        // Colmena: deja un rastro de motas que dibuja la curva con la que persigue a su presa.
+        if (shot.total === 1 && this.weaponIds[shot.weapon] === 'dawnlance' && Math.random() < 0.6)
+          this.spark(shot.x, shot.y, 0, 0, 0.3, 0xffd24a, { size: 0.8 });
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         s.rotation = shot.angle;
@@ -1990,18 +2065,18 @@ export class Renderer {
         tick.alpha = mark.alpha + 0.2;
       }
       for (let k = 2; k >= 1; k--) {
-        const ghost = pool.next(this.tex(shot.sprite));
+        const ghost = pool.next(this.tex(DIE_TUMBLE[0]));
         const back = 1 - k * 0.07;
         ghost.position.set(shot.sx + (shot.tx - shot.sx) * t * back, shot.sy + (shot.ty - shot.sy) * t * back - Math.sin(Math.PI * t * back) * 28);
         ghost.rotation = shot.angle - k * 0.5;
         ghost.alpha = 0.22 / k;
         ghost.blendMode = 'add';
       }
-      // Voltea: se estrecha y ensancha como si girara sobre sí mismo.
-      const s = pool.next(this.tex(shot.sprite));
+      // Da vueltas: el cubo enseña caras distintas según gira.
+      const s = pool.next(this.tex(DIE_TUMBLE[Math.floor(shot.angle / 1.3) % DIE_TUMBLE.length]));
       s.position.set(shot.x, shot.y);
-      s.rotation = shot.angle * 0.6;
-      s.scale.set(1.2 * (0.45 + 0.55 * Math.abs(Math.cos(shot.angle))), 1.2);
+      s.rotation = Math.sin(shot.angle * 0.5) * 0.5;
+      s.scale.set(1.15);
       return;
     }
     // En el suelo: aparece de golpe más grande y se asienta; el brillo es del color de la cara.
@@ -2024,17 +2099,16 @@ export class Renderer {
       wave.alpha = 1 - elapsed / 0.2;
       wave.blendMode = 'add';
     }
-    const s = pool.next(this.tex(shot.sprite));
+    // Sombra bajo el dado y la cara que ha salido (con sus puntos pintados).
+    const base = pool.next(this.tex('disc'));
+    base.position.set(shot.x + 1, shot.y + 7 * pop);
+    base.scale.set((6 * pop) / CIRCLE_RADIUS, (2 * pop) / CIRCLE_RADIUS);
+    base.tint = 0x000000;
+    base.alpha = 0.35 * fade;
+    const s = pool.next(this.tex(`x_dieface${face}`));
     s.position.set(shot.x, shot.y);
     s.scale.set(pop);
     s.alpha = fade;
-    for (const [px, py] of PIPS[face - 1] ?? []) {
-      const pip = pool.next(this.tex('disc'));
-      pip.position.set(shot.x + px * 3.2 * (pop / 1.25), shot.y + py * 3.2 * (pop / 1.25));
-      pip.scale.set((1.8 * pop) / 1.25 / CIRCLE_RADIUS);
-      pip.tint = face === 6 ? 0xd8302a : 0x241612;
-      pip.alpha = fade;
-    }
     if (!this.landed.has(shot)) {
       this.landed.add(shot);
       for (let k = 0; k < 6 + face * 2; k++) {
@@ -2117,7 +2191,8 @@ export class Renderer {
   private drawAegis(pool: Pool, shot: Projectile) {
     const color = shot.color ?? 0xbfe8ff;
     const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
-    const arc = 0.75;
+    // Abertura del arco guardada en `tx` (las partidas de antes del 02/12/2026 no la traen).
+    const arc = shot.tx > 0 && shot.tx < Math.PI ? shot.tx : 0.75;
     const parts = 9;
     const { x: hx, y: hy } = this.heroAt;
     const R = shot.orbitR;

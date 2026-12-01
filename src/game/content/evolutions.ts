@@ -63,7 +63,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'dawnlance',
       name: 'Colmena Estallante',
-      description: 'Un enjambre de aguijones que buscan presa; basta con dos para que el enemigo estalle, y cada estallido suelta aguijones nuevos en cadena.',
+      description: 'Un enjambre de aguijones que sale en ocho direcciones y luego persigue a los enemigos más cercanos; basta con dos para que el enemigo estalle, y cada estallido suelta aguijones nuevos en cadena.',
       icon: 'w_hive',
       proj: 'x_hivesting',
       color: 0xffd24a,
@@ -77,7 +77,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'deathspiral',
       name: 'Carro de Runas',
-      description: 'Tres ruedas enormes que dejan un rastro de runas ardientes y, al pararse, estallan en rayos de luz.',
+      description: 'Cuatro ruedas enormes, una por diagonal, que dejan un rastro de runas ardientes y, al pararse, estallan en rayos de luz.',
       icon: 'w_runechariot',
       color: 0x8afff0,
     },
@@ -89,7 +89,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'scythe',
       name: 'Gran Jackpot',
-      description: 'Dados de oro que pegan más y hacen críticos; si en una tirada salen tres caras iguales o dos seises, llueven monedas sobre toda la pantalla.',
+      description: 'Dados de oro que se reparten por toda la pantalla, pegan más y hacen críticos; si en una tirada salen tres caras iguales o dos seises, llueven monedas sobre toda la pantalla.',
       icon: 'w_jackpot',
       proj: 'x_golddie',
       color: 0xffd75e,
@@ -133,11 +133,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Tres prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Cuatro prismas giran sin parar lejos a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 3, area: 34, duration: 1.6, knockback: 30 },
+    { damage: 30, cooldown: 1.6, amount: 4, area: 34, duration: 1.6, knockback: 30 },
   ),
   evolution(
     'storm',

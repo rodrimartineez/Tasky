@@ -81,7 +81,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_runewheel',
     color: 0x6ff2d2,
     // `area` = radio de la rueda; `speed` = lo que rueda; `duration` = segundos que rueda antes de estallar.
-    base: s({ damage: 18, cooldown: 2.1, amount: 1, pierce: 999, area: 13, speed: 80, duration: 3, knockback: 40 }),
+    base: s({ damage: 18, cooldown: 2.1, amount: 1, pierce: 999, area: 13, speed: 80, duration: 4, knockback: 40 }),
     levels: [
       L('Ruedas un 20 % mayores', { area: 2.6 }),
       L('+6 de daño', { damage: 6 }),
@@ -190,11 +190,12 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «ricochet» (antes Runa Trazadora; rediseño completo el 01/12/2026).
     id: 'ricochet',
     name: 'Égida Espejo',
-    description: 'Alza un espejo hacia donde caminas que empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
+    description: 'Alza un espejo a cierta distancia hacia donde caminas (más lejos con cada nivel) que empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
     attack: 'Escudo que refleja proyectiles',
     icon: 'w_aegis',
     color: 0xbfe8ff,
-    // `area` = radio del espejo; `duration` = segundos alzado; `amount` = espejos (repartidos alrededor).
+    // `area` = tamaño del espejo; `duration` = segundos alzado; `amount` = espejos (repartidos alrededor; no les afectan los
+    // proyectiles extra del jugador). La distancia al jugador crece con el nivel (sim/weapons.ts `MIRROR`).
     base: s({ damage: 16, cooldown: 2.2, amount: 1, area: 26, duration: 0.9, knockback: 60 }),
     levels: [
       L('+6 de daño', { damage: 6 }),

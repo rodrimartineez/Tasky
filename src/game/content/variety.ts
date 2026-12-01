@@ -71,17 +71,21 @@ export const MODIFIER_BY_ID = new Map(MODIFIERS.map((m) => [m.id, m]));
 
 // ── 2. Sucesos por sorpresa ─────────────────────────────────────────────────────────────────────
 
-export type RunEventKind = 'meteors' | 'stampede' | 'eclipse' | 'merchant';
+export type RunEventKind = 'meteors' | 'eclipse';
 
 export const RUN_EVENT_NAMES: Record<RunEventKind, string> = {
   meteors: '¡Lluvia de meteoritos!',
-  stampede: '¡Estampida!',
   eclipse: '¡Eclipse! Llegan élites',
-  merchant: '¡Un mercader! Acércate para comprar un cofre',
 };
 
-/** Sucesos por partida, en tramos iguales entre los minutos `from` y `to` (reales), sin repetir tipo. */
-export const RUN_EVENTS = { count: 3, from: 5, to: 50 };
+/**
+ * Sucesos: uno de cada tipo por partida, en un segundo (real) al azar de su ventana, separados al menos `gap` s. La
+ * lluvia de meteoritos cae hacia la mitad de la partida; el eclipse, en cualquier momento entre los minutos 3 y 13.
+ */
+export const RUN_EVENTS: { windows: Record<RunEventKind, { from: number; to: number }>; gap: number } = {
+  windows: { meteors: { from: 5 * 60, to: 10 * 60 }, eclipse: { from: 3 * 60, to: 13 * 60 } },
+  gap: 90,
+};
 
 /**
  * Lluvia de meteoritos: `duration` s, uno cada `every` s cerca del jugador (dentro de `spread` px), con `warn` s de aviso.
@@ -89,19 +93,16 @@ export const RUN_EVENTS = { count: 3, from: 5, to: 50 };
  */
 export const METEORS = { duration: 10, every: 0.45, spread: 150, warn: 1.3, radius: 24, damage: 14, enemyDamage: 40 };
 
-/** Estampida: una fila de enemigos muy rápidos cruza la pantalla en línea recta, con un hueco para esquivarla. */
-export const STAMPEDE = { count: 22, speed: 5, width: 300, gap: 46 };
-
 /** Eclipse: `duration` s de oscuridad con más enemigos y `elites` élites (con rasgo). */
 export const ECLIPSE = { duration: 20, elites: 3, density: 1.3, vision: 150 };
 
-/** Mercader: se queda `duration` s; quedarse `hold` s a su lado (radio `radius`) compra un cofre si llega el oro. */
-export const MERCHANT = { duration: 22, distance: 110, radius: 22, hold: 1, price: 30, perMinute: 8 };
-
 // ── 3. Santuarios ───────────────────────────────────────────────────────────────────────────────
 
-/** Santuarios por partida, en tramos entre `from` y `to` (s reales); duran `duration` s; se activan quedándose `hold` s. */
-export const SHRINES = { count: 2, from: 6, to: 40, duration: 45, distance: 130, radius: 24, hold: 2 };
+/**
+ * Santuarios por partida: uno en cada tramo igual entre `from` y `to` (s reales; nunca en el primer minuto), a `distance`
+ * px del jugador. Duran `duration` s y se activan en cuanto el jugador entra en su círculo (`radius`).
+ */
+export const SHRINES = { count: 4, from: 75, to: 14 * 60, duration: 45, distance: 130, radius: 24 };
 
 export interface ShrineOffer {
   id: string;

@@ -210,14 +210,6 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
   let dx = player.x - e.x;
   let dy = player.y - e.y;
   let dist = Math.hypot(dx, dy) || 1;
-  // Estampida: cruza en línea recta y desaparece al alejarse (sin botín).
-  if (e.rush) {
-    e.x += e.vx * dt;
-    e.y += e.vy * dt;
-    if (dist > RECYCLE_DISTANCE) e.dead = true;
-    else if (dist < e.radius + PLAYER_RADIUS) hurtPlayer(w, e.damage);
-    return;
-  }
 
   if (dist > RECYCLE_DISTANCE) {
     const at = ringPoint(w);
