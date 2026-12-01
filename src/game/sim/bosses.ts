@@ -20,6 +20,11 @@ export const BOSS_TUNING = {
   cooldown: 4,
   /** Segundos entre ataques de los jefes de escenario. */
   stageCooldown: 5,
+  /**
+   * Los jefes de escenario avisan un 30 % antes: sus zonas y rayos tardan más en activarse y el ataque entero se estira
+   * en la misma proporción (mismos patrones, más margen para leerlos entre tantos efectos).
+   */
+  stageWarn: 1.3,
 };
 
 /** Vuelta de la rotación de la partida (0 = primera). */
@@ -124,6 +129,8 @@ interface Ctx {
   color: number;
   /** Daño base de sus proyectiles y zonas. */
   dmg: number;
+  /** Multiplicador del aviso de sus zonas y rayos (1 en los jefes de ciclo; `BOSS_TUNING.stageWarn` en los de escenario). */
+  warn: number;
 }
 
 /**
@@ -151,17 +158,17 @@ function hazard(w: World, h: Hazard) {
 
 /** Zona que estalla una vez, `delay` segundos después. */
 function blast(c: Ctx, x: number, y: number, radius: number, delay: number, mult = 2) {
-  hazard(c.w, { x, y, radius, at: c.w.time + delay, damage: c.dmg * mult });
+  hazard(c.w, { x, y, radius, at: c.w.time + delay * c.warn, damage: c.dmg * mult });
 }
 
 /** Zona que hace daño mientras dura, tras `delay` segundos de aviso. */
 function zone(c: Ctx, x: number, y: number, radius: number, delay: number, lasts: number, mult = 1) {
-  hazard(c.w, { kind: 'zone', x, y, radius, at: c.w.time + delay, until: c.w.time + delay + lasts, damage: c.dmg * mult, color: c.color });
+  hazard(c.w, { kind: 'zone', x, y, radius, at: c.w.time + delay * c.warn, until: c.w.time + delay * c.warn + lasts, damage: c.dmg * mult, color: c.color });
 }
 
 /** Rayo de un punto a otro: aviso `delay` segundos y luego activo `lasts`. */
 function segment(c: Ctx, x: number, y: number, x2: number, y2: number, delay: number, lasts: number, width = 8) {
-  hazard(c.w, { kind: 'beam', x, y, x2, y2, at: c.w.time + delay, until: c.w.time + delay + lasts, radius: width, damage: c.dmg * 1.5, color: c.color });
+  hazard(c.w, { kind: 'beam', x, y, x2, y2, at: c.w.time + delay * c.warn, until: c.w.time + delay * c.warn + lasts, radius: width, damage: c.dmg * 1.5, color: c.color });
 }
 
 /** Rayo desde el jefe en la dirección `angle`. */
@@ -818,18 +825,20 @@ export function updateBoss(w: World, e: Enemy, dt: number, toPlayer: number): [n
   const enraged = round >= 1 && e.hp < e.maxHp * 0.5;
   const cooldown = cycle ? Math.max(1, (BOSS_TUNING.cooldown / (1 + 0.15 * round)) * (enraged ? 0.7 : 1)) : BOSS_TUNING.stageCooldown;
   const attack = ATTACKS[patterns[(e.pattern ?? 0) % patterns.length]];
-  const c: Ctx = { w, e, p: w.player, round, toPlayer, color: e.def.color ?? 0xffffff, dmg: e.damage * BOSS_TUNING.shot };
+  const warn = cycle ? 1 : BOSS_TUNING.stageWarn;
+  const c: Ctx = { w, e, p: w.player, round, toPlayer, color: e.def.color ?? 0xffffff, dmg: e.damage * BOSS_TUNING.shot, warn };
 
   if (e.state === 0) {
     e.t1 -= dt;
     if (e.t1 > 0) return null;
     e.state = 1;
-    e.sub = attack.duration;
+    e.sub = attack.duration * warn;
     attack.begin?.(c);
   }
 
   e.sub = (e.sub ?? 0) - dt;
-  const velocity = attack.tick?.(c, attack.duration - e.sub, dt) ?? (attack.still ? ([0, 0] as [number, number]) : null);
+  // El reloj del ataque va más lento en la misma proporción que el aviso: lo que sale al estallar una zona sigue a tiempo.
+  const velocity = attack.tick?.(c, attack.duration - e.sub / warn, dt / warn) ?? (attack.still ? ([0, 0] as [number, number]) : null);
 
   if (e.sub <= 0) {
     e.state = 0;

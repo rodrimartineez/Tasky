@@ -311,12 +311,17 @@ Reglas pedidas por el usuario el 11/11/2026. Todas las fases posteriores deben r
 - Cada hábito diario cumplido da **+1 intento** (y sus puntos de siempre) al cerrar el día local; no aparece al
   registrarlo y se concede al empezar el día siguiente. Así los diarios de reducir se validan con el límite definitivo.
 - Cada porción añadida a un hábito semanal de construir da **+1 intento al cerrar el día local** en que se registra,
-  aunque la semana todavía no haya terminado. Los semanales de reducir,
+  aunque la semana todavía no haya terminado. Cuentan las porciones netas del día: deshacer una porción el mismo día
+  la anula (marcar, desmarcar y volver a marcar da 1 intento, no 2; `weeklyPartsByDay`). Los semanales de reducir,
   igual que los diarios de reducir, dan **+1 intento al cerrar el periodo** solo si se cumplen. Al cerrarse la semana
   se conceden siempre los puntos de habilidad según la racha, sin intentos adicionales para los de construir.
 - Los intentos se acumulan indefinidamente: no hay reinicio a las 00:00 ni se pierden por cambiar de día, cerrar la app
   o dejar de jugar. Sin intentos no se puede jugar.
-- Implementación: `attemptsEarned` en `habits/core/economy.ts`. Se cuentan los registros de porciones semanales de días
+- **Tiempo de uso del móvil** (hábito especial, siempre el primero; `habits/core/screenTime.ts`): de reducir, diario,
+  límite 6 h por defecto (cambiable); no se puede borrar ni archivar. Si el día cerrado no pasa del límite: +1 intento
+  y +2.000 puntos de habilidad; un día sin datos no cuenta. Los datos llegan del Atajo de iOS
+  (`ATAJO_TIEMPO_USO_IOS.md`).
+- Implementación: `attemptsEarned` en `habits/core/economy.ts`. Se cuentan las porciones semanales netas de días
   cerrados y las recompensas de periodos cerrados del ledger. Disponibles = ganados − partidas
   empezadas (todas las modalidades).
 

@@ -18,12 +18,14 @@ import {
   type HabitPatch,
 } from '../core/habits';
 import { comebackFor, type Comeback } from '../core/comeback';
+import { ensureScreenHabit, setScreenTotal } from '../core/screenTime';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
   buyUpgrade,
   EconomyError,
   economyOf,
   finishRun,
+  randomStage,
   setLoadout,
   startRun,
   unlock,
@@ -67,6 +69,8 @@ interface HabitsState {
   reorderHabits(orderedIds: string[]): void;
   deleteHabit(id: string): void;
   log(id: string, direction: 1 | -1): void;
+  /** Fija a mano el tiempo de uso del móvil de hoy (minutos). */
+  setScreenTotal(minutes: number): void;
 
   // Juego (lanzan EconomyError con un mensaje para el usuario si no se puede).
   buyUpgrade(id: string): void;
@@ -75,8 +79,9 @@ interface HabitsState {
   /**
    * Gasta un intento y devuelve el número de intento, el nivel (0 si no se pudo) y la ayuda de vuelta.
    * En el modo de pruebas no gasta nada ni se registra, y se juega el nivel elegido (`testLevel`).
+   * El escenario se elige al azar entre los desbloqueados (`stage`): ya no se elige a mano.
    */
-  startRun(mode: RunMode, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean };
+  startRun(mode: RunMode, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
   /** Registra el resultado de una partida real (las de prueba no se registran). */
   finishRun(attempt: number, outcome: RunOutcome): void;
 }
@@ -174,7 +179,10 @@ export const useHabits = create<HabitsState>()((set, get) => {
       try {
         const loaded = parseHabitsData(await s.load(), now());
         set({ status: 'ready', data: loaded });
-        commit((d) => ensureProfile(d, deviceTimeZone(), todayIn(d)));
+        commit((d) => {
+          const withProfile = ensureProfile(d, deviceTimeZone(), todayIn(d));
+          return ensureScreenHabit(withProfile, todayIn(withProfile));
+        });
       } catch (e) {
         console.error(e);
         // Sin estado 'ready' no se guarda nada: el archivo existente nunca se sobrescribe.
@@ -202,7 +210,8 @@ export const useHabits = create<HabitsState>()((set, get) => {
 
     clearLocalData() {
       if (get().status !== 'ready') return;
-      const data = ensureProfile(emptyHabitsData(), deviceTimeZone(), todayIn(emptyHabitsData()));
+      const fresh = ensureProfile(emptyHabitsData(), deviceTimeZone(), todayIn(emptyHabitsData()));
+      const data = ensureScreenHabit(fresh, todayIn(fresh));
       set({ data });
       persist(data);
     },
@@ -217,6 +226,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     reorderHabits: (orderedIds) => commit((d) => reorderHabits(d, orderedIds, now())),
     deleteHabit: (id) => commit((d) => deleteHabit(d, id, now())),
     log: (id, direction) => commit((d) => logHabit(d, id, direction, newId(), now(), todayIn(d))),
+    setScreenTotal: (minutes) => commit((d) => setScreenTotal(d, todayIn(d), minutes, now())),
 
     buyUpgrade: (id) => {
       if (get().testMode) {
@@ -235,29 +245,22 @@ export const useHabits = create<HabitsState>()((set, get) => {
     setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
     startRun(mode, testLevel = 1, arcana = []) {
       const release = releaseFor(get().testMode);
-      if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true };
+      const pick = (d: HabitsData) => randomStage(economyOf(d, todayIn(d), release), Math.random());
+      if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: pick(get().data) };
       let level = 0;
       let attempt = 0;
+      let stage = 'withered_woods';
       let comeback: Comeback | null = null;
       commit((d) => {
         const today = todayIn(d);
         comeback = comebackFor(d, today, economyOf(d, today, release).runs, release);
-        const started = startRun(
-          d,
-          d.profile?.character ?? 'wanderer',
-          d.profile?.stage ?? 'withered_woods',
-          mode,
-          today,
-          now(),
-          comeback?.strength ?? 0,
-          release,
-          arcana,
-        );
+        stage = pick(d);
+        const started = startRun(d, d.profile?.character ?? 'wanderer', stage, mode, today, now(), comeback?.strength ?? 0, release, arcana);
         level = started.level;
         attempt = started.attempt;
         return started.data;
       });
-      return { attempt, level, comeback, test: false };
+      return { attempt, level, comeback, test: false, stage };
     },
     finishRun: (attempt, outcome) => commit((d) => finishRun(d, attempt, outcome, now(), releaseFor(false))),
   };

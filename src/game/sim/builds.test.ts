@@ -25,7 +25,7 @@ import {
   statsAt,
   WEAPON_LEVEL_CAP,
 } from './upgrades';
-import { CLOCK, updateWeapons } from './weapons';
+import { CLOCK, enemyShot, updateWeapons } from './weapons';
 import { chooseUpgrade, createWorld, migrateWorld, purgeItems, skipUpgrade, step, UPGRADE_GRACE } from './world';
 
 const config = (weapon = 'spark', stats: Stats = BASE_STATS, seed = 1) => ({
@@ -139,7 +139,7 @@ describe('catálogo cerrado', () => {
       ...EVOLUTIONS.flatMap((e) => [e.def.icon, e.def.proj ?? e.def.icon]),
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...['axe', 'fireball', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
+      ...['stinger', 'obelisk', 'die', 'magma', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
       ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
@@ -285,14 +285,6 @@ describe('mecánicas propias de las armas', () => {
     expect(above.hp).toBe(above.maxHp);
   });
 
-  it('la Runa Trazadora rebota en los bordes y no sale de la pantalla', () => {
-    const w = createWorld(config('ricochet', tough));
-    run(w, 2);
-    const runes = w.projectiles.filter((p) => p.kind === 'bounce');
-    expect(runes.length).toBeGreaterThan(0);
-    for (const p of runes) expect(Math.abs(p.x - w.player.x)).toBeLessThan(260);
-  });
-
   it('el Reloj de Escarcha barre una vuelta: daña y congela, y lo ya congelado recibe más daño', () => {
     const w = createWorld(config('clock', tough));
     const ws = w.player.weapons[0];
@@ -326,42 +318,75 @@ describe('mecánicas propias de las armas', () => {
     expect(v.player.hp).toBeGreaterThan(10);
   });
 
-  it('el Hacha y la Varita Ígnea estallan; el Cuchillo rebota al siguiente enemigo', () => {
-    const fire = createWorld(config('firewand', tough));
-    fire.player.weapons[0].timer = 0;
-    const target = dummy(fire, 60, 0);
-    const side = dummy(fire, 66, 8);
-    for (let i = 0; i < 90; i++) step(fire, 1 / 60, 0, 0);
-    expect(target.hp).toBeLessThan(target.maxHp);
+  it('la Égida Espejo devuelve los disparos enemigos convertidos en disparos propios', () => {
+    const w = createWorld(config('ricochet', tough));
+    w.player.weapons[0].timer = 0;
+    step(w, 1 / 60, 0, 0);
+    enemyShot(w, w.player.x + 60, w.player.y, Math.PI, 60, 10);
+    run(w, 1);
+    expect(w.player.hp).toBe(w.player.stats.maxHp);
+    expect(w.projectiles.some((p) => p.kind === 'bolt' && p.weapon === 0)).toBe(true);
+  });
+
+  it('los ataques del jugador parten las flechas de los enemigos normales, pero no los disparos de jefe', () => {
+    const w = createWorld(config('spark', tough));
+    dummy(w, w.player.x + 90, w.player.y);
+    w.player.weapons[0].timer = 0;
+    enemyShot(w, w.player.x + 45, w.player.y, Math.PI, 65, 10, 'x_arrow', true);
+    const arrow = w.projectiles[w.projectiles.length - 1];
+    run(w, 0.4);
+    expect(arrow.dead).toBe(true);
+    expect(w.player.hp).toBe(w.player.stats.maxHp);
+    enemyShot(w, w.player.x + 45, w.player.y, Math.PI, 65, 10);
+    const hard = w.projectiles[w.projectiles.length - 1];
+    w.player.weapons[0].timer = 0;
+    run(w, 0.3);
+    expect(hard.dead).toBe(false);
+  });
+
+  it('los Aguijones de Ámbar se clavan y, al acumularse, el enemigo estalla y daña a los de al lado', () => {
+    const w = createWorld(config('lance', tough));
+    w.player.weapons[0].timer = 0;
+    dummy(w, w.player.x + 50, w.player.y);
+    const side = dummy(w, w.player.x + 50, w.player.y + 24);
+    run(w, 3);
     expect(side.hp).toBeLessThan(side.maxHp);
-    // El hacha se clava donde cae: un enemigo a 15 px de ese punto (fuera de su filo) recibe el estallido.
-    const throwAxe = () => {
-      const w = createWorld(config('axe', tough));
-      w.player.weapons[0].timer = 0;
-      return { w, e: dummy(w, 400, 400) };
-    };
-    const probe = throwAxe();
-    let frames = 0;
-    let land = { x: 0, y: 0 };
-    do {
-      const a = probe.w.projectiles.find((p) => p.kind === 'axe');
-      if (a) land = { x: a.x, y: a.y };
-      step(probe.w, 1 / 60, 0, 0);
-      frames++;
-    } while (frames < 5 || probe.w.projectiles.some((p) => p.kind === 'axe'));
-    const real = throwAxe();
-    for (let i = 0; i < frames - 2; i++) step(real.w, 1 / 60, 0, 0);
-    real.e.x = land.x + 15;
-    real.e.y = land.y;
-    for (let i = 0; i < 4; i++) step(real.w, 1 / 60, 0, 0);
-    expect(real.e.hp).toBeLessThan(real.e.maxHp);
-    const knife = createWorld(config('lance', tough));
-    knife.player.weapons[0].timer = 0;
-    const first = dummy(knife, 30, 0);
-    const second = dummy(knife, 30, 50);
-    for (let i = 0; i < 40; i++) step(knife, 1 / 60, 0, 0);
-    expect(first.hp).toBeLessThan(first.maxHp);
-    expect(second.hp).toBeLessThan(second.maxHp);
+  });
+
+  it('el Obelisco Vigía se planta delante y dispara a lo que entra en su radio', () => {
+    const w = createWorld(config('axe', tough));
+    w.player.weapons[0].timer = 0;
+    const near = dummy(w, w.player.x + 80, w.player.y);
+    const far = dummy(w, w.player.x - 200, w.player.y);
+    run(w, 1.5);
+    expect(w.projectiles.some((p) => p.kind === 'obelisk')).toBe(true);
+    expect(near.hp).toBeLessThan(near.maxHp);
+    expect(far.hp).toBe(far.maxHp);
+  });
+
+  it('los Dados del Destino caen sobre un enemigo y sacan una cara del 1 al 6', () => {
+    const w = createWorld(config('boomerang', tough));
+    w.player.weapons[0].timer = 0;
+    const target = dummy(w, w.player.x + 70, w.player.y);
+    let faces = 0;
+    for (let i = 0; i < 60; i++) {
+      step(w, 1 / 60, 0, 0);
+      for (const p of w.projectiles) if (p.kind === 'die' && p.orbitR >= 1 && p.orbitR <= 6) faces++;
+    }
+    expect(faces).toBeGreaterThan(0);
+    expect(target.hp).toBeLessThan(target.maxHp);
+  });
+
+  it('el Reguero de Pólvora prende el rastro que deja al andar; quieto, suelta un barril a sus pies', () => {
+    const walk = createWorld(config('firewand', tough));
+    const start = dummy(walk, walk.player.x + 4, walk.player.y + 5);
+    run(walk, 3, 1, 0);
+    expect(start.hp).toBeLessThan(start.maxHp);
+    const still = createWorld(config('firewand', tough));
+    still.player.weapons[0].timer = 0;
+    const feet = dummy(still, still.player.x + 12, still.player.y);
+    run(still, 0.2);
+    expect(feet.hp).toBeLessThan(feet.maxHp);
   });
 
   it('el Laurel absorbe golpes enteros con sus cargas y el Sudario limita el daño y devuelve el golpe', () => {
@@ -514,6 +539,19 @@ describe('pasivas, inmunidad y partidas guardadas', () => {
     expect(old.player.passives).toEqual([{ id: 'whetstone', level: 5 }]);
     expect(old.player.stats.might).toBeCloseTo(1.5);
     for (let i = 0; i < 120; i++) step(old, 1 / 60, 0, 0);
+  });
+
+  it('una partida guardada antes del rediseño de armas toma los valores nuevos y pierde los proyectiles antiguos', () => {
+    const old = JSON.parse(JSON.stringify(createWorld(config('axe')))) as World;
+    const ws = old.player.weapons[0];
+    ws.level = 4;
+    ws.stats = { ...ws.stats, damage: 1, area: 1 };
+    old.projectiles.push({ ...old.projectiles[0], kind: 'axe', sprite: 'x_axe', weapon: 0, dead: false } as never);
+    old.projectiles.push({ kind: 'bolt', burst: { radius: 20, damage: 1, color: 0, shake: 0 } } as never);
+    migrateWorld(old);
+    expect(ws.stats).toEqual(statsAt(WEAPON_BY_ID.get('axe')!, 4));
+    expect(old.projectiles).toHaveLength(0);
+    for (let i = 0; i < 240; i++) step(old, 1 / 60, 0, 0);
   });
 });
 

@@ -303,6 +303,10 @@ export interface WeaponState {
   forms?: string[];
   /** Milagro: cronómetro de cada forma. */
   timers?: number[];
+  /** Reguero de Pólvora: granos esparcidos al caminar, en grupos de tres (x, y, segundo en que se dejó). */
+  trail?: number[];
+  /** Gran Jackpot: caras de los dados de la tirada en curso. */
+  rolls?: number[];
 }
 
 export interface Player {
@@ -380,6 +384,9 @@ export interface Enemy {
   sap?: number;
   /** Segundos hasta que un arma de contacto continuo (orbes, aura) puede volver a golpearlo. */
   contactCd: number;
+  /** Aguijones de Ámbar clavados (al llegar al tope estalla) y segundos hasta que se caen. */
+  stings?: number;
+  stingT?: number;
   /** Marca de la última consulta espacial que lo devolvió (evita repetidos). */
   stamp: number;
   dead: boolean;
@@ -400,17 +407,12 @@ export type ProjKind =
   | 'enemyShot'
   /** Látigo y tajos: daño instantáneo en un sector; el proyectil es solo el destello. */
   | 'slash'
-  | 'boomerang'
   /** Cae del cielo (o en diagonal) y, al llegar, estalla o deja un charco. */
   | 'meteor'
   /** Zona en el suelo que daña cada cierto tiempo a lo que hay dentro. */
   | 'cloud'
   /** Atraviesa y rebota en los bordes de la pantalla. */
   | 'bounce'
-  /** Hacha: sube en arco y cae por gravedad, atravesando. */
-  | 'axe'
-  /** Proyectil recto que gira sobre sí mismo. */
-  | 'spin'
   /** Remolino que persigue enemigos y daña al tocar. */
   | 'critter'
   /** Columna vertical de luz que sigue al jugador. */
@@ -430,7 +432,17 @@ export type ProjKind =
   /** Esfera que viaja a (tx, ty) y se abre en un vórtice de radio `orbitR` que atrae y daña (Singularidad). */
   | 'vortex'
   /** Manecilla que barre una vuelta entera alrededor del jugador (Reloj de Escarcha): `vx` = giro (rad/s), `radius` = largo. */
-  | 'hand';
+  | 'hand'
+  /** Aguijón de Ámbar: recto (o buscando presa en la Colmena) y se clava en el primer enemigo que toca. */
+  | 'sting'
+  /** Obelisco Vigía: fijo en el suelo, lanza rayos a lo que entra en su radio (`orbitR`). */
+  | 'obelisk'
+  /** Dado del Destino: vuela en arco de (sx, sy) a (tx, ty) y, al caer, saca una cara (`orbitR`, 1–6). */
+  | 'die'
+  /** Chispa del Reguero de Pólvora: recorre `path` (x, y, …) haciendo estallar cada grano. */
+  | 'fuse'
+  /** Espejo de la Égida: arco alrededor del jugador que refleja los proyectiles enemigos (`orbitR` = radio). */
+  | 'mirror';
 
 export interface Projectile {
   kind: ProjKind;
@@ -463,8 +475,10 @@ export interface Projectile {
   color?: number;
   /** Al golpear o al caer deja un charco de este radio (formas del atún). */
   splash?: number;
-  /** Al desaparecer estalla (Varita Ígnea, Hacha y sus evoluciones); se borra al estallar. */
-  burst?: { radius: number; damage: number; color: number; shake: number };
+  /** Disparo enemigo que los ataques del jugador pueden destruir (flechas y espinas de enemigos normales). */
+  soft?: boolean;
+  /** Recorrido de la chispa del Reguero de Pólvora: pares (x, y). */
+  path?: number[];
   dead: boolean;
 }
 
@@ -579,6 +593,8 @@ export interface World {
   hazards?: Hazard[];
   /** El jugador pisa una zona que ralentiza (se recalcula en cada paso). */
   slowed?: boolean;
+  /** Segundo en que la última andanada de flechas empezó a tensarse (los arqueros se turnan: sim/world.ts). */
+  volleyAt?: number;
 }
 
 export interface RunResult {

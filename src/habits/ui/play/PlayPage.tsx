@@ -135,8 +135,11 @@ export function PlayPage() {
 
   // Lo elegido en el modo de pruebas puede estar bloqueado en producción: entonces se usa lo inicial.
   const character = profile && isUnlocked(eco, `character:${profile.character}`) ? profile.character : 'wanderer';
-  const stage = profile && isUnlocked(eco, `stage:${profile.stage}`) ? profile.stage : 'withered_woods';
-  const stageDef = STAGES.find((s) => s.id === stage) ?? STAGES[0];
+  // El escenario de cada partida sale al azar entre los desbloqueados (store.startRun); aquí solo se ven.
+  const stage = profile?.stage ?? 'withered_woods';
+  const ownedStages = STAGES.filter((s) => isUnlocked(eco, `stage:${s.id}`));
+  const [viewing, setViewing] = useState<string | null>(null);
+  const stageDef = STAGES.find((s) => s.id === viewing) ?? ownedStages[0] ?? STAGES[0];
   // Cartas de arcana y darkana: cada una se desbloquea con su logro de hábitos (no se compran).
   const cardOwned = (def: (typeof ARCANA)[number]) => eco.testMode || earned.has(def.achievement);
   const cardsOwned = ARCANA.filter(cardOwned).length;
@@ -158,7 +161,7 @@ export function PlayPage() {
         setSession({
           level: started.level,
           attempt: started.attempt,
-          config: buildRunConfig(started.level, character, stage, eco.upgrades, {
+          config: buildRunConfig(started.level, character, started.stage, eco.upgrades, {
             boost: started.comeback ?? undefined,
             mode: runMode,
             arcana: cards,
@@ -212,6 +215,7 @@ export function PlayPage() {
   const choose = (kind: Kind, id: string) => {
     const key = `${kind}:${id}`;
     if (!isUnlocked(eco, key)) return setBuying(key);
+    if (kind === 'stage') return setViewing(id);
     select(kind, id);
   };
 
@@ -220,7 +224,8 @@ export function PlayPage() {
     const [kind, id] = buying.split(':') as [Kind, string];
     attempt(() => {
       unlock(buying);
-      select(kind, id);
+      if (kind === 'stage') setViewing(id);
+      else select(kind, id);
       toast('¡Desbloqueado!');
     });
     setBuying(null);
@@ -305,7 +310,7 @@ export function PlayPage() {
             <p className={styles.stage}>
               {bossDef
                 ? `Fin del ciclo ${cycle} · Jefe: ${bossDef.name}`
-                : `${stageDef.name} · Ciclo ${cycle}, nivel ${((level - 1) % CYCLE_LENGTH) + 1} de ${CYCLE_LENGTH}`}
+                : `Escenario al azar · Ciclo ${cycle}, nivel ${((level - 1) % CYCLE_LENGTH) + 1} de ${CYCLE_LENGTH}`}
             </p>
             <h1 className={styles.title}>{runMode === 'infinite' ? 'Modo infinito' : `Nivel ${level}`}</h1>
             {eco.testMode ? (
@@ -465,7 +470,11 @@ export function PlayPage() {
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles.heading}>Escenario</h2>
+        <h2 className={styles.heading}>Escenarios</h2>
+        <p className={styles.stageNote}>
+          Cada partida se juega en uno de tus escenarios desbloqueados, elegido al azar
+          {ownedStages.length > 1 ? ` (${ownedStages.length} posibles)` : ''}. Toca uno para verlo.
+        </p>
         <figure className={styles.preview}>
           <img src={stagePreviewUrl(stageDef)} alt={`Vista previa de ${stageDef.name}`} draggable={false} />
           <figcaption>{stageDef.name}</figcaption>
@@ -477,10 +486,9 @@ export function PlayPage() {
               <button
                 key={s.id}
                 type="button"
-                className={`${styles.option} ${s.id === stage ? styles.selected : ''} ${unlocked ? '' : styles.locked}`}
+                className={`${styles.option} ${s.id === stageDef.id ? styles.viewing : ''} ${unlocked ? '' : styles.locked}`}
                 onClick={() => choose('stage', s.id)}
-                disabled={!!open}
-                aria-pressed={s.id === stage}
+                aria-label={unlocked ? `Ver ${s.name}` : `Desbloquear ${s.name}`}
               >
                 <img className={styles.thumb} src={stagePreviewUrl(s)} alt="" draggable={false} />
                 <span className={styles.optionName}>{s.name}</span>

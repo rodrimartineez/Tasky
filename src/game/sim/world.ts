@@ -137,6 +137,18 @@ function updateSpawns(w: World, dt: number) {
 
 // ── Enemigos ────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Arqueros (ai `volley`): segundos que tensan el arco (puntería fija, con aviso), recarga entre andanadas, separación
+ * mínima entre andanadas de arqueros distintos y tope de disparos blandos en el aire para empezar una nueva.
+ */
+export const VOLLEY = { draw: 0.6, reload: 5, gap: 0.3, cap: 40 };
+
+function softShots(w: World): number {
+  let n = 0;
+  for (const p of w.projectiles) if (p.soft && !p.dead) n++;
+  return n;
+}
+
 const PLAYER_RADIUS = 5;
 /** Un enemigo que queda muy lejos (el jugador huyó) reaparece al otro lado en vez de perderse. */
 const RECYCLE_DISTANCE = 480;
@@ -221,11 +233,24 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
       e.t1 -= dt;
       if (e.t1 <= 0 && dist < 220) {
         e.t1 = 4;
-        enemyShot(w, e.x, e.y, Math.atan2(dy, dx), 60, e.damage);
+        enemyShot(w, e.x, e.y, Math.atan2(dy, dx), 60, e.damage, 'x_thorn', true);
       }
       break;
     case 'volley':
-      // Se mantiene lejos y dispara tres flechas en abanico.
+      // Se mantiene lejos y dispara tres flechas en abanico, tras tensar el arco con la puntería fija (se ve venir).
+      if (e.state === 1) {
+        vx = 0;
+        vy = 0;
+        e.t2 -= dt;
+        if (e.t2 <= 0) {
+          e.state = 0;
+          e.t1 = VOLLEY.reload;
+          const aim = e.aim ?? Math.atan2(dy, dx);
+          // La del centro apunta adonde estaba el jugador y las otras dos se abren a los lados.
+          for (let i = -1; i <= 1; i++) enemyShot(w, e.x, e.y, aim + i * 0.22, 65, e.damage * 0.8, 'x_arrow', true);
+        }
+        break;
+      }
       if (dist < 100) {
         vx = -vx * 0.7;
         vy = -vy * 0.7;
@@ -235,10 +260,15 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
       }
       e.t1 -= dt;
       if (e.t1 <= 0 && dist < 230) {
-        e.t1 = 5;
-        const aim = Math.atan2(dy, dx);
-        // La del centro apunta al jugador y las otras dos se abren a los lados.
-        for (let i = -1; i <= 1; i++) enemyShot(w, e.x, e.y, aim + i * 0.22, 65, e.damage * 0.8, 'x_arrow');
+        // Los arqueros se turnan: nunca tensan dos a la vez ni se pasa del tope de flechas en el aire.
+        if (w.time - (w.volleyAt ?? -Infinity) < VOLLEY.gap || softShots(w) >= VOLLEY.cap) {
+          e.t1 = VOLLEY.gap;
+          break;
+        }
+        w.volleyAt = w.time;
+        e.state = 1;
+        e.t2 = VOLLEY.draw;
+        e.aim = Math.atan2(dy, dx);
       }
       break;
     case 'egg':
@@ -604,9 +634,24 @@ const RETIRED: Record<string, string> = {
   hunger: 'scythe',
 };
 
+/** Armas rediseñadas el 01/12/2026 con su id histórico (y sus evoluciones): sus valores guardados son los antiguos. */
+const REDESIGNED = new Set(['lance', 'axe', 'boomerang', 'firewand', 'ricochet', 'dawnlance', 'deathspiral', 'scythe', 'hellfire', 'luckyblades']);
+/** Tipos de proyectil que ya no existen (los de esas armas antes del rediseño). */
+const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin']);
+
+/**
+ * Partida guardada antes del rediseño: las armas rediseñadas toman los valores nuevos de su nivel y desaparecen sus
+ * proyectiles antiguos (y los estallidos que llevaban). Sin efecto en partidas nuevas: los valores coinciden.
+ */
+function refreshRedesigned(w: World) {
+  for (const ws of w.player.weapons) if (REDESIGNED.has(ws.id)) ws.stats = statsAt(WEAPON_BY_ID.get(ws.id)!, ws.level);
+  w.projectiles = w.projectiles.filter((x) => !RETIRED_KINDS.has(x.kind) && !('burst' in x));
+}
+
 /** Adapta una partida guardada al catálogo actual (sin duplicar armas) y recalcula sus valores. */
 export function migrateWorld(w: World): World {
   const p = w.player;
+  refreshRedesigned(w);
   const known = (id: string) => WEAPON_BY_ID.has(id);
   const changed = p.weapons.some((ws) => !known(ws.id)) || p.passives.some((x) => !PASSIVE_BY_ID.has(x.id));
   if (!changed) return w;

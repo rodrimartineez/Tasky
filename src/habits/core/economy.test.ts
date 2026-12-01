@@ -3,7 +3,7 @@ import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import { emptyHabitsData } from './data';
 import type { RunMode } from '../../game/sim/types';
-import { buyUpgrade, economyOf, EconomyError, finishRun, isUnlocked, startRun, unlock } from './economy';
+import { buyUpgrade, economyOf, EconomyError, finishRun, isUnlocked, randomStage, startRun, unlock } from './economy';
 import { createHabit, ensureProfile, evaluateRewards, logHabit } from './habits';
 import type { HabitsData, LedgerEntry } from './model';
 import { GAME_BUILD, GAME_RELEASE, releaseFor, type GameRelease } from './release';
@@ -86,6 +86,16 @@ describe('intentos', () => {
     expect(economyOf(d, nextDay, PROD).available).toBe(1);
     d = logHabit(d, 'exercise', 1, 'l2', '2026-11-11T10:00:00.000Z', nextDay);
     expect(economyOf(d, nextDay, PROD).available).toBe(1);
+  });
+
+  it('deshacer una porción semanal el mismo día la descuenta (1 intento por porción neta)', () => {
+    let d = createHabit(base(), { name: 'Ejercicio', kind: 'build', period: 'weekly', unit: 'veces', step: 1, target: 3 }, 'exercise', T(0), START);
+    d = logHabit(d, 'exercise', 1, 'l1', T(1), START);
+    d = logHabit(d, 'exercise', -1, 'l2', T(2), START);
+    d = logHabit(d, 'exercise', 1, 'l3', T(3), START);
+    expect(economyOf(d, '2026-11-11', PROD).available).toBe(1);
+    d = logHabit(d, 'exercise', 1, 'l4', T(4), START);
+    expect(economyOf(d, '2026-11-11', PROD).available).toBe(2);
   });
 
   it('el cierre semanal no da puntos ni intentos adicionales', () => {
@@ -244,6 +254,16 @@ describe('mejoras y desbloqueos', () => {
     expect(isUnlocked(eco, 'character:warden')).toBe(true);
     expect(eco.gold).toBe(700 - CHARACTER_BY_ID.get('warden')!.price);
     expect(() => startRun(d, 'mystic', 'withered_woods', 'normal', '2026-11-11', T(4), 0, PROD)).toThrow(EconomyError);
+  });
+
+  it('el escenario de cada partida sale al azar entre los desbloqueados', () => {
+    let d = attempts(base(), 2);
+    const rolls = [0, 0.25, 0.5, 0.75, 0.99];
+    expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods']));
+    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    d = finishRun(run.data, 1, outcome(5000), T(2), PROD);
+    d = unlock(d, 'stage:gloom_bog', START, T(3), PROD);
+    expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods', 'gloom_bog']));
   });
 });
 

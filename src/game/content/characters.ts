@@ -240,7 +240,7 @@ export const CHARACTERS: CharacterDef[] = [
     legendary: true,
     weapon: 'ember',
     bonusWeapons: ['firewand'],
-    trait: 'Revive una vez por partida y empieza también con Varita Ígnea. +10 % de vida y de daño.',
+    trait: 'Revive una vez por partida y empieza también con el Reguero de Pólvora. +10 % de vida y de daño.',
     apply: (s) => {
       s.revival += 1;
       s.maxHp *= 1.1;

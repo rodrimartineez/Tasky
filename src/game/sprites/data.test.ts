@@ -21,7 +21,7 @@ describe('sprites', () => {
       ...WEAPONS.map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
       ...WITHERED_WOODS.props,
-      ...['x_spark', 'x_lance', 'x_orb', 'x_flask', 'x_thorn', 'hero_0', 'hero_1'],
+      ...['x_spark', 'x_stinger', 'x_orb', 'x_flask', 'x_thorn', 'hero_0', 'hero_1'],
       ...['i_xp1', 'i_xp2', 'i_xp3', 'i_coin', 'i_heart', 'i_chest', 'i_magnet'],
     ];
     for (const name of used) expect(SPRITES[name], name).toBeDefined();

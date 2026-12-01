@@ -117,6 +117,15 @@
 .selected {
   box-shadow: 0 0 0 2px var(--hb-gold), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
 }
+/* Escenario que se está viendo (no elegido: el de cada partida sale al azar). */
+.viewing {
+  box-shadow: 0 0 0 2px var(--hb-surface-3), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+}
+.stageNote {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 .locked .sprite {
   filter: brightness(0.2);
 }

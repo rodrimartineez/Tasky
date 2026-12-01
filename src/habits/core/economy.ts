@@ -1,7 +1,7 @@
 import type { LocalDate, Timestamp } from '../../core/model';
 import { ARCANA_BY_ID, MAX_ARCANA } from '../../game/content/arcana';
 import { CHARACTER_BY_ID } from '../../game/content/characters';
-import { STAGE_BY_ID } from '../../game/content/stages';
+import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import type { RunMode } from '../../game/sim/types';
 import { periodStart } from './periods';
@@ -16,8 +16,8 @@ import { GAME_RELEASE, type GameRelease } from './release';
  * - Puntos de habilidad: 1 por cada paso registrado (asientos `steps`) y se gastan en mejoras permanentes. Los
  *   asientos de hábitos anteriores a los pasos traían puntos y se siguen contando.
  * - Oro: lo dan las partidas y se gasta en personajes y escenarios.
- * - Intentos (HABITS_GUIDE §11): se ganan cumpliendo hábitos (+1 por cada diario cumplido, +3 por cada semanal) y no
- *   caducan. Cada partida gasta uno. El nivel solo sube al superar el actual (llegar al minuto 15 en modo normal).
+ * - Intentos (HABITS_GUIDE §11): se ganan cumpliendo hábitos (+1 por cada diario cumplido, +1 por cada porción de un
+ *   semanal) y no caducan. Cada partida gasta uno. El nivel solo sube al superar el actual (llegar al minuto 15 en modo normal).
  *
  * Los ids de los asientos son deterministas: dos dispositivos que hacen lo mismo sin conexión generan el mismo
  * asiento, y el servidor solo guarda uno. Un asiento imposible (gastar lo que ya no hay, dos compras del mismo
@@ -79,14 +79,34 @@ const unlockId = (key: string, release: GameRelease) => `unlock:${seasonTag(rele
 const runId = (attempt: number, release: GameRelease) => `run:${seasonTag(release)}:${attempt}`;
 const resultId = (attempt: number, release: GameRelease) => `result:${seasonTag(release)}:${attempt}`;
 
-/** Intentos por cada hábito cumplido. */
-export const ATTEMPTS = { daily: 1, weekly: 3 };
+/** Intentos por cada hábito diario (o semanal de reducir) cumplido y por cada porción de un semanal de construir. */
+export const ATTEMPTS = { daily: 1, weeklyPart: 1 };
 /** Niveles que hay que superar para cada hito. */
 export const MILESTONES = { infinite: 30, mirror: 60 };
 
 /**
+ * Porciones netas añadidas a los hábitos semanales de construir, por día local en que se registraron. Deshacer una
+ * porción el mismo día la descuenta: marcar, desmarcar y volver a marcar es una sola porción (antes contaban dos).
+ */
+export function weeklyPartsByDay(data: HabitsData): { day: LocalDate; parts: number }[] {
+  if (!data.profile) return [];
+  const net = new Map<string, { day: LocalDate; amount: number; step: number }>();
+  for (const log of data.logs) {
+    if (log.deletedAt) continue;
+    const habit = data.habits.find((h) => h.id === log.habitId);
+    if (!habit || habit.period !== 'weekly' || habit.kind !== 'build') continue;
+    const day = dateInZone(new Date(log.createdAt), data.profile.timeZone);
+    const key = `${habit.id}|${day}`;
+    const cur = net.get(key) ?? { day, amount: 0, step: habit.step };
+    cur.amount += log.delta;
+    net.set(key, cur);
+  }
+  return [...net.values()].map(({ day, amount, step }) => ({ day, parts: Math.max(0, Math.floor(amount / step + 1e-6)) }));
+}
+
+/**
  * Intentos ganados con los hábitos desde `firstDay`:
- * - Un intento por cada porción añadida a un hábito semanal de construir cuyo día ya ha terminado.
+ * - Un intento por cada porción neta añadida a un hábito semanal de construir cuyo día ya ha terminado.
  * - Un intento por cada periodo diario cumplido ya cerrado (su recompensa está en el ledger).
  *   Los semanales de reducir también se cuentan al cerrarse, si se cumplieron.
  * Los hábitos diarios de construir se cuentan por su recompensa, así que también esperan al cierre del día.
@@ -101,13 +121,8 @@ function attemptsEarned(data: HabitsData, today: LocalDate, firstDay: LocalDate 
     if (!e.period.startsWith('W')) total += ATTEMPTS.daily;
     else if (e.habitId && data.habits.find((h) => h.id === e.habitId)?.kind === 'reduce') total += ATTEMPTS.daily;
   }
-  for (const log of data.logs) {
-    if (log.deletedAt || !data.profile) continue;
-    const day = dateInZone(new Date(log.createdAt), data.profile.timeZone);
-    if (day < firstDay || day >= today) continue;
-    const habit = data.habits.find((h) => h.id === log.habitId);
-    if (!habit || habit.period !== 'weekly') continue;
-    if (habit.kind === 'build' && log.delta > 0) total += 1;
+  for (const { day, parts } of weeklyPartsByDay(data)) {
+    if (day >= firstDay && day < today) total += parts * ATTEMPTS.weeklyPart;
   }
   return total;
 }
@@ -326,6 +341,16 @@ export function unlock(data: HabitsData, key: string, today: LocalDate, now: Tim
 /** ¿Está disponible esa modalidad? */
 export const modeUnlocked = (eco: Economy, mode: RunMode) =>
   mode === 'normal' || (mode === 'infinite' ? eco.unlocks.infinite : eco.unlocks.mirror);
+
+/**
+ * Escenario de una partida: uno al azar entre los desbloqueados (`roll` en [0, 1)). Los cinco tienen dificultades muy
+ * distintas y, si se pudiera elegir, siempre se jugaría el más fácil; ahora se pueden ver, pero no elegir.
+ */
+export function randomStage(eco: Economy, roll: number): string {
+  const owned = STAGES.filter((s) => isUnlocked(eco, `stage:${s.id}`));
+  if (owned.length === 0) return 'withered_woods';
+  return owned[Math.min(owned.length - 1, Math.floor(roll * owned.length))].id;
+}
 
 /** Empieza una partida en el nivel actual (gasta un intento). Devuelve su número de intento y su nivel. */
 export function startRun(

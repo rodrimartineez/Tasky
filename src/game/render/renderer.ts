@@ -3,7 +3,8 @@ import 'pixi.js/unsafe-eval';
 import { Application, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
 import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
-import { COLUMN_HALF, emberRadius } from '../sim/weapons';
+import { COLUMN_HALF, DICE, emberRadius, OBELISK } from '../sim/weapons';
+import { VOLLEY } from '../sim/world';
 import type { Fx, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
@@ -95,7 +96,17 @@ const SURGE_LIFE = 0.7;
 /** Color del brillo de cada familia de armas (ARTE_GUIA.md). */
 const FAMILY_GLOW: Record<string, number> = { fire: 0xff8a3a, lightning: 0x9fe6ff, arcane: 0xb58cff, poison: 0x9be06a, steel: 0xe8eeff };
 /** Proyectiles con sprite propio que reciben brillo de familia y, con sobremejora, halo de su tramo. */
-const GLOWING = new Set(['bolt', 'lance', 'orbit', 'bomb', 'boomerang', 'bounce', 'axe', 'spin', 'meteor', 'critter', 'leap', 'flare']);
+const GLOWING = new Set(['bolt', 'lance', 'orbit', 'bomb', 'bounce', 'meteor', 'critter', 'leap', 'flare', 'sting']);
+
+/** Puntos de cada cara del dado (en una rejilla de 3 × 3, de −1 a 1). */
+const PIPS: [number, number][][] = [
+  [[0, 0]],
+  [[-1, -1], [1, 1]],
+  [[-1, -1], [0, 0], [1, 1]],
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+  [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+];
 
 interface Ring {
   x: number;
@@ -154,6 +165,8 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   private effects: Pool;
+  /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
+  private threats: Pool;
   private numbers: FloatingNumber[] = [];
   private particles: Particle[] = [];
   private rings: Ring[] = [];
@@ -191,6 +204,7 @@ export class Renderer {
     this.enemies = layer();
     this.shots = layer();
     this.effects = layer();
+    this.threats = layer();
     // El personaje y su barra de vida van siempre encima: las armas salen desde detrás de él y nada lo tapa.
     this.actors = layer();
   }
@@ -678,7 +692,10 @@ export class Renderer {
       const tier = overTier(overLevels(ember.id, ember.level));
       if (tier > 0) this.drawTierCrown(this.under, p.x, p.y, radius, tier);
     }
-    // Zonas marcadas por los jefes de ciclo: se intensifican hasta estallar (sim/bosses.ts).
+    // Rastro del Reguero de Pólvora: granos en el suelo que la chispa irá prendiendo.
+    for (const ws of p.weapons) if (ws.trail?.length) this.drawPowder(ws.trail, ws.id === 'hellfire');
+    // Zonas marcadas por los jefes: el relleno va en el suelo; bordes y rayos, en la capa de amenazas (sim/bosses.ts).
+    this.threats.begin();
     for (const h of w.hazards ?? []) {
       const kind = h.kind ?? 'blast';
       if (kind !== 'beam' && !visible(h.x, h.y)) continue;
@@ -688,14 +705,23 @@ export class Renderer {
         // Rayo: línea fina de aviso y, al dispararse, ancho y brillante.
         const dx = (h.x2 ?? h.x) - h.x;
         const dy = (h.y2 ?? h.y) - h.y;
-        const line = this.under.next(this.tex('px'));
+        if (!armed) {
+          // Sombra bajo el aviso: se distingue aunque pase por encima de efectos claros.
+          const shade = this.threats.next(this.tex('px'));
+          shade.position.set(h.x + dx / 2, h.y + dy / 2);
+          shade.rotation = Math.atan2(dy, dx);
+          shade.scale.set(Math.hypot(dx, dy) / 2, 2.2);
+          shade.tint = 0x000000;
+          shade.alpha = 0.3;
+        }
+        const line = this.threats.next(this.tex('px'));
         line.position.set(h.x + dx / 2, h.y + dy / 2);
         line.rotation = Math.atan2(dy, dx);
-        line.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius : 0.75);
+        line.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius : 1);
         line.tint = armed ? 0xffffff : (h.color ?? 0xff3c2e);
-        line.alpha = armed ? 0.85 : 0.25 + (1 - left) * 0.4;
+        line.alpha = armed ? 0.85 : 0.35 + (1 - left) * 0.45;
         if (armed) {
-          const glow = this.under.next(this.tex('px'));
+          const glow = this.threats.next(this.tex('px'));
           glow.position.copyFrom(line.position);
           glow.rotation = line.rotation;
           glow.scale.set(line.scale.x, h.radius * 1.8);
@@ -707,11 +733,11 @@ export class Renderer {
       if (kind === 'ring') {
         // Onda sísmica: la corona que va a golpear.
         for (const r of [h.inner ?? 0, h.radius]) {
-          const edge = this.under.next(this.tex('ring'));
+          const edge = this.threats.next(this.tex('ring'));
           edge.position.set(h.x, h.y);
           edge.scale.set(r / CIRCLE_RADIUS);
           edge.tint = 0xffa04a;
-          edge.alpha = 0.3 + (1 - left) * 0.5;
+          edge.alpha = 0.4 + (1 - left) * 0.5;
         }
         continue;
       }
@@ -730,13 +756,28 @@ export class Renderer {
       zone.scale.set(h.radius / CIRCLE_RADIUS);
       zone.tint = kind === 'zone' ? (h.color ?? 0x7fd94a) : kind === 'slow' ? (h.color ?? 0x6bf2e0) : 0xff3c2e;
       zone.alpha = lasting ? (armed ? 0.3 : 0.12) : 0.12 + (1 - left) * 0.3;
-      const rim = this.under.next(this.tex('ring'));
+      const rim = this.threats.next(this.tex('ring'));
       rim.position.set(h.x, h.y);
       rim.scale.set(h.radius / CIRCLE_RADIUS);
       rim.tint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff6b4a;
-      rim.alpha = lasting ? 0.55 : 0.5 + Math.sin(this.clock * 20) * 0.2;
+      rim.alpha = lasting ? 0.6 : 0.6 + Math.sin(this.clock * 20) * 0.2;
     }
     this.under.end();
+    // Arqueros tensando: el abanico de sus tres flechas, cada vez más marcado (sim/world.ts, VOLLEY).
+    for (const e of w.enemies) {
+      if (e.def.ai !== 'volley' || e.state !== 1 || e.aim === undefined || !visible(e.x, e.y)) continue;
+      const k = 1 - Math.max(0, e.t2) / VOLLEY.draw;
+      for (let i = -1; i <= 1; i++) {
+        const a = e.aim + i * 0.22;
+        const len = 26 + k * 34;
+        const line = this.threats.next(this.tex('px'));
+        line.position.set(e.x + Math.cos(a) * (len / 2 + 6), e.y + Math.sin(a) * (len / 2 + 6));
+        line.rotation = a;
+        line.scale.set(len / 2, 0.6);
+        line.tint = 0xff6b4a;
+        line.alpha = 0.15 + k * 0.4;
+      }
+    }
 
     this.pickups.begin();
     for (const item of w.pickups) {
@@ -934,9 +975,22 @@ export class Renderer {
     for (const shot of w.projectiles) {
       // Los haces y la galaxia empiezan fuera de la pantalla o la cubren entera.
       if (shot.kind !== 'ray' && shot.kind !== 'galaxy' && !visible(shot.x, shot.y)) continue;
-      this.drawShot(shot);
+      if (shot.kind === 'enemyShot') this.drawEnemyShot(shot);
+      else this.drawShot(shot);
+    }
+    this.drawFences(w.projectiles);
+    // Aguijones de Ámbar clavados: uno por aguijón, encima del enemigo.
+    for (const e of w.enemies) {
+      if (!e.stings || (e.stingT ?? 0) < w.time || !visible(e.x, e.y)) continue;
+      for (let k = 0; k < e.stings; k++) {
+        const pin = this.shots.next(this.tex('px'));
+        pin.position.set(e.x + (k - (e.stings - 1) / 2) * 3, e.y - e.radius - 3);
+        pin.scale.set(1, 2.5);
+        pin.tint = 0xffb02e;
+      }
     }
     this.shots.end();
+    this.threats.end();
 
     this.drawEffects(dt);
     this.app.render();
@@ -1211,14 +1265,6 @@ export class Renderer {
         s.rotation = shot.angle;
         return;
       }
-      case 'boomerang': {
-        const speed = Math.hypot(shot.vx, shot.vy) || 1;
-        this.trail(shot, shot.vx / speed, shot.vy / speed, shot.angle, 2, 5);
-        const s = pool.next(this.tex(shot.sprite));
-        s.position.set(shot.x, shot.y);
-        s.rotation = shot.angle;
-        return;
-      }
       case 'bounce': {
         // Runa o pistola que rebota: gira con una estela larga.
         const speed = Math.hypot(shot.vx, shot.vy) || 1;
@@ -1288,14 +1334,115 @@ export class Renderer {
       case 'hand':
         this.drawClockHand(pool, shot);
         return;
-      case 'axe':
-      case 'spin': {
-        const speed = Math.hypot(shot.vx, shot.vy) || 1;
-        this.trail(shot, shot.vx / speed, shot.vy / speed, shot.angle, 2, 5);
+      case 'sting': {
+        this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, 5);
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         s.rotation = shot.angle;
-        s.scale.set(Math.max(1, shot.radius / 8));
+        return;
+      }
+      case 'obelisk': {
+        // Obelisco: sombra, radio de vigilancia apenas marcado y la piedra flotando; parpadea al apagarse.
+        const color = shot.color ?? 0x6ff2d2;
+        const fading = shot.life < 0.6 ? 0.5 + 0.5 * Math.abs(Math.sin(this.clock * 18)) : 1;
+        const shadow = pool.next(this.tex('disc'));
+        shadow.position.set(shot.x, shot.y + 6);
+        shadow.scale.set(8 / CIRCLE_RADIUS, 3 / CIRCLE_RADIUS);
+        shadow.tint = 0x000000;
+        shadow.alpha = 0.3;
+        const range = pool.next(this.tex('ring'));
+        range.position.set(shot.x, shot.y);
+        range.scale.set(shot.orbitR / CIRCLE_RADIUS);
+        range.tint = color;
+        range.alpha = 0.14 * fading;
+        const glow = pool.next(this.tex('disc'));
+        glow.position.set(shot.x, shot.y - 12);
+        glow.scale.set((5 + Math.sin(this.clock * 6 + shot.x) * 1.2) / CIRCLE_RADIUS);
+        glow.tint = color;
+        glow.alpha = 0.55 * fading;
+        glow.blendMode = 'add';
+        const s = pool.next(this.tex(shot.sprite));
+        s.position.set(shot.x, shot.y - 4 + Math.sin(this.clock * 3 + shot.x) * 1.2);
+        s.alpha = fading;
+        return;
+      }
+      case 'die': {
+        const shadow = pool.next(this.tex('disc'));
+        const flight = shot.life - DICE.linger;
+        const t = flight > 0 ? 1 - flight / shot.total : 1;
+        shadow.position.set(shot.sx + (shot.tx - shot.sx) * t, shot.sy + (shot.ty - shot.sy) * t + 5);
+        shadow.scale.set(5 / CIRCLE_RADIUS, 2 / CIRCLE_RADIUS);
+        shadow.tint = 0x000000;
+        shadow.alpha = 0.3;
+        const s = pool.next(this.tex(shot.sprite));
+        s.position.set(shot.x, shot.y);
+        s.rotation = shot.angle;
+        if (shot.orbitR === 0) return;
+        // En el suelo: enseña la cara que ha salido (el seis brilla) y se desvanece.
+        const fade = Math.min(1, shot.life / 0.15);
+        s.alpha = fade;
+        s.scale.set(1.15);
+        if (shot.orbitR === 6) {
+          const halo = pool.next(this.tex('disc'));
+          halo.position.set(shot.x, shot.y);
+          halo.scale.set(12 / CIRCLE_RADIUS);
+          halo.tint = 0xffd75e;
+          halo.alpha = 0.5 * fade;
+          halo.blendMode = 'add';
+        }
+        for (const [px, py] of PIPS[shot.orbitR - 1] ?? []) {
+          const pip = pool.next(this.tex('px'));
+          pip.position.set(shot.x + px * 3, shot.y + py * 3);
+          pip.scale.set(1.5);
+          pip.tint = shot.orbitR === 6 ? 0xc0392b : 0x2a1a10;
+          pip.alpha = fade;
+        }
+        return;
+      }
+      case 'fuse': {
+        // Chispa: recorre el reguero que queda por prender.
+        const path = shot.path ?? [];
+        for (let i = shot.orbitR * 2; i < path.length; i += 2) this.grain(pool, path[i], path[i + 1], 0x4a3020, 0xffb347, i);
+        if (shot.total < 0) return;
+        const glow = pool.next(this.tex('disc'));
+        glow.position.set(shot.x, shot.y);
+        glow.scale.set((6 + Math.random() * 2) / CIRCLE_RADIUS);
+        glow.tint = shot.color ?? 0xff8a3a;
+        glow.alpha = 0.8;
+        glow.blendMode = 'add';
+        const core = pool.next(this.tex('disc'));
+        core.position.set(shot.x, shot.y);
+        core.scale.set(2 / CIRCLE_RADIUS);
+        core.tint = 0xffffff;
+        if (Math.random() < 0.6) {
+          const a = Math.random() * Math.PI * 2;
+          this.spark(shot.x, shot.y, Math.cos(a) * 50, Math.sin(a) * 50 - 20, 0.25, Math.random() < 0.5 ? 0xffd27a : 0xff5a1f, { size: 1, drag: 3, grav: 40 });
+        }
+        return;
+      }
+      case 'mirror': {
+        // Espejo: arco de cristal alrededor del jugador con un brillo que lo recorre.
+        const color = shot.color ?? 0xbfe8ff;
+        const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
+        const arc = 0.75;
+        const parts = 6;
+        const shine = (this.clock * 1.5 + shot.sx) % 1;
+        for (let k = 0; k < parts; k++) {
+          const a = shot.angle + (k / (parts - 1) - 0.5) * arc;
+          const seg = pool.next(this.tex('px'));
+          seg.position.set(this.heroAt.x + Math.cos(a) * shot.orbitR, this.heroAt.y + Math.sin(a) * shot.orbitR);
+          seg.rotation = a + Math.PI / 2;
+          seg.scale.set((shot.orbitR * arc) / (parts - 1) / 2 + 0.8, 2);
+          seg.tint = Math.abs(k / (parts - 1) - shine) < 0.18 ? 0xffffff : color;
+          seg.alpha = 0.9 * fade;
+          const glow = pool.next(this.tex('px'));
+          glow.position.copyFrom(seg.position);
+          glow.rotation = seg.rotation;
+          glow.scale.set(seg.scale.x, 4.5);
+          glow.tint = color;
+          glow.alpha = 0.25 * fade;
+          glow.blendMode = 'add';
+        }
         return;
       }
       case 'critter': {
@@ -1462,29 +1609,6 @@ export class Renderer {
         }
         return;
       }
-      case 'enemyShot': {
-        // Proyectiles enemigos: halo rojo que late para que se lean bien entre los efectos del jugador.
-        const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
-        const halo = pool.next(this.tex('disc'));
-        halo.position.set(shot.x, shot.y);
-        halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
-        halo.tint = 0xff3c4a;
-        halo.alpha = 0.35;
-        halo.blendMode = 'add';
-        const speed = Math.hypot(shot.vx, shot.vy) || 1;
-        const tail = pool.next(this.tex('px'));
-        tail.position.set(shot.x - (shot.vx / speed) * 5, shot.y - (shot.vy / speed) * 5);
-        tail.rotation = Math.atan2(shot.vy, shot.vx);
-        tail.scale.set(5, 1.2);
-        tail.tint = 0xff7a5a;
-        tail.alpha = 0.5;
-        tail.blendMode = 'add';
-        const s = pool.next(this.tex(shot.sprite));
-        s.position.set(shot.x, shot.y);
-        s.rotation = shot.angle;
-        s.scale.set(1.5);
-        return;
-      }
       default: {
         if (shot.kind === 'bolt' || shot.kind === 'lance')
           this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, shot.kind === 'bolt' ? 4 : 8);
@@ -1492,18 +1616,93 @@ export class Renderer {
         s.position.set(shot.x, shot.y);
         if (shot.kind !== 'orbit') s.rotation = shot.angle;
         if (shot.kind === 'lance') s.scale.set(1, Math.max(1, shot.radius / 6));
-        // Puñal dorado de Mil Filos.
-        if (shot.color && shot.kind === 'lance') {
-          s.tint = shot.color;
-          s.scale.set(1.4, Math.max(1.4, shot.radius / 5));
-        }
-        // Bolas de fuego: sueltan brasas por detrás.
-        if ((shot.sprite === 'x_fireball' || shot.sprite === 'x_hellfire') && Math.random() < 0.4) {
-          const a = shot.angle + Math.PI + (Math.random() - 0.5) * 0.8;
-          this.spark(shot.x, shot.y, Math.cos(a) * 40, Math.sin(a) * 40 - 15, 0.3 + Math.random() * 0.2, Math.random() < 0.5 ? 0xffb347 : 0xff5a1f, { size: 1 + Math.random() * 1.5, drag: 3, grav: -30 });
-        }
+        // Disparos reflejados por la Égida: del color del espejo.
+        const id = this.weaponIds[shot.weapon];
+        if (shot.color && (id === 'ricochet' || id === 'luckyblades')) s.tint = shot.color;
       }
     }
+  }
+
+  /**
+   * Proyectil enemigo (capa de amenazas, encima de los efectos del jugador): sombra oscura que lo recorta sobre
+   * cualquier fondo, halo rojo que late y estela; las flechas, más larga.
+   */
+  private drawEnemyShot(shot: Projectile) {
+    const pool = this.threats;
+    const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
+    const speed = Math.hypot(shot.vx, shot.vy) || 1;
+    const dx = shot.vx / speed;
+    const dy = shot.vy / speed;
+    const arrow = shot.sprite === 'x_arrow';
+    const shade = pool.next(this.tex('disc'));
+    shade.position.set(shot.x, shot.y);
+    shade.scale.set(6.5 / CIRCLE_RADIUS);
+    shade.tint = 0x000000;
+    shade.alpha = 0.4;
+    const halo = pool.next(this.tex('disc'));
+    halo.position.set(shot.x, shot.y);
+    halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
+    halo.tint = 0xff3c4a;
+    halo.alpha = 0.4;
+    halo.blendMode = 'add';
+    const length = arrow ? 9 : 5;
+    const tail = pool.next(this.tex('px'));
+    tail.position.set(shot.x - dx * length, shot.y - dy * length);
+    tail.rotation = Math.atan2(shot.vy, shot.vx);
+    tail.scale.set(length, 1.2);
+    tail.tint = 0xff7a5a;
+    tail.alpha = 0.55;
+    tail.blendMode = 'add';
+    const s = pool.next(this.tex(shot.sprite));
+    s.position.set(shot.x, shot.y);
+    s.rotation = shot.angle;
+    s.scale.set(1.5);
+  }
+
+  /** Grano de pólvora (o de lava) en el suelo, con un destello que titila. */
+  private grain(pool: Pool, x: number, y: number, color: number, glint: number, seed: number) {
+    const g = pool.next(this.tex('px'));
+    g.position.set(x, y);
+    g.scale.set(1.6);
+    g.tint = color;
+    if (Math.sin(this.clock * 7 + seed) > 0.7) {
+      const spark = pool.next(this.tex('px'));
+      spark.position.set(x, y - 1);
+      spark.tint = glint;
+      spark.blendMode = 'add';
+    }
+  }
+
+  /** Reguero de Pólvora (y del Sendero Volcánico) que el jugador va dejando. */
+  private drawPowder(trail: number[], volcano: boolean) {
+    for (let i = 0; i < trail.length; i += 3)
+      this.grain(this.under, trail[i], trail[i + 1], volcano ? 0x6a2010 : 0x4a3020, volcano ? 0xff5a1f : 0xffb347, i);
+  }
+
+  /** Red de Obeliscos: vallas eléctricas entre obeliscos cercanos (las mismas que daña sim/weapons.ts). */
+  private drawFences(shots: Projectile[]) {
+    const stones = shots.filter((q) => q.kind === 'obelisk' && !q.dead && this.weaponIds[q.weapon] === 'deathspiral');
+    for (let i = 0; i < stones.length; i++)
+      for (let j = i + 1; j < stones.length; j++) {
+        const a = stones[i];
+        const b = stones[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= OBELISK.fenceRange) continue;
+        for (const [width, alpha, tint] of [
+          [3, 0.25, a.color ?? 0x8afff0],
+          [0.7, 0.8 + Math.sin(this.clock * 30 + i) * 0.2, 0xffffff],
+        ] as const) {
+          const line = this.shots.next(this.tex('px'));
+          line.position.set(a.x + dx / 2, a.y - 8 + dy / 2);
+          line.rotation = Math.atan2(dy, dx);
+          line.scale.set(d / 2, width);
+          line.tint = tint;
+          line.alpha = alpha;
+          line.blendMode = 'add';
+        }
+      }
   }
 
   /** Estallido al morir: sangre y humo en la derrota; luz dorada y blanca al completar el nivel. */

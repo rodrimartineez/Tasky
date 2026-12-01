@@ -2,6 +2,7 @@ import type { LocalDate, Timestamp } from '../../core/model';
 import { newStreak, stepStreak, type StreakState } from './rewards';
 import { ranksFor } from '../../core/rank';
 import { PROFILE_ID, type Habit, type HabitKind, type HabitPeriod, type HabitsData, type LedgerEntry } from './model';
+import { isScreenHabit, SCREEN_HABIT_ID, SCREEN_REWARD_POINTS, screenMinutesByDay } from './screenTime';
 import { dateInZone, isClosed, periodKey, periodStart, periodsBetween, previousPeriod, type PeriodKey } from './periods';
 
 
@@ -82,6 +83,7 @@ function changeHabit(data: HabitsData, id: string, change: (h: Habit) => Habit):
 }
 
 export function updateHabit(data: HabitsData, id: string, patch: HabitPatch, now: Timestamp, today: LocalDate): HabitsData {
+  if (isScreenHabit(id)) patch = patch.target === undefined ? {} : { target: patch.target };
   return changeHabit(data, id, (h) => {
     const name = patch.name === undefined ? h.name : clean(patch.name);
     if (!name) throw new Error('El hábito necesita un nombre.');
@@ -103,7 +105,7 @@ export function updateHabit(data: HabitsData, id: string, patch: HabitPatch, now
 }
 
 export const archiveHabit = (data: HabitsData, id: string, archived: boolean, now: Timestamp) =>
-  changeHabit(data, id, (h) => ((h.archivedAt !== null) === archived ? h : { ...h, archivedAt: archived ? now : null, updatedAt: now }));
+  isScreenHabit(id) ? data : changeHabit(data, id, (h) => ((h.archivedAt !== null) === archived ? h : { ...h, archivedAt: archived ? now : null, updatedAt: now }));
 
 /** Orden de los hábitos: por `rank`; los que aún no lo tienen, después y por antigüedad. */
 export const compareHabits = (a: Habit, b: Habit) =>
@@ -111,6 +113,7 @@ export const compareHabits = (a: Habit, b: Habit) =>
 
 /** Fija el orden manual de un grupo de hábitos (ids en el orden deseado). Solo toca los que cambian de rank. */
 export function reorderHabits(data: HabitsData, orderedIds: string[], now: Timestamp): HabitsData {
+  orderedIds = orderedIds.filter((id) => !isScreenHabit(id));
   const keys = ranksFor(orderedIds.length);
   const ranks = new Map(orderedIds.map((id, i) => [id, keys[i]]));
   return {
@@ -121,7 +124,7 @@ export function reorderHabits(data: HabitsData, orderedIds: string[], now: Times
 
 /** Borrado lógico. Las recompensas ya ganadas se conservan. */
 export const deleteHabit = (data: HabitsData, id: string, now: Timestamp) =>
-  changeHabit(data, id, (h) => ({ ...h, deletedAt: now, updatedAt: now }));
+  isScreenHabit(id) ? data : changeHabit(data, id, (h) => ({ ...h, deletedAt: now, updatedAt: now }));
 
 // ── Registro de actividad ───────────────────────────────────────────────────────────────────────
 
@@ -135,10 +138,15 @@ export function amountsOf(data: HabitsData): Amounts {
     const k = amountKey(log.habitId, log.period);
     amounts.set(k, round((amounts.get(k) ?? 0) + log.delta));
   }
+  // El tiempo de uso no se registra a mano: sale de los asientos del Atajo (solo los días con datos tienen clave).
+  for (const [day, minutes] of screenMinutesByDay(data)) amounts.set(amountKey(SCREEN_HABIT_ID, day), minutes);
   return amounts;
 }
 
 export const amountIn = (amounts: Amounts, habitId: string, key: PeriodKey) => Math.max(0, amounts.get(amountKey(habitId, key)) ?? 0);
+
+/** ¿Se puede comprobar el periodo? Siempre, salvo el tiempo de uso en un día sin datos (no cuenta como cumplido). */
+const verifiable = (amounts: Amounts, habitId: string, key: PeriodKey) => !isScreenHabit(habitId) || amounts.has(amountKey(habitId, key));
 
 /**
  * Registra actividad en el periodo actual (solo se puede registrar en el periodo en curso).
@@ -153,7 +161,7 @@ export function logHabit(
   today: LocalDate,
 ): HabitsData {
   const habit = data.habits.find((h) => h.id === habitId);
-  if (!habit || !active(habit)) return data;
+  if (!habit || !active(habit) || isScreenHabit(habitId)) return data;
   const key = periodKey(habit.period, today);
   const current = amountIn(amountsOf(data), habitId, key);
   const delta = direction === 1 ? habit.step : -Math.min(habit.step, current);
@@ -203,7 +211,7 @@ interface ClosedPeriod {
 function walkClosed(habit: Habit, amounts: Amounts, timeZone: string, today: LocalDate): { periods: ClosedPeriod[]; state: StreakState } {
   let state = newStreak();
   const periods = closedPeriods(habit, timeZone, today).map((key) => {
-    const met = isMet(habit.kind, amountIn(amounts, habit.id, key), targetFor(habit, key));
+    const met = isMet(habit.kind, amountIn(amounts, habit.id, key), targetFor(habit, key)) && verifiable(amounts, habit.id, key);
     const { next, shielded } = stepStreak(state, met, habit.period === 'daily');
     state = next;
     return { key, met, shielded, streak: state.streak };
@@ -230,8 +238,8 @@ export function evaluateRewards(data: HabitsData, today: LocalDate, now: Timesta
       rewards.push({
         id,
         kind: 'habit_reward',
-        // Los hábitos dan intentos (economy.ts); los puntos de habilidad salen de los pasos.
-        points: 0,
+        // Los hábitos dan intentos (economy.ts); los puntos de habilidad salen de los pasos (y del tiempo de uso).
+        points: isScreenHabit(habit.id) ? SCREEN_REWARD_POINTS : 0,
         gold: 0,
         habitId: habit.id,
         period: p.key,
@@ -266,7 +274,9 @@ export function history(habit: Habit, amounts: Amounts, timeZone: string, today:
   return periodsBetween(first, last).map((key) => {
     const amount = amountIn(amounts, habit.id, key);
     const target = targetFor(habit, key);
-    return { key, amount, target, met: isMet(habit.kind, amount, target), closed: isClosed(key, today), shielded: shielded.has(key) };
+    const closed = isClosed(key, today);
+    const met = isMet(habit.kind, amount, target) && (!closed || verifiable(amounts, habit.id, key));
+    return { key, amount, target, met, closed, shielded: shielded.has(key) };
   });
 }
 

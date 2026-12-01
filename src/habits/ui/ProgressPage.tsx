@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Trophy } from 'lucide-react';
-import { ATTEMPTS } from '../core/economy';
+import { ATTEMPTS, weeklyPartsByDay } from '../core/economy';
 import type { PeriodResult } from '../core/habits';
-import { addDays, dateInZone, mondayOf, periodEnd, periodOfKey, periodStart } from '../core/periods';
+import { addDays, mondayOf, periodEnd, periodOfKey, periodStart } from '../core/periods';
 import { useEconomy, useHabits } from '../state/store';
 import { FlameIcon, ShieldIcon, SwordIcon } from './icons';
 import { GemIcon } from './PointsBadge';
@@ -75,14 +75,9 @@ function Summary() {
       if (day >= weekFrom) t.weekPoints += steps;
       if (day >= monthFrom) t.monthPoints += steps;
     }
-    for (const log of data.logs) {
-      if (log.deletedAt) continue;
-      const habit = data.habits.find((h) => h.id === log.habitId);
-      if (!habit || habit.period !== 'weekly') continue;
-      if (habit.kind !== 'build' || log.delta <= 0) continue;
-      const day = dateInZone(new Date(log.createdAt), data.profile?.timeZone ?? 'UTC');
-      if (day >= weekFrom && day < today) t.weekAttempts += 1;
-      if (day >= monthFrom && day < today) t.monthAttempts += 1;
+    for (const { day, parts } of weeklyPartsByDay(data)) {
+      if (day >= weekFrom && day < today) t.weekAttempts += parts * ATTEMPTS.weeklyPart;
+      if (day >= monthFrom && day < today) t.monthAttempts += parts * ATTEMPTS.weeklyPart;
     }
     return t;
   }, [data, today, stepsByDay]);

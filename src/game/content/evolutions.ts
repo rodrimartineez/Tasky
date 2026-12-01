@@ -60,20 +60,42 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'lance',
     'feather',
-    { id: 'dawnlance', name: 'Mil Filos', description: 'Un chorro continuo de cuchillos que rebotan dos veces; cada octavo es un puñal dorado que lo atraviesa casi todo.', icon: 'w_dawnlance', proj: 'x_dawnlance', interval: 0.05 },
-    { damage: 30, cooldown: 0.15, amount: 2, pierce: 3, area: 5, speed: 340, duration: 1, knockback: 20 },
+    {
+      id: 'dawnlance',
+      name: 'Colmena Estallante',
+      description: 'Un enjambre de aguijones que buscan presa; basta con dos para que el enemigo estalle, y cada estallido suelta aguijones nuevos en cadena.',
+      icon: 'w_hive',
+      proj: 'x_hivesting',
+      color: 0xffd24a,
+      interval: 0.05,
+    },
+    { damage: 20, cooldown: 0.8, amount: 5, pierce: 1, area: 34, speed: 300, duration: 1.4, knockback: 8 },
   ),
   evolution(
     'axe',
     'lens',
-    { id: 'deathspiral', name: 'Espiral Letal', description: 'Guadañas que salen en espiral en todas direcciones, lo atraviesan todo y estallan al final de su vuelo.', icon: 'w_deathspiral', proj: 'x_deathspiral' },
-    { damage: 64, cooldown: 3, amount: 9, area: 11, speed: 120, duration: 2, knockback: 30 },
+    {
+      id: 'deathspiral',
+      name: 'Red de Obeliscos',
+      description: 'Siembra tres obeliscos a la vez; cada uno dispara a tres enemigos y entre los cercanos se tienden vallas de energía que queman lo que las cruza.',
+      icon: 'w_obeliskweb',
+      color: 0x8afff0,
+    },
+    { damage: 36, cooldown: 2.6, amount: 3, area: 96, duration: 8, knockback: 6 },
   ),
   evolution(
     'boomerang',
     'clover',
-    { id: 'scythe', name: 'Espada Celestial', description: 'Espadas de luz que van y vuelven, asestan críticos y, al girar, estallan en una cruz de luz.', icon: 'w_scythe', proj: 'x_scythe', interval: 0.1, crit: 0.15 },
-    { damage: 90, cooldown: 1.1, amount: 3, area: 10, speed: 210, duration: 0.7, knockback: 30 },
+    {
+      id: 'scythe',
+      name: 'Gran Jackpot',
+      description: 'Dados de oro que pegan más y hacen críticos; si en una tirada salen tres caras iguales o dos seises, llueven monedas sobre toda la pantalla.',
+      icon: 'w_jackpot',
+      proj: 'x_golddie',
+      color: 0xffd75e,
+      crit: 0.1,
+    },
+    { damage: 50, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
   ),
   evolution(
     'orbs',
@@ -84,8 +106,14 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'firewand',
     'whetstone',
-    { id: 'hellfire', name: 'Fuego Infernal', description: 'Bolas de fuego enormes que lo atraviesan todo y acaban en una gran explosión.', icon: 'w_hellfire', proj: 'x_hellfire' },
-    { damage: 100, cooldown: 2.25, amount: 2, area: 14, speed: 90, duration: 2.2, knockback: 60 },
+    {
+      id: 'hellfire',
+      name: 'Sendero Volcánico',
+      description: 'La chispa corre más, recorre el reguero tres veces y deja tras de sí ríos de lava que siguen quemando un rato.',
+      icon: 'w_volcano',
+      color: 0xff5a1f,
+    },
+    { damage: 34, cooldown: 1.6, amount: 3, area: 24, speed: 330, duration: 4, knockback: 22 },
   ),
   evolution(
     'ember',
@@ -102,8 +130,14 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ricochet',
     'scales',
-    { id: 'luckyblades', name: 'Sin Futuro', description: 'Runas que estallan cada vez que rebotan en un borde.', icon: 'w_luckyblades', proj: 'x_luckyblades' },
-    { damage: 72, cooldown: 1.8, amount: 3, area: 7, speed: 270, duration: 3.5, knockback: 25 },
+    {
+      id: 'luckyblades',
+      name: 'Bastión Prismático',
+      description: 'Cuatro prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan; cada poco, sueltan un pulso de luz.',
+      icon: 'w_bastion',
+      color: 0xd8b8ff,
+    },
+    { damage: 30, cooldown: 1.6, amount: 4, area: 34, duration: 1.6, knockback: 70 },
   ),
   evolution(
     'storm',

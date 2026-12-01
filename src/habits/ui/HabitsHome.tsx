@@ -19,6 +19,8 @@ import { Fab } from '../../ui/components/Fab';
 import { useMediaQuery } from '../../ui/components/useMediaQuery';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
+import { ScreenTimeCard } from './ScreenTimeCard';
+import { isScreenHabit } from '../core/screenTime';
 import { SwordIcon } from './icons';
 import { useHabitViews, type HabitView } from './view';
 import cardStyles from './HabitCard.module.css';
@@ -32,10 +34,11 @@ export function HabitsHome() {
   const [showArchived, setShowArchived] = useState(false);
   const isMobile = useMediaQuery('(max-width: 640px)');
 
-  const activeViews = views.filter((v) => v.habit.archivedAt === null);
+  const screen = views.find((v) => isScreenHabit(v.habit.id));
+  const activeViews = views.filter((v) => v.habit.archivedAt === null && !isScreenHabit(v.habit.id));
   const daily = activeViews.filter((v) => v.habit.period === 'daily');
   const weekly = activeViews.filter((v) => v.habit.period === 'weekly');
-  const archived = views.filter((v) => v.habit.archivedAt !== null);
+  const archived = views.filter((v) => v.habit.archivedAt !== null && !isScreenHabit(v.habit.id));
   const dailyDone = daily.filter((v) => v.met).length;
 
   return (
@@ -50,6 +53,12 @@ export function HabitsHome() {
           </Button>
         )}
       </div>
+
+      {screen && (
+        <section className={styles.section} aria-label="Hábito especial">
+          <ScreenTimeCard view={screen} />
+        </section>
+      )}
 
       {activeViews.length === 0 ? (
         <div className={styles.empty}>

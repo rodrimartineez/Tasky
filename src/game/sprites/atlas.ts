@@ -89,7 +89,16 @@ export function buildAtlas(): Atlas {
     return frame;
   };
 
-  for (const [name, rows] of Object.entries(SPRITES)) {
+  // De más alto a más bajo (los círculos primero): los estantes desperdician mucho menos espacio.
+  for (const [name, filled] of [
+    ['ring', false],
+    ['disc', true],
+  ] as const) {
+    const frame = place(name, CIRCLE_RADIUS * 2, CIRCLE_RADIUS * 2);
+    drawCircle(ctx, frame.x, frame.y, filled);
+  }
+  const sprites = Object.entries(SPRITES).sort((a, b) => b[1].length - a[1].length);
+  for (const [name, rows] of sprites) {
     for (const white of [false, true]) {
       const frame = place(white ? name + WHITE : name, rows[0].length, rows.length);
       drawRows(ctx, rows, frame.x, frame.y, white, LIT.test(name));
@@ -98,13 +107,6 @@ export function buildAtlas(): Atlas {
   const px = place('px', 2, 2);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(px.x, px.y, 2, 2);
-  for (const [name, filled] of [
-    ['ring', false],
-    ['disc', true],
-  ] as const) {
-    const frame = place(name, CIRCLE_RADIUS * 2, CIRCLE_RADIUS * 2);
-    drawCircle(ctx, frame.x, frame.y, filled);
-  }
   return { canvas, frames };
 }
 

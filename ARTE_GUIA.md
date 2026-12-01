@@ -48,13 +48,13 @@ contraste), sin copiar personajes, enemigos ni arte de ningún juego existente.
 
 | Familia | Colores | Armas |
 |---|---|---|
-| Fuego | `F` `o` `y` `h` `R` | Varita Ígnea, Llamas de Hechizografía |
-| Rayo | `y` `h` `w` `u` | Anillo Relámpago, Reloj de Escarcha, Fasor |
-| Arcano | `p` `P` `m` `x` `c` | Varita Mágica, Biblia del Rey, Agua Bendita, Runa Trazadora, Pentáculo, Canción de Maná, formas del atún |
-| Veneno | `l` `g` `G` `v` | Ajo, Rayo Sobrenatural |
-| Acero | `W` `s` `S` `L` `b` | Látigo, Cuchillo, Hacha, Cruz, Viento Sacro, Espada de la Victoria, Munición Espantosa, Atún Insuperable |
+| Fuego | `F` `o` `y` `h` `R` | Reguero de Pólvora, Llamas de Hechizografía |
+| Rayo | `y` `h` `w` `u` | Anillo Relámpago, Reloj de Escarcha, Fasor, Égida Espejo |
+| Arcano | `p` `P` `m` `x` `c` | Varita Mágica, Biblia del Rey, Agua Bendita, Obelisco Vigía, Pentáculo, Canción de Maná, formas del atún |
+| Veneno | `l` `g` `G` `v` | Ajo, Rayo Sobrenatural, Aguijones de Ámbar |
+| Acero | `W` `s` `S` `L` `b` | Látigo, Dados del Destino, Viento Sacro, Espada de la Victoria, Munición Espantosa, Atún Insuperable |
 
-Las armas del 17/11/2026 tienen su arte en `sprites/art/arsenal.ts`; los haces, rayos, llamaradas, charcos, la
+Las armas del 17/11/2026 y las rediseñadas el 01/12/2026 tienen su arte en `sprites/art/arsenal.ts`; los haces, rayos, llamaradas, charcos, la
 galaxia y el dragón se dibujan además con efectos en `render/renderer.ts` (`drawShot`).
 
 Las evoluciones mantienen la familia de su arma, con más brillo, una forma ampliada y el marco dorado en el icono.
