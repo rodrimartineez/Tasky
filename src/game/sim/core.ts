@@ -315,6 +315,12 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   }
 }
 
+/**
+ * Estallido del Oráculo al romperse una carga del Laurel: daño (× daño del personaje y +`perLevel` por nivel del Laurel),
+ * radio (× área) y empuje. Sin él, el Oráculo no tendría con qué abatir enemigos.
+ */
+export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback: 90 };
+
 /** Sudario Carmesí: tope de daño por golpe y represalia (daño recibido, con tope, +10 % por nivel de Coraza). */
 const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1 };
 
@@ -350,6 +356,19 @@ export function hurtPlayer(w: World, amount: number) {
         emit(w, { type: 'ring', x: cx, y: cy, radius: radius * 0.55, color: 0xffd0d6 });
       }
       emit(w, { type: 'shake', power: 3 });
+    } else if (w.config.shieldBurst) {
+      const radius = SHIELD_BURST.radius * p.stats.area;
+      const dmg = SHIELD_BURST.damage * p.stats.might * (1 + SHIELD_BURST.perLevel * (ws.level - 1));
+      const count = queryNear(p.x, p.y, radius);
+      const targets = near.slice(0, count);
+      for (const e of targets) {
+        const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+        damageEnemy(w, e, dmg, laurel, ((e.x - p.x) / d) * SHIELD_BURST.knockback, ((e.y - p.y) / d) * SHIELD_BURST.knockback);
+      }
+      emit(w, { type: 'ring', x: p.x, y: p.y, radius, color: 0xfff2b0 });
+      emit(w, { type: 'ring', x: p.x, y: p.y, radius: radius * 0.6, color: 0x9fe8a0 });
+      emit(w, { type: 'puff', x: p.x, y: p.y, color: 0xfff2b0, count: 10 });
+      emit(w, { type: 'shake', power: 2 });
     }
     return;
   }

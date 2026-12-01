@@ -55,6 +55,7 @@ export function buildRunConfig(
     bonusWeapons: picked ? picked.slice(1) : character.bonusWeapons,
     sprite: character.sprite,
     mode,
+    ...(character.shieldBurst ? { shieldBurst: true } : {}),
     ...(cycleBoss ? { cycleBoss } : {}),
     ...(cards.length > 0 ? { arcana: cards } : {}),
   };

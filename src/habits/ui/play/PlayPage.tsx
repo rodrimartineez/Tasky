@@ -208,7 +208,7 @@ export function PlayPage() {
   /** Personaje tocado: se muestran las armas con las que empieza (esté comprado o no). */
   const [inspected, setInspected] = useState<string | null>(null);
   const pickText = (pick: NonNullable<(typeof CHARACTERS)[number]['pickStart']>) =>
-    pick.from === 'evolutions' ? `${pick.count} evolución a tu elección` : `${pick.count} armas a tu elección`;
+    pick.from === 'evolutions' ? `${pick.count} evolución a tu elección` : `${pick.count} ${pick.count === 1 ? 'arma' : 'armas'} a tu elección`;
   const startingWeapons = (c: (typeof CHARACTERS)[number]) =>
     [c.weapon, ...(c.bonusWeapons ?? [])].map((id) => WEAPON_BY_ID.get(id)).filter((w) => w !== undefined);
 

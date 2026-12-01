@@ -7,7 +7,7 @@ import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
-import { rebuildGrid, spawnEnemy } from './core';
+import { hurtPlayer, rebuildGrid, spawnEnemy } from './core';
 import { levelHp } from './difficulty';
 import { BASE_STATS, MAX_WEAPONS, type Stats, type World } from './types';
 import {
@@ -353,18 +353,34 @@ describe('mecánicas propias de las armas', () => {
     expect(side.hp).toBeLessThan(side.maxHp);
   });
 
-  it('la Rueda Rúnica rueda hacia donde mira el jugador, arrolla lo que pilla y empuja hacia delante', () => {
+  it('la Rueda Rúnica rueda hacia el enemigo más cercano (aunque esté a la espalda), lo arrolla y lo empuja', () => {
     const w = createWorld(config('axe', tough));
     w.player.weapons[0].timer = 0;
-    const ahead = dummy(w, w.player.x + 60, w.player.y + 4);
-    const behind = dummy(w, w.player.x - 60, w.player.y + 4);
-    ahead.def = { ...ahead.def, knockResist: 0 };
-    const x0 = ahead.x;
+    // El jugador mira a la derecha; el enemigo más cercano está a su espalda y otro, más lejos, delante.
+    expect(w.player.dirX).toBeGreaterThan(0);
+    const closest = dummy(w, w.player.x - 50, w.player.y + 4);
+    const farther = dummy(w, w.player.x + 140, w.player.y + 4);
+    closest.def = { ...closest.def, knockResist: 0 };
+    const x0 = closest.x;
     run(w, 1.2);
     expect(w.projectiles.some((p) => p.kind === 'wheel')).toBe(true);
-    expect(ahead.hp).toBeLessThan(ahead.maxHp);
-    expect(ahead.x).toBeGreaterThan(x0);
-    expect(behind.hp).toBe(behind.maxHp);
+    expect(closest.hp).toBeLessThan(closest.maxHp);
+    expect(closest.x).toBeLessThan(x0);
+    expect(farther.hp).toBe(farther.maxHp);
+  });
+
+  it('el Oráculo hace estallar en luz cada carga del Laurel que se rompe; con otro personaje, el Laurel no daña', () => {
+    for (const shieldBurst of [true, false]) {
+      const w = createWorld({ ...config('laurel'), shieldBurst });
+      w.player.weapons[0].timer = 0;
+      run(w, 0.1);
+      expect(w.player.shield).toBeGreaterThanOrEqual(1);
+      const close = dummy(w, w.player.x + 20, w.player.y);
+      rebuildGrid(w);
+      hurtPlayer(w, 10);
+      expect(close.hp < close.maxHp, `shieldBurst=${shieldBurst}`).toBe(shieldBurst);
+      expect(w.player.hp).toBe(w.player.stats.maxHp);
+    }
   });
 
   it('los Dados del Destino caen sobre un enemigo y sacan una cara del 1 al 6', () => {

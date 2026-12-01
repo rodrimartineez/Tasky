@@ -15,17 +15,23 @@ const finite = (w: World) =>
   [w.player.x, w.player.y, w.player.hp, w.gold, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
 
 describe('contenido', () => {
-  it('hay un personaje por arma (25) y 4 legendarios con precios crecientes, armas y sprites que existen', () => {
-    expect(CHARACTERS).toHaveLength(29);
+  it('hay un personaje por arma (25), uno de arma libre y 4 legendarios con precios crecientes, armas y sprites que existen', () => {
+    expect(CHARACTERS).toHaveLength(30);
     expect(CHARACTERS.filter((c) => c.legendary)).toHaveLength(4);
     expect(CHARACTERS[0].price).toBe(0);
     const prices = CHARACTERS.map((c) => c.price);
     expect(prices.every((p, i) => i === 0 || p > prices[i - 1])).toBe(true);
     expect(prices.at(-1)).toBe(10_000_000);
-    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(29);
-    expect(new Set(CHARACTERS.map((c) => c.sprite)).size).toBe(29);
+    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(30);
+    expect(new Set(CHARACTERS.map((c) => c.sprite)).size).toBe(30);
     // Cada personaje normal empieza con un arma distinta (los legendarios quedan fuera de esta regla).
-    const normal = CHARACTERS.filter((c) => !c.legendary).map((c) => c.weapon);
+    // Una sola arma inicial, distinta para cada uno, salvo el de arma libre (el más caro de los normales).
+    const normals = CHARACTERS.filter((c) => !c.legendary);
+    const free = normals.filter((c) => c.pickStart);
+    expect(free.map((c) => c.pickStart)).toEqual([{ count: 1, from: 'weapons' }]);
+    expect(free[0].price).toBe(Math.max(...normals.map((c) => c.price)));
+    for (const c of normals) expect(c.bonusWeapons, c.name).toBeUndefined();
+    const normal = normals.filter((c) => !c.pickStart).map((c) => c.weapon);
     expect(new Set(normal).size).toBe(normal.length);
     expect(new Set(normal)).toEqual(new Set(WEAPONS.map((w) => w.id)));
     for (const c of CHARACTERS) {

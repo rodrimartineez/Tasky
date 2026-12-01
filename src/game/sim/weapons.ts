@@ -847,15 +847,18 @@ function stick(w: World, p: Projectile, e: Enemy) {
 }
 
 /**
- * Rueda Rúnica: cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
+ * Rueda Rúnica: alcance con el que apunta al enemigo más cercano, cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
  * estallido final (radio × el suyo, daño × el suyo) y, en el Carro de Runas, cada cuántos px deja una runa ardiente,
  * su daño (× el de la rueda), su tic, su vida y las chispas en que se deshace.
  */
-export const WHEEL = { rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6 };
+export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6 };
 
 /** Rueda Rúnica: una rueda de luz que rueda por el suelo hacia donde caminas, arrollando y empujando lo que pilla. */
 const runeWheel: Fire = (w, ws, index, n) => {
-  const base = facing(w);
+  // Hacia el enemigo más cercano, mire donde mire el jugador (sin enemigos cerca, hacia delante).
+  const { player } = w;
+  const target = nearestEnemy(w, player.x, player.y, WHEEL.aim);
+  const base = target ? Math.atan2(target.y - player.y, target.x - player.x) : facing(w);
   for (let i = 0; i < n; i++) {
     const angle = base + (i - (n - 1) / 2) * WHEEL.spread;
     const p = shot(w, ws, index, 'wheel', 'px', angle);

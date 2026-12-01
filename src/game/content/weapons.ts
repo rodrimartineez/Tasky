@@ -76,7 +76,7 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «axe» (antes Hacha; rediseñada el 01/12/2026 como Obelisco Vigía y de nuevo como Rueda Rúnica).
     id: 'axe',
     name: 'Rueda Rúnica',
-    description: 'Echa a rodar ruedas de luz hacia donde caminas: arrollan y empujan a los enemigos y rebotan en los bordes de la pantalla antes de estallar.',
+    description: 'Echa a rodar ruedas de luz hacia el enemigo más cercano: arrollan y empujan a los enemigos y rebotan en los bordes de la pantalla antes de estallar.',
     attack: 'Ruedas que arrollan en línea recta',
     icon: 'w_runewheel',
     color: 0x6ff2d2,

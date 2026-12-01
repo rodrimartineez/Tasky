@@ -12,8 +12,10 @@ export interface CharacterDef {
   sprite: string;
   price: number;
   weapon: string;
-  /** Armas adicionales con las que empieza (los legendarios y el Oráculo, cuyo Laurel no hace daño). */
+  /** Armas adicionales con las que empieza (solo los legendarios). */
   bonusWeapons?: string[];
+  /** Cada carga del Laurel que se rompe estalla en luz y daña alrededor (Oráculo). */
+  shieldBurst?: boolean;
   /** Si existe, al empezar la partida se eligen `count` armas (o evoluciones) iniciales en lugar de `weapon`/`bonusWeapons`. */
   pickStart?: { count: number; from: 'weapons' | 'evolutions' };
   /** Personaje legendario: objetivo a muy largo plazo, con habilidades especiales. */
@@ -86,7 +88,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'artificer',
-    name: 'Artificiera',
+    name: 'Chispazo',
     sprite: 'c_artificer',
     price: 5_000,
     weapon: 'firewand',
@@ -126,7 +128,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'mirrorist',
-    name: 'Espejista',
+    name: 'Pangolín Espejo',
     sprite: 'c_mirrorist',
     price: 15_000,
     weapon: 'ricochet',
@@ -151,7 +153,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'windwalker',
-    name: 'Peregrina del Viento',
+    name: 'Céfiro',
     sprite: 'c_windwalker',
     price: 28_000,
     weapon: 'vento',
@@ -189,7 +191,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'champion',
-    name: 'Campeona',
+    name: 'Erizo Campeón',
     sprite: 'c_champion',
     price: 65_000,
     weapon: 'victory',
@@ -215,7 +217,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'bard',
-    name: 'Juglar',
+    name: 'Medusa Cantora',
     sprite: 'c_bard',
     price: 100_000,
     weapon: 'mana',
@@ -241,7 +243,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'occultist',
-    name: 'Ocultista',
+    name: 'Diablillo del Pentáculo',
     sprite: 'c_occultist',
     price: 150_000,
     weapon: 'pentagram',
@@ -281,17 +283,17 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'oracle',
-    name: 'Oráculo',
+    name: 'Ojo del Oráculo',
     sprite: 'c_oracle',
     price: 260_000,
     weapon: 'laurel',
-    // El Laurel solo protege: sin un arma que haga daño no podría ganar experiencia.
-    bonusWeapons: ['spark'],
-    trait: 'Empieza también con la Varita Mágica. Regenera +0,3 de vida por segundo y +20 % de vida, pero −20 % de daño.',
+    // El Laurel solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
+    shieldBurst: true,
+    trait: 'Cada carga del Laurel que se rompe estalla en luz y daña a su alrededor. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
     apply: (s) => {
       s.regen += 0.3;
       s.maxHp *= 1.2;
-      s.might *= 0.8;
+      s.moveSpeed *= 0.9;
     },
   },
   {
@@ -311,11 +313,11 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'clockmaker',
-    name: 'Relojera',
+    name: 'Caracol del Tiempo',
     sprite: 'c_clockmaker',
     price: 350_000,
     weapon: 'clock',
-    trait: '+20 % de duración y ataca un 10 % más rápido, pero un 15 % más lenta.',
+    trait: '+20 % de duración y ataca un 10 % más rápido, pero un 15 % más lento.',
     apply: (s) => {
       s.duration *= 1.2;
       s.cooldown *= 0.9;
@@ -339,7 +341,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'angler',
-    name: 'Pescadora',
+    name: 'Pingüino Pescador',
     sprite: 'c_angler',
     price: 550_000,
     weapon: 'tuna1',
@@ -347,6 +349,21 @@ export const CHARACTERS: CharacterDef[] = [
     apply: (s) => {
       s.greed *= 1.4;
       s.projSpeed *= 1.15;
+      s.maxHp *= 0.8;
+    },
+  },
+  {
+    id: 'chimera',
+    name: 'Quimera Errante',
+    sprite: 'c_chimera',
+    price: 600_000,
+    // Con `pickStart` el arma se elige al empezar; `weapon` es solo la de reserva.
+    weapon: 'spark',
+    pickStart: { count: 1, from: 'weapons' },
+    trait: 'Elige su arma inicial entre todas. +10 % de daño y de experiencia, pero −20 % de vida.',
+    apply: (s) => {
+      s.might *= 1.1;
+      s.growth *= 1.1;
       s.maxHp *= 0.8;
     },
   },

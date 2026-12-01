@@ -277,6 +277,8 @@ export interface RunConfig {
   difficultyScale?: number;
   /** Jefe de ciclo de esta partida (niveles múltiplos de 7) y vuelta de la rotación (0 = primera). */
   cycleBoss?: { id: string; round: number };
+  /** Rasgo del Oráculo: cada carga del Laurel que se rompe estalla en luz (sim/core.ts `SHIELD_BURST`). */
+  shieldBurst?: boolean;
   /** Arcanas y darkanas elegidas (hasta dos): sus efectos van en `stats` o los aplica sim/arcana.ts. */
   arcana?: string[];
   /** Multiplicador del oro de la partida (estudios de equilibrio). Por defecto 1. */
