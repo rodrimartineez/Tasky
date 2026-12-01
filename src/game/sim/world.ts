@@ -19,20 +19,23 @@ const purgeLevel = (seed: number) =>
 
 /**
  * Jefes del escenario: `count` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
- * `to`. Sin patrón fijo: pueden salir separados, casi seguidos o varios a la vez; en una fracción `pair` de las partidas,
- * además, dos de ellos llegan juntos a propósito (con menos de `pairGap` s de diferencia).
+ * `to`. Antes del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado
+ * ese minuto sí pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
  */
-export const MAP_BOSSES = { count: 4, from: 2 * 60, to: 14 * 60, pair: 0.3, pairGap: 15 };
+export const MAP_BOSSES = { count: 4, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
 
 /** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
 export function bossSchedule(seed: number, loop = 0): number[] {
   const roll = seededRandom(seed, 0x68e31da4 + loop * 0x1b873593);
-  const { count, from, to, pair, pairGap } = MAP_BOSSES;
-  const times = Array.from({ length: count }, () => from + roll() * (to - from));
-  if (roll() < pair) {
-    const i = Math.floor(roll() * count);
-    const j = (i + 1 + Math.floor(roll() * (count - 1))) % count;
-    times[j] = Math.min(to, Math.max(from, times[i] + (roll() - 0.5) * 2 * pairGap));
+  const { count, from, to, early, earlyGap } = MAP_BOSSES;
+  const times: number[] = [];
+  for (let k = 0; k < count; k++) {
+    let t = from + roll() * (to - from);
+    // Antes del minuto 10 se busca un hueco libre; si no lo hay, el jefe pasa al tramo libre.
+    for (let tries = 0; loop === 0 && t < early && times.some((o) => o < early && Math.abs(o - t) < earlyGap); tries++) {
+      t = tries < 20 ? from + roll() * (to - from) : early + roll() * (to - early);
+    }
+    times.push(t);
   }
   return times.map((t) => t + loop * RUN_SECONDS).sort((a, b) => a - b);
 }

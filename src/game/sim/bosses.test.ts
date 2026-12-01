@@ -195,11 +195,14 @@ describe('apariciones de los jefes al azar', () => {
       expect(times).toEqual([...times].sort((a, b) => a - b));
       for (const t of times) expect(t >= 2 * 60 && t <= 14 * 60, `${t}`).toBe(true);
     }
-    // Cada partida es distinta, y hay de todo: jefes casi a la vez y jefes muy separados.
+    // Cada partida es distinta; antes del minuto 10 nunca coinciden dos, y después sí pueden salir casi a la vez.
     expect(new Set(schedules.map((t) => t.map(Math.round).join())).size).toBe(seeds.length);
-    const gaps = schedules.map((t) => Math.min(...t.slice(1).map((x, i) => x - t[i])));
-    expect(gaps.some((g) => g < 15)).toBe(true);
-    expect(gaps.some((g) => g > 90)).toBe(true);
+    for (const times of schedules) {
+      const early = times.filter((t) => t < MAP_BOSSES.early);
+      early.slice(1).forEach((t, i) => expect(t - early[i]).toBeGreaterThanOrEqual(MAP_BOSSES.earlyGap));
+    }
+    const lateGaps = schedules.map((t) => t.filter((x) => x >= MAP_BOSSES.early)).filter((t) => t.length > 1);
+    expect(lateGaps.some((t) => Math.min(...t.slice(1).map((x, i) => x - t[i])) < 15)).toBe(true);
     // La misma semilla repite los mismos momentos (partidas reproducibles).
     expect(bossSchedule(42)).toEqual(bossSchedule(42));
   });

@@ -409,7 +409,7 @@ const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1 };
  */
 export function hurtPlayer(w: World, amount: number) {
   const p = w.player;
-  if (p.hurtTimer > 0 || w.phase !== 'playing') return;
+  if (p.hurtTimer > 0 || w.phase !== 'playing' || FURY_ACTIVE(w)) return; // la furia vuelve inmune
   HOOKS.hurt?.(w, amount);
   const shroud = p.weapons.findIndex((x) => x.id === 'thornmail');
   const laurel = shroud >= 0 ? shroud : p.weapons.findIndex((x) => x.id === 'laurel');
