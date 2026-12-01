@@ -687,7 +687,7 @@ const RETIRED: Record<string, string> = {
  */
 const REDESIGNED = new Set([
   ...['lance', 'axe', 'boomerang', 'firewand', 'ricochet', 'dawnlance', 'deathspiral', 'scythe', 'hellfire', 'luckyblades'],
-  ...['cloud', 'plague', 'sunquake', 'fullmoon'],
+  ...['cloud', 'plague', 'sunquake', 'fullmoon', 'eventhorizon'],
 ]);
 /** Tipos de proyectil que ya no existen (los de esas armas antes del rediseño). */
 const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin', 'obelisk']);

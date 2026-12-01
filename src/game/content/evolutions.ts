@@ -226,7 +226,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'vortex',
     'lodestone',
     { id: 'eventhorizon', name: 'Horizonte de Sucesos', description: 'Vórtices que lo engullen todo, también la experiencia, y acaban en una implosión devastadora.', icon: 'w_eventhorizon', color: 0xff7ac3 },
-    { damage: 21, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
+    { damage: 24, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
   ),
 ];
 
