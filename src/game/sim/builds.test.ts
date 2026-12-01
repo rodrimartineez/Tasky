@@ -336,7 +336,7 @@ describe('mecánicas propias de las armas', () => {
       const e = spawnEnemy(w, slime(), w.player.x + 45, w.player.y);
       e.hp = e.maxHp = 1e6;
       const ws = w.player.weapons[0];
-      ws.stats = { ...ws.stats, damage: 0, knockback: 0, duration: 99 };
+      ws.stats = { ...ws.stats, damage: 0, knockback: 0 };
       ws.timer = 0;
       run(w, 1.2);
       return Math.hypot(e.x - w.player.x, e.y - w.player.y);
@@ -958,7 +958,7 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(WEAPON_BY_ID.get('axe')!.base.duration).toBe(4);
   });
 
-  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión siempre lleva cuatro', () => {
+  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva dos más que la Égida al máximo', () => {
     const mirrors = (id: string, amount = 0) => {
       const { w } = only(id);
       w.player.stats.amount += amount;
@@ -966,8 +966,9 @@ describe('ajustes de armas (02/12/2026)', () => {
       return w.projectiles.filter((p) => p.kind === 'mirror').length;
     };
     expect(mirrors('ricochet', 3)).toBe(mirrors('ricochet'));
-    expect(mirrors('luckyblades')).toBe(4);
-    expect(mirrors('luckyblades', 3)).toBe(4);
+    // El Bastión lleva dos prismas más que espejos tiene la Égida al máximo.
+    expect(mirrors('luckyblades')).toBe(mirrors('ricochet') + 2);
+    expect(mirrors('luckyblades', 3)).toBe(mirrors('luckyblades'));
   });
 
   it('Colmena: los aguijones salen en ocho direcciones y luego persiguen al enemigo más cercano', () => {

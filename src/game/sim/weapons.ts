@@ -881,12 +881,11 @@ function stick(w: World, p: Projectile, e: Enemy) {
 
 /**
  * Rueda Rúnica: alcance con el que apunta al enemigo más cercano, cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
- * fracción de la media pantalla en la que rebotan (antes del borde, para aprovechar los rebotes), ruedas mínimas del
- * Carro (una por diagonal),
+ * fracción de la media pantalla en la que rebotan (antes del borde, para aprovechar los rebotes),
  * estallido final (radio × el suyo, daño × el suyo) y, en el Carro de Runas, cada cuántos px deja una runa ardiente,
  * su daño (× el de la rueda), su tic, su vida y las chispas en que se deshace.
  */
-export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6, bounds: 0.6, chariot: 4 };
+export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6, bounds: 0.6 };
 
 /** Rueda Rúnica: una rueda de luz que rueda por el suelo hacia donde caminas, arrollando y empujando lo que pilla. */
 const runeWheel: Fire = (w, ws, index, n) => {
@@ -894,11 +893,13 @@ const runeWheel: Fire = (w, ws, index, n) => {
   const { player } = w;
   const target = nearestEnemy(w, player.x, player.y, WHEEL.aim);
   const base = target ? Math.atan2(target.y - player.y, target.x - player.x) : facing(w);
+  // Los proyectiles extra del jugador solo cuentan a medias (si no, la pantalla se llena de ruedas).
+  const own = Math.min(n, ws.stats.amount);
+  const count = own + Math.floor((n - own) / 2);
   // Carro de Runas: una rueda por diagonal (NE, NO, SE y SO); las que sobren, por los ejes.
   const chariot = ws.id === 'deathspiral';
-  const count = chariot ? Math.max(WHEEL.chariot, n) : n;
   for (let i = 0; i < count; i++) {
-    const angle = chariot ? (i < 4 ? Math.PI / 4 : 0) + ((i % 4) * Math.PI) / 2 + Math.floor(i / 8) * (Math.PI / 8) : base + (i - (n - 1) / 2) * WHEEL.spread;
+    const angle = chariot ? (i < 4 ? Math.PI / 4 : 0) + ((i % 4) * Math.PI) / 2 + Math.floor(i / 8) * (Math.PI / 8) : base + (i - (count - 1) / 2) * WHEEL.spread;
     const p = shot(w, ws, index, 'wheel', 'px', angle);
     p.pierce = 999;
     p.total = 0; // cronómetro para volver a golpear
@@ -908,7 +909,7 @@ const runeWheel: Fire = (w, ws, index, n) => {
     p.y += Math.sin(angle) * 8 + 4;
     emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
   }
-  emit(w, { type: 'shake', power: 0.6 * Math.min(2, n) });
+  emit(w, { type: 'shake', power: 0.6 * Math.min(2, count) });
 };
 
 /**
@@ -1079,25 +1080,29 @@ const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
   const bastion = ws.id === 'luckyblades';
   const radius = ws.stats.area * player.stats.area;
-  if (bastion) {
-    // Bastión Prismático: los espejos giran siempre; en cada recarga, además, un pulso de luz.
-    blast(w, player.x, player.y, radius * MIRROR.pulse, ws.stats.damage, index, ws.stats.knockback, tint(ws, 0xd8b8ff), 0.5);
-    const live = w.projectiles.filter((q) => q.kind === 'mirror' && q.weapon === index && !q.dead);
-    if (live.length === n) return;
+  // Bastión Prismático: en cada recarga, un pulso de luz.
+  if (bastion) blast(w, player.x, player.y, radius * MIRROR.pulse, ws.stats.damage, index, ws.stats.knockback, tint(ws, 0xd8b8ff), 0.5);
+  // Los espejos no se bajan nunca: en cada recarga se ponen al día con las mejoras y solo se rehacen si cambia cuántos hay.
+  const live = w.projectiles.filter((q) => q.kind === 'mirror' && q.weapon === index && !q.dead);
+  if (live.length !== n) {
     for (const q of live) q.dead = true;
+    live.length = 0;
+    for (let i = 0; i < n; i++) {
+      const p = spawnProjectile(w, 'mirror', 'px', index, player.x, player.y);
+      p.sx = (i / n) * Math.PI * 2; // desfase respecto a hacia donde se mira
+      p.angle = facing(w) + p.sx;
+      p.life = 1e6;
+      p.total = p.life;
+      p.ty = 0; // recarga del prisma
+      p.color = tint(ws, 0xbfe8ff);
+      live.push(p);
+    }
   }
-  for (let i = 0; i < n; i++) {
-    const p = spawnProjectile(w, 'mirror', 'px', index, player.x, player.y);
-    p.sx = (i / n) * Math.PI * 2; // desfase respecto a hacia donde se mira
-    p.angle = facing(w) + p.sx;
+  for (const p of live) {
     p.orbitR = radius;
-    p.life = bastion ? 1e6 : ws.stats.duration * player.stats.duration;
-    p.total = p.life;
     p.damage = ws.stats.damage;
     p.knockback = ws.stats.knockback;
     p.radius = radius * MIRROR.arc * 0.5 + 6;
-    p.ty = 0; // recarga del prisma
-    p.color = tint(ws, 0xbfe8ff);
   }
 };
 

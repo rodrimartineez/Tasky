@@ -90,7 +90,7 @@ export const WEAPONS: WeaponDef[] = [
       L('Una rueda más', { amount: 1 }),
       L('Ruedan 0,5 s más', { duration: 0.5 }),
       L('+6 de daño', { damage: 6 }),
-      L('Una rueda más', { amount: 1 }),
+      L('+8 de daño', { damage: 8 }),
       L('Ruedas un 20 % mayores y +6 de daño', { area: 2.6, damage: 6 }),
     ],
   },
@@ -192,21 +192,22 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «ricochet» (antes Runa Trazadora; rediseño completo el 01/12/2026).
     id: 'ricochet',
     name: 'Égida Espejo',
-    description: 'Alza un espejo hacia donde caminas que empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
+    description: 'Un espejo siempre alzado hacia donde caminas: empuja y golpea a quien lo toca y devuelve, más fuertes, los proyectiles enemigos.',
     attack: 'Escudo que refleja proyectiles',
     icon: 'w_aegis',
     color: 0xbfe8ff,
-    // `area` = tamaño del espejo; `duration` = segundos alzado; `amount` = espejos (repartidos alrededor; no les afectan los
-    // proyectiles extra del jugador).
-    base: s({ damage: 16, cooldown: 2.2, amount: 1, area: 26, duration: 0.9, knockback: 60 }),
+    // `area` = tamaño del espejo; `amount` = espejos (repartidos alrededor; no les afectan los proyectiles extra del
+    // jugador). Siempre alzados (desde el 01/12/2026; antes duraban 0,9 s y se alzaban cada `cooldown`): las mejoras de
+    // duración y de recarga pasaron a ser de daño y de empuje.
+    base: s({ damage: 16, cooldown: 2.2, amount: 1, area: 26, knockback: 60 }),
     levels: [
       L('+6 de daño', { damage: 6 }),
       L('Un espejo más', { amount: 1 }),
-      L('Dura 0,3 s más', { duration: 0.3 }),
+      L('+25 % de empuje', { knockback: 15 }),
       L('+15 % de tamaño', { area: 4 }),
       L('+6 de daño', { damage: 6 }),
       L('Un espejo más', { amount: 1 }),
-      L('Se alza más a menudo', { cooldown: -0.4 }),
+      L('+6 de daño y +25 % de empuje', { damage: 6, knockback: 15 }),
     ],
   },
   {

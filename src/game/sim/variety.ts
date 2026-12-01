@@ -3,7 +3,6 @@ import {
   BOSS_VARIANTS,
   ECLIPSE,
   ELITE_TRAITS,
-  FURY,
   METEORS,
   MODIFIERS,
   RUN_EVENT_NAMES,
@@ -14,7 +13,7 @@ import {
   type RunEventKind,
   type RunModifier,
 } from '../content/variety';
-import { damageScale, dropPickup, emit, FURY_ACTIVE, heal, hpScale, modifierOf, near, queryNear, rand, ringPoint, seededRandom, spawnEnemy } from './core';
+import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, ringPoint, seededRandom, spawnEnemy } from './core';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
 import { applyChoice, openChest, recomputeStats, rollChoices } from './upgrades';
 
@@ -158,13 +157,19 @@ function updateTraits(w: World, dt: number) {
       e.traitT = TRAITS.puddleEvery;
       const { radius, life, damage } = TRAITS.puddle;
       (w.hazards ??= []).push({ x: e.x, y: e.y, at: w.time, until: w.time + life, radius, damage: e.damage * damage, kind: 'zone', color });
+    } else if (e.trait === 'blink' && !e.blinkTo) {
+      // Aviso: marca el destino (el render lo dibuja) y se va desvaneciendo; así el salto se ve venir.
+      e.traitT = TRAITS.blinkWarn;
+      const a = rand(w) * Math.PI * 2;
+      e.blinkTo = { x: p.x + Math.cos(a) * TRAITS.blinkDistance, y: p.y + Math.sin(a) * TRAITS.blinkDistance };
     } else if (e.trait === 'blink') {
       e.traitT = TRAITS.blinkEvery;
-      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 8 });
-      const a = rand(w) * Math.PI * 2;
-      e.x = p.x + Math.cos(a) * TRAITS.blinkDistance;
-      e.y = p.y + Math.sin(a) * TRAITS.blinkDistance;
-      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 8 });
+      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 10 });
+      e.x = e.blinkTo!.x;
+      e.y = e.blinkTo!.y;
+      e.blinkTo = undefined;
+      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 10 });
+      emit(w, { type: 'ring', x: e.x, y: e.y, radius: e.radius + 10, color });
     } else {
       e.traitT = TRAITS.healEvery;
       const count = queryNear(e.x, e.y, TRAITS.healRadius);
@@ -274,5 +279,4 @@ export function updateVariety(w: World, dt: number) {
   }
   updateTraits(w, dt);
   updateShrines(w);
-  if (!FURY_ACTIVE(w)) w.fury = Math.max(0, (w.fury ?? 0) - FURY.decay * dt);
 }

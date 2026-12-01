@@ -81,7 +81,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_runechariot',
       color: 0x8afff0,
     },
-    { damage: 34, cooldown: 2, amount: 3, pierce: 999, area: 21, speed: 90, duration: 4, knockback: 50 },
+    { damage: 40, cooldown: 2.5, amount: 4, pierce: 999, area: 21, speed: 90, duration: 4, knockback: 50 },
   ),
   evolution(
     'boomerang',
@@ -133,11 +133,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Cuatro prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Cinco prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 4, area: 34, duration: 1.6, knockback: 30 },
+    { damage: 30, cooldown: 1.6, amount: 5, area: 34, duration: 1.6, knockback: 30 },
   ),
   evolution(
     'storm',

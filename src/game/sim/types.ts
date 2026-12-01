@@ -414,6 +414,8 @@ export interface Enemy {
   /** Élites (variedad): rasgo y su cronómetro. */
   trait?: EliteTrait;
   traitT?: number;
+  /** Saltarín: destino del salto que está anunciando. */
+  blinkTo?: { x: number; y: number };
   /** Jefes del escenario (variedad): enfurecido o con escolta. */
   variant?: 'enraged' | 'escort';
 }
@@ -515,7 +517,8 @@ export interface Pickup {
 
 /** Efectos visuales que la simulación emite y el render consume (sin efecto en el juego). */
 export type Fx =
-  | { type: 'number'; x: number; y: number; value: number; crit: boolean; player: boolean }
+  /** `boss`: golpe a un jefe de ciclo o del escenario (el render pone la cifra sobre su cabeza). */
+  | { type: 'number'; x: number; y: number; value: number; crit: boolean; player: boolean; boss?: 'cycle' | 'stage' }
   | { type: 'puff'; x: number; y: number; color: number; count: number }
   /** Impacto animado de un arma: sprites `<sprite>_0`, `_1` y `_2` (anticipación, impacto, disipación). */
   | { type: 'hit'; x: number; y: number; sprite: string }

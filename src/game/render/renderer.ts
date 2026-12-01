@@ -6,7 +6,7 @@ import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
 import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
-import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
+import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES, TRAITS } from '../content/variety';
 import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
@@ -28,6 +28,11 @@ const AMBIENT_COUNT = 28;
 /** Niebla y eclipse (variedad): radio despejado de la textura de penumbra, en px de la textura (lado `SHADE_SIZE`). */
 const SHADE_SIZE = 256;
 const SHADE_CLEAR = 52;
+
+/** Altura en pantalla de los jefes (de ciclo y del escenario), sea cual sea el tamaño de su sprite. */
+const BOSS_HEIGHT = { cycle: 64, stage: 54 };
+/** Destello de golpe de los jefes: cada cuánto puede repetirse, cuánto dura, su intensidad y su sacudida (px). */
+const BOSS_HIT = { every: 0.22, length: 0.12, alpha: 0.6, shake: 1.5 };
 
 /** Reserva de sprites: se piden en orden cada fotograma y los que sobran se ocultan. */
 class Pool {
@@ -184,6 +189,7 @@ export class Renderer {
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
   private bosses: Pool;
   private threats: Pool;
+  private labels: Pool;
   private numbers: FloatingNumber[] = [];
   private particles: Particle[] = [];
   private rings: Ring[] = [];
@@ -221,6 +227,8 @@ export class Renderer {
   /** Segundos que quedan de la animación de resurrección (0 = ninguna). */
   private reviveAnim = 0;
   private clock = 0;
+  /** Último destello de golpe de cada jefe (por `uid`), para espaciarlos. */
+  private bossHits = new Map<number, number>();
   private deathBurst = false;
   /** Márgenes seguros de la pantalla (muesca, isla, barra de inicio) en px CSS, medidos con `insetProbe`. */
   private insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -241,6 +249,8 @@ export class Renderer {
     this.threats = layer();
     // El personaje y su barra de vida van siempre encima: las armas salen desde detrás de él y nada lo tapa.
     this.actors = layer();
+    // Cifras de daño encima de todo (también de los jefes, que tienen su propia capa).
+    this.labels = layer();
   }
 
   /**
@@ -415,8 +425,9 @@ export class Renderer {
       if (f.type === 'number') {
         if (this.numbers.length >= this.cap(MAX_NUMBERS)) this.numbers.shift();
         this.numbers.push({
-          x: f.x + (Math.random() - 0.5) * 8,
-          y: f.y,
+          x: f.x + (Math.random() - 0.5) * (f.boss ? 16 : 8),
+          // Jefes: sobre la cabeza (su sprite mide BOSS_HEIGHT y se dibuja 4 px por encima de su posición).
+          y: f.boss ? f.y - 4 - BOSS_HEIGHT[f.boss] / 2 - 4 : f.y,
           value: f.value,
           life: NUMBER_LIFE,
           color: f.player ? 0xff6b6b : f.crit ? 0xffd75e : 0xffffff,
@@ -935,17 +946,20 @@ export class Renderer {
         s.tint = 0x9fd8ff;
         s.scale.set(p.x < e.x ? -size : size, size);
       } else if ((e.chill ?? 0) > 0 && e.flash <= 0) s.tint = 0xc8b8ff;
-      if (e.trait) this.drawTrait(e, p.x, p.y);
+      // Saltarín a punto de saltar: se desvanece mientras aparece su silueta en el destino.
+      if (e.blinkTo) s.alpha *= 1 - 0.75 * this.blinkProgress(e);
+      if (e.trait) this.drawTrait(e, p.x, p.y, s);
     }
     // Jefes en su propia capa (encima de charcos, vórtices y efectos de las armas), mucho más grandes que el jugador y con
     // un aura de su color. Se apuntan sus posiciones para que los círculos grandes de las armas se atenúen sobre ellos.
     this.bosses.begin();
     this.spotlight = [];
+    if (!w.bossAlive && this.bossHits.size > 0) this.bossHits.clear();
     for (const e of w.enemies) {
       if (!visible(e.x, e.y) || e.def.ai !== 'boss') continue;
       const color = e.def.color ?? 0xff5a5a;
       // Altura en pantalla fija (jefes de ciclo ~64 px, de escenario ~54 px), sea cual sea el tamaño de su sprite.
-      const size = (e.def.patterns ? 64 : 54) / this.tex(e.def.sprite).height;
+      const size = BOSS_HEIGHT[e.def.patterns ? 'cycle' : 'stage'] / this.tex(e.def.sprite).height;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4 + e.uid);
       const aura = this.bosses.next(this.tex('disc'));
       aura.position.set(e.x, e.y + 4);
@@ -995,12 +1009,27 @@ export class Renderer {
         rage.alpha = 0.3;
         rage.blendMode = 'add';
       }
-      // Un jefe que recibe daño sin parar no se vuelve blanco: conserva su sprite y solo se enrojece un poco.
+      // Golpe: se enrojece y da un destello blanco breve con una sacudida. Los destellos se espacian (`BOSS_HIT.every`),
+      // así un jefe que recibe daño sin parar parpadea pero nunca se queda tapado de blanco.
       const s = this.bosses.next(this.tex(e.def.sprite));
-      if (e.flash > 0) s.tint = 0xffa8a8;
+      if (e.flash > 0) s.tint = 0xff9090;
       else if (e.variant === 'enraged') s.tint = 0xffc0b0;
       s.scale.set(flip * (2 - bounce), size * bounce);
       s.position.set(e.x, e.y - 4);
+      let since = this.clock - (this.bossHits.get(e.uid) ?? -Infinity);
+      if (e.flash > 0 && since >= BOSS_HIT.every) {
+        this.bossHits.set(e.uid, this.clock);
+        since = 0;
+      }
+      const hit = 1 - since / BOSS_HIT.length;
+      if (hit > 0) {
+        s.x += (Math.random() - 0.5) * 2 * BOSS_HIT.shake * hit;
+        const blink = this.bosses.next(this.tex(e.def.sprite, true));
+        blink.position.copyFrom(s.position);
+        blink.scale.copyFrom(s.scale);
+        blink.alpha = BOSS_HIT.alpha * hit;
+        blink.blendMode = 'add';
+      }
       this.spotlight.push({ x: e.x, y: e.y - 4, r: (e.radius + 14) * size });
     }
     this.bosses.end();
@@ -1256,13 +1285,34 @@ export class Renderer {
   }
 
   /** Rasgo de un élite (variedad): anillo de su color y, en los acorazados, el escudo de cara al jugador. */
-  private drawTrait(e: World['enemies'][number], px: number, py: number) {
+  /** Avance (0–1) del aviso de salto de un élite saltarín. */
+  private blinkProgress(e: World['enemies'][number]) {
+    return Math.min(1, Math.max(0, 1 - (e.traitT ?? 0) / TRAITS.blinkWarn));
+  }
+
+  private drawTrait(e: World['enemies'][number], px: number, py: number, body: Sprite) {
     const color = ELITE_TRAITS[e.trait!].color;
     const ring = this.enemies.next(this.tex('ring'));
     ring.position.set(e.x, e.y + 2);
     ring.scale.set((e.radius + 5) / CIRCLE_RADIUS, (e.radius + 5) * 0.55 / CIRCLE_RADIUS);
     ring.tint = color;
     ring.alpha = 0.6 + 0.3 * Math.sin(this.clock * 5 + e.uid);
+    if (e.blinkTo) {
+      // Destino del salto: un círculo que se cierra y la silueta del élite que se va materializando.
+      const k = this.blinkProgress(e);
+      const r = e.radius + 4 + 18 * (1 - k);
+      const mark = this.enemies.next(this.tex('ring'));
+      mark.position.set(e.blinkTo.x, e.blinkTo.y + 2);
+      mark.scale.set(r / CIRCLE_RADIUS, (r * 0.55) / CIRCLE_RADIUS);
+      mark.tint = color;
+      mark.alpha = 0.4 + 0.5 * k;
+      const ghost = this.enemies.next(this.tex(e.def.sprite, true));
+      ghost.position.set(e.blinkTo.x, e.blinkTo.y);
+      ghost.scale.copyFrom(body.scale);
+      ghost.tint = color;
+      ghost.alpha = 0.6 * k;
+      ghost.blendMode = 'add';
+    }
     if (e.trait !== 'armored') return;
     const a = Math.atan2(py - e.y, px - e.x);
     const shield = this.enemies.next(this.tex('px'));
@@ -2519,6 +2569,10 @@ export class Renderer {
     this.surges = this.surges.filter((s) => s.life > 0);
     this.particles = this.particles.filter((q) => q.life > 0);
 
+    fx.end();
+
+    const labels = this.labels;
+    labels.begin();
     for (const n of this.numbers) {
       n.life -= dt;
       n.y -= 22 * dt;
@@ -2530,7 +2584,7 @@ export class Renderer {
       // Cifras de 4 px más 1 de separación (los contornos se solapan).
       const startX = n.x - (text.length * 5 * size) / 2 + 2.5 * size;
       for (let i = 0; i < text.length; i++) {
-        const s = fx.next(this.tex(`n${text[i]}`));
+        const s = labels.next(this.tex(`n${text[i]}`));
         s.position.set(startX + i * 5 * size, n.y);
         s.scale.set(size);
         s.tint = n.color;
@@ -2538,8 +2592,7 @@ export class Renderer {
       }
     }
     this.numbers = this.numbers.filter((n) => n.life > 0);
-
-    fx.end();
+    labels.end();
   }
 
   destroy() {

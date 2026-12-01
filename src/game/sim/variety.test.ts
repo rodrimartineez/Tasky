@@ -219,7 +219,13 @@ describe('variedad: rasgos de los élites', () => {
     const blink = elite('blink');
     blink.e.x = 250;
     run(blink.w, 0.05);
-    expect(Math.hypot(blink.e.x - blink.w.player.x, blink.e.y - blink.w.player.y)).toBeCloseTo(TRAITS.blinkDistance, 0);
+    // Primero avisa (marca el destino sin moverse de golpe) y, pasado el aviso, salta junto al jugador.
+    const target = blink.e.blinkTo!;
+    expect(Math.hypot(target.x - blink.w.player.x, target.y - blink.w.player.y)).toBeCloseTo(TRAITS.blinkDistance, 0);
+    expect(blink.e.x).toBeGreaterThan(200);
+    run(blink.w, TRAITS.blinkWarn);
+    expect(blink.e.blinkTo).toBeUndefined();
+    expect(Math.hypot(blink.e.x - target.x, blink.e.y - target.y)).toBeLessThan(5);
 
     const healer = elite('healer');
     const hurt = spawnEnemy(healer.w, slime(), 70, 0);
@@ -235,13 +241,16 @@ describe('variedad: rachas y furia', () => {
   it('las bajas llenan la barra; llena, da furia (más daño); un golpe vacía la barra', () => {
     const w = quiet();
     w.player.stats.critChance = 0;
-    w.time = 600; // con pocas bajas en la partida, basta con el mínimo de `FURY.kills`
     for (let i = 0; i < 10; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
-    expect(w.fury).toBeGreaterThan(0);
+    expect(w.fury).toBeCloseTo(10 / FURY.kills);
+    run(w, 5); // no se vacía sola
+    expect(w.fury).toBeCloseTo(10 / FURY.kills);
     w.player.hurtTimer = 0;
     hurtPlayer(w, 5);
     expect(w.fury).toBe(0);
-    for (let i = 0; i < FURY.kills + 1 && !FURY_ACTIVE(w); i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    for (let i = 0; i < FURY.kills - 1; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    expect(FURY_ACTIVE(w)).toBe(false);
+    killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(FURY_ACTIVE(w)).toBe(true);
     const e = spawnEnemy(w, slime(), 200, 0);
     e.hp = e.maxHp = 1000;

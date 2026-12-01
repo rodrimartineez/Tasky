@@ -385,7 +385,8 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   e.kx += kx * resist;
   e.ky += ky * resist;
   if (ws) ws.dealt += dmg;
-  emit(w, { type: 'number', x: e.x, y: e.y - e.radius, value: dmg, crit, player: false });
+  const boss = e.def.ai === 'boss' ? (e.def.patterns ? 'cycle' : 'stage') : undefined;
+  emit(w, { type: 'number', x: e.x, y: boss ? e.y : e.y - e.radius, value: dmg, crit, player: false, ...(boss ? { boss } : {}) });
   if (ws && !secondary) ON_HIT[ws.id]?.(w, e, dmg, weapon, crit);
   if (e.hp <= 0 && !e.dead) {
     killEnemy(w, e);
@@ -461,13 +462,13 @@ export function hurtPlayer(w: World, amount: number) {
 }
 
 /**
- * Racha (variedad): cada baja llena la barra de furia; llena, da unos segundos de furia (más daño y velocidad). Hacen
- * falta más bajas cuanto más rápido se abate en la partida, así llega a menudo pero no sin parar.
+ * Racha (variedad): cada baja llena un poco la barra de furia (`FURY.kills` bajas sin recibir daño la llenan); llena,
+ * da unos segundos de furia (más daño y velocidad).
  */
 function gainFury(w: World) {
   if (FURY_ACTIVE(w)) return;
-  w.fury = (w.fury ?? 0) + 1 / Math.max(FURY.kills, (FURY.seconds * w.kills) / Math.max(1, w.time));
-  if (w.fury < 1) return;
+  w.fury = (w.fury ?? 0) + 1 / FURY.kills;
+  if (w.fury < 1 - 1e-6) return; // la suma de fracciones puede quedarse a un pelo de 1
   w.fury = 0;
   w.furyUntil = w.time + FURY.duration;
   w.notice = { text: '¡Furia!', until: w.time + 2 };

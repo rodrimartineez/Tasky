@@ -49,18 +49,18 @@ function Slots({
         const def = item && defs.get(item.id);
         // Las formas del atún (salvo la primera) son evoluciones del Atún Exprés.
         const evolvedItem = !!def && (!!def.evolvedFrom || (TUNA_IDS.includes(item.id) && item.id !== 'tuna1'));
-        // Sobremejora: el hueco brilla con el color de su tramo y muestra los niveles extra.
+        // Sobremejora: muestra el nivel; el hueco brilla con el color de su tramo (las evoluciones conservan su marco).
         const extra = !passive && item ? overLevels(item.id, item.level) : 0;
         return def ? (
           <span
             key={item.id}
             className={`${styles.slot} ${evolvedItem ? styles.evolved : ''}`}
-            data-tier={extra > 0 ? overTier(extra) : undefined}
+            data-tier={extra > 0 && !evolvedItem ? overTier(extra) : undefined}
             title={item.ready ? `${def.name}: ¡puede evolucionar! Abre un cofre` : def.name}
           >
             <img className={styles.slotIcon} src={spriteDataUrl(def.icon)} alt="" draggable={false} />
             {item.ready && <b className={styles.star}>★</b>}
-            <i>{extra > 0 ? `${evolvedItem ? 'Evo' : ''}+${extra}` : evolvedItem ? 'Evo' : item.level}</i>
+            <i>{evolvedItem && extra === 0 ? 'Evo' : item.level}</i>
           </span>
         ) : (
           <span key={`empty-${i}`} className={`${styles.slot} ${styles.empty}`} />
@@ -182,6 +182,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   const [purging, setPurging] = useState(false);
   const [shrine, setShrine] = useState<ShrineOffer[] | null>(null);
   const [paused, setPaused] = useState(false);
+  /** Efecto del modificador de la partida desplegado (se abre y se cierra pulsándolo). */
+  const [modifierOpen, setModifierOpen] = useState(false);
   // Modo «Descartar»: el siguiente clic en una opción la quita para siempre.
   const [banishing, setBanishing] = useState(false);
   const hudRef = useRef<Hud | null>(null);
@@ -415,9 +417,15 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
             </div>
           )}
           {hud.modifier && (
-            <div className={styles.modifier} title={hud.modifier.text}>
+            <button
+              type="button"
+              className={styles.modifier}
+              aria-expanded={modifierOpen}
+              onClick={() => setModifierOpen((o) => !o)}
+            >
               {hud.modifier.name}
-            </div>
+              {modifierOpen && <span className={styles.modifierText}>{hud.modifier.text}</span>}
+            </button>
           )}
           {hud.modifier && (
             <div className={styles.fury} data-active={hud.furyActive} aria-label={hud.furyActive ? 'Furia activa' : `Racha ${Math.round(hud.fury * 100)} %`}>

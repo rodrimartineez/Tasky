@@ -813,9 +813,28 @@
   box-shadow: 0 0 0 2px #4a4470;
   border-radius: 4px;
   color: #d8d4e8;
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
+  border: none;
+  cursor: pointer;
   pointer-events: auto;
+}
+/* Efecto del modificador, encima de su nombre al pulsarlo */
+.modifierText {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: min(260px, 70vw);
+  padding: 6px 10px;
+  background: rgba(7, 6, 15, 0.92);
+  box-shadow: 0 0 0 2px #4a4470;
+  border-radius: 4px;
+  color: #f1ecff;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
 }
 .fury {
   position: absolute;
