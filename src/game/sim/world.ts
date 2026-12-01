@@ -2,7 +2,7 @@ import { CYCLE_BOSS_WINDOW } from '../content/bosses';
 import { STAGE_BY_ID } from '../content/stages';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { EGG_HATCH, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
-import { championChance, curseOf, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
+import { championChance, curseOf, detonateVolatile, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
 import { runDensity, survivalBonus } from './difficulty';
 import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type Phase, type RunConfig, type RunResult, type World } from './types';
 import { isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
@@ -489,6 +489,7 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   collideWithPlayer(w);
   updateWeapons(w, dt);
   updateProjectiles(w, dt);
+  detonateVolatile(w);
   updateHazards(w);
   updatePickups(w, dt);
   if (w.config.variety) updateVariety(w, dt);

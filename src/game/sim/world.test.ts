@@ -3,7 +3,7 @@ import { ENEMY_BY_ID } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { WEAPONS } from '../content/weapons';
 import { botPlay } from './bot';
-import { championChance, damageScale, hpScale, hurtPlayer, RAMP, spawnEnemy, timeHpScale } from './core';
+import { championChance, damageScale, hpScale, hurtPlayer, killEnemy, RAMP, spawnEnemy, timeHpScale } from './core';
 import { runHp } from './difficulty';
 import { BASE_STATS, RUN_SECONDS, type RunConfig, type Stats, type World } from './types';
 import { weaponStatsAt } from './upgrades';
@@ -25,6 +25,25 @@ const finite = (w: World) =>
   [w.player.x, w.player.y, w.player.hp, w.gold, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
 
 describe('simulación', () => {
+  it('Corazón volátil: los enemigos abatidos estallan y dañan a los de alrededor, sin reacción en cadena', () => {
+    const w = createWorld(config(3, { ...BASE_STATS, volatile: 1 }));
+    w.player.weapons = [];
+    const slime = ENEMY_BY_ID.get('slime')!;
+    const victim = spawnEnemy(w, slime, w.player.x + 80, w.player.y);
+    const neighbour = spawnEnemy(w, slime, w.player.x + 90, w.player.y);
+    neighbour.hp = neighbour.maxHp = 1e6;
+    killEnemy(w, victim);
+    expect(w.volatile).toHaveLength(1);
+    step(w, DT, 0, 0);
+    expect(neighbour.hp).toBeLessThan(1e6);
+    // Lo que abate un estallido no vuelve a estallar.
+    neighbour.hp = 1;
+    killEnemy(w, victim);
+    step(w, DT, 0, 0);
+    expect(neighbour.dead).toBe(true);
+    expect(w.volatile ?? []).toHaveLength(0);
+  });
+
   it('los enemigos no se montan encima del jugador: se quedan pegados a él', () => {
     const w = createWorld(config(3));
     const e = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x, w.player.y);

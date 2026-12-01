@@ -13,6 +13,8 @@ const s = (stats: Partial<WeaponStats>): WeaponStats => ({ damage: 0, cooldown: 
  * solo están sus números y textos. Cada entrada de `levels` es un nivel más (su máximo es `levels.length + 1`) y sus
  * `mods` se suman a los valores anteriores. Conversión desde la referencia: daño ×1,6 y tiempo entre ataques ×0,75 (las
  * partidas de Tasky duran la mitad); `area` en píxeles (radio, alcance o media anchura) y `speed` en píxeles/s.
+ * Daño base subido el 01/12/2026 en las que empezaban muy flojas (Aguijones, Reguero, Ajo, Viento, Espada, Fasor, Munición
+ * y Singularidad) para que los enemigos no se acumulen en los primeros minutos.
  * Las evoluciones (content/evolutions.ts) no están en `WEAPONS` (no se ofrecen al subir de nivel), pero sí en `WEAPON_BY_ID`.
  */
 export const WEAPONS: WeaponDef[] = [
@@ -61,7 +63,7 @@ export const WEAPONS: WeaponDef[] = [
     color: 0xffb02e,
     interval: 0.08,
     // `area` = radio del estallido; `pierce` = enemigos que atraviesa cada aguijón antes de clavarse.
-    base: s({ damage: 11, cooldown: 1.1, amount: 2, pierce: 1, area: 22, speed: 280, duration: 1, knockback: 6 }),
+    base: s({ damage: 13, cooldown: 1.1, amount: 2, pierce: 1, area: 22, speed: 280, duration: 1, knockback: 6 }),
     levels: [
       L('Un aguijón más', { amount: 1 }),
       L('+6 de daño', { damage: 6 }),
@@ -139,7 +141,7 @@ export const WEAPONS: WeaponDef[] = [
     color: 0xff8a3a,
     // `area` = radio de cada estallido; `duration` = segundos que dura un grano en el suelo (largo del reguero);
     // `speed` = velocidad de la chispa; `amount` = veces que arde (cada vez, una chispa algo después).
-    base: s({ damage: 10, cooldown: 2.2, amount: 1, area: 15, speed: 240, duration: 2.5, knockback: 18 }),
+    base: s({ damage: 13, cooldown: 2.2, amount: 1, area: 15, speed: 240, duration: 2.5, knockback: 18 }),
     levels: [
       L('+5 de daño', { damage: 5 }),
       L('El reguero dura 0,5 s más', { duration: 0.5 }),
@@ -156,7 +158,7 @@ export const WEAPONS: WeaponDef[] = [
     description: 'Daña sin parar a los enemigos que se te acercan y los aparta.',
     attack: 'Aura',
     icon: 'w_ember',
-    base: s({ damage: 8, cooldown: 1, area: 38, knockback: 12 }),
+    base: s({ damage: 10, cooldown: 1, area: 38, knockback: 12 }),
     levels: [
       L('+20 % de área y +3 de daño', { area: 7.6, damage: 3 }),
       L('Daña más a menudo y +2 de daño', { cooldown: -0.075, damage: 2 }),
@@ -303,7 +305,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_vento',
     interval: 0.05,
     crit: 0.05,
-    base: s({ damage: 3, cooldown: 1.5, amount: 4, area: 44, duration: 0.4, knockback: 5 }),
+    base: s({ damage: 5, cooldown: 1.5, amount: 4, area: 44, duration: 0.4, knockback: 5 }),
     levels: [
       L('+2 de daño y +10 % de alcance', { damage: 2, area: 4 }),
       L('Un tajo más y +20 % de alcance', { amount: 1, area: 9 }),
@@ -321,7 +323,7 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Combo de tajos',
     icon: 'w_victory',
     interval: 0.1,
-    base: s({ damage: 8, cooldown: 1.4, amount: 2, area: 20, knockback: 5 }),
+    base: s({ damage: 11, cooldown: 1.4, amount: 2, area: 20, knockback: 5 }),
     levels: [
       L('Un tajo más', { amount: 1 }),
       L('+20 % de área y +8 de daño', { area: 4, damage: 8 }),
@@ -358,7 +360,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_phaser',
     interval: 0.1,
     // Cada proyectil son cuatro haces (rojo, amarillo, azul y magenta); `area` = media altura del haz.
-    base: s({ damage: 8, cooldown: 3.75, area: 3, knockback: 2 }),
+    base: s({ damage: 11, cooldown: 3.75, area: 3, knockback: 2 }),
     levels: [
       L('Una secuencia más', { amount: 1 }),
       L('+50 % de grosor y +5 de daño', { area: 1.5, damage: 5 }),
@@ -395,7 +397,7 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Ráfaga de balas',
     icon: 'w_ammo',
     interval: 0.1,
-    base: s({ damage: 8, cooldown: 1.5, amount: 3, pierce: 1, area: 3, speed: 260, duration: 1.2, knockback: 5 }),
+    base: s({ damage: 10, cooldown: 1.5, amount: 3, pierce: 1, area: 3, speed: 260, duration: 1.2, knockback: 5 }),
     levels: [
       L('+10 % de tamaño y atraviesa tres más', { area: 0.3, pierce: 3 }),
       L('Una bala más y +2 de daño', { amount: 1, damage: 2 }),
@@ -451,7 +453,7 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Vórtice de atracción',
     icon: 'w_vortex',
     // `area` = radio del vórtice; `damage` = daño cada 0,3 s a lo que hay dentro (la implosión hace el doble).
-    base: s({ damage: 6, cooldown: 4, area: 34, speed: 140, duration: 2.2 }),
+    base: s({ damage: 8, cooldown: 4, area: 34, speed: 140, duration: 2.2 }),
     levels: [
       L('+20 % de radio', { area: 6.8 }),
       L('+3 de daño', { damage: 3 }),

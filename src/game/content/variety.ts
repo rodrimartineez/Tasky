@@ -126,11 +126,12 @@ export const SHRINE_BY_ID = new Map(SHRINE_OFFERS.map((o) => [o.id, o]));
 
 /**
  * Cada jefe del escenario puede salir enfurecido (más rápido, ataca más a menudo, más vida y mejor botín) o con escolta
- * (veteranos del escenario a su alrededor). Probabilidades de cada variante.
+ * (veteranos del escenario a su alrededor). Probabilidades de cada variante (antes 0,25 cada una). Para que no se
+ * encadenen, tras un jefe con variante (o mientras siga vivo uno) el siguiente sale siempre normal.
  */
 export const BOSS_VARIANTS = {
-  enraged: { chance: 0.25, speed: 1.3, cooldown: 0.6, hp: 1.2, gold: 2 },
-  escort: { chance: 0.25, count: 6, distance: 34 },
+  enraged: { chance: 0.17, speed: 1.3, cooldown: 0.6, hp: 1.2, gold: 2 },
+  escort: { chance: 0.17, count: 6, distance: 34 },
 };
 
 // ── 6. Rasgos de los élites ─────────────────────────────────────────────────────────────────────

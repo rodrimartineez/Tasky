@@ -255,6 +255,12 @@ export function killEnemy(w: World, e: Enemy) {
     }
   }
   if (w.config.variety) gainFury(w);
+  // Corazón volátil: a veces estalla (sin cadena: lo que abate un estallido no vuelve a estallar).
+  const volatile = detonating ? 0 : (w.player.stats.volatile ?? 0);
+  if (volatile > 0 && rand(w) < volatile) {
+    const power = VOLATILE.damage + Math.min(VOLATILE.cap, e.maxHp * VOLATILE.share);
+    (w.volatile ??= []).push({ x: e.x, y: e.y, power, big: boss || e.elite });
+  }
   if (e.def.splitsInto && !e.elite) {
     const child = ENEMY_BY_ID.get(e.def.splitsInto);
     if (child) {
@@ -267,6 +273,35 @@ export function killEnemy(w: World, e: Enemy) {
     emit(w, { type: 'flash', color: e.def.color ?? 0xffffff, power: 0.7 });
     emit(w, { type: 'hitstop', seconds: 0.5 });
   } else if (e.elite) emit(w, { type: 'hitstop', seconds: 0.08 });
+}
+
+/**
+ * Corazón volátil (pasiva de id histórico «clover», estadística `volatile`): radio, daño fijo más una parte de la vida
+ * máxima del enemigo abatido (con tope) y radio extra si era un élite o un jefe.
+ */
+export const VOLATILE = { radius: 30, damage: 10, share: 0.4, cap: 80, big: 1.6 };
+let detonating = false;
+
+/** Estallidos pendientes del Corazón volátil (se resuelven aquí, fuera de los recorridos de `near`). */
+export function detonateVolatile(w: World) {
+  const list = w.volatile;
+  if (!list?.length) return;
+  w.volatile = [];
+  detonating = true;
+  for (const b of list) {
+    const radius = VOLATILE.radius * w.player.stats.area * (b.big ? VOLATILE.big : 1);
+    emit(w, { type: 'ring', x: b.x, y: b.y, radius, color: 0xff9a3a });
+    emit(w, { type: 'puff', x: b.x, y: b.y, color: 0xff6a2a, count: 6 });
+    const count = queryNear(b.x, b.y, radius);
+    const targets = near.slice(0, count);
+    for (const e of targets) {
+      const dx = e.x - b.x;
+      const dy = e.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      damageEnemy(w, e, b.power, -1, (dx / d) * 30, (dy / d) * 30, true);
+    }
+  }
+  detonating = false;
 }
 
 /**

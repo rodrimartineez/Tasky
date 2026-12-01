@@ -121,9 +121,13 @@ function meteor(w: World) {
   });
 }
 
-/** Jefe del escenario recién aparecido: a veces enfurecido o con escolta. */
+/** Jefe del escenario recién aparecido: a veces enfurecido o con escolta (nunca dos seguidos). */
 export function rollBossVariant(w: World, boss: Enemy) {
   const roll = rand(w);
+  const special = w.lastBossVariant || w.enemies.some((e) => e !== boss && !e.dead && e.variant);
+  w.lastBossVariant = false;
+  if (special) return;
+  w.lastBossVariant = roll < BOSS_VARIANTS.enraged.chance + BOSS_VARIANTS.escort.chance;
   const { enraged, escort } = BOSS_VARIANTS;
   if (roll < enraged.chance) {
     boss.variant = 'enraged';

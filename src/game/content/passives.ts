@@ -99,12 +99,14 @@ export const PASSIVES: PassiveDef[] = [
     apply: (s, n) => void (s.amount += n),
   },
   {
+    // Id histórico «clover» (antes Trébol de cuatro hojas, +10 % de suerte): así las recetas y partidas lo conservan.
     id: 'clover',
-    name: 'Trébol de cuatro hojas',
-    icon: 'p_clover',
-    text: '+10 % de suerte',
+    name: 'Corazón volátil',
+    icon: 'p_volatile',
+    text: '+7 % de probabilidad de que los enemigos que abates estallen y dañen a los de alrededor',
     maxLevel: 5,
-    apply: (s, n) => void (s.luck += 0.1 * n),
+    // Los estallidos los resuelve sim/core.ts (`VOLATILE`).
+    apply: (s, n) => void (s.volatile = (s.volatile ?? 0) + 0.07 * n),
   },
   {
     id: 'skull',

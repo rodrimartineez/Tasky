@@ -32,6 +32,7 @@ const STAT_INFO: Record<keyof Stats, { label: string; format: StatFormat; unit?:
   banishes: { label: 'Descartar', format: 'absolute' },
   leech: { label: 'Robo de vida', format: 'fraction' },
   curse: { label: 'Maldición', format: 'relative' },
+  volatile: { label: 'Estallido al abatir', format: 'fraction' },
 };
 
 const num = (n: number, digits = 2) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });

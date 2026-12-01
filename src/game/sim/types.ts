@@ -46,6 +46,8 @@ export interface Stats {
   leech: number;
   /** Maldición: multiplica la vida, la velocidad y el número de enemigos (las partidas guardadas antiguas no la tienen). */
   curse: number;
+  /** Probabilidad de que un enemigo abatido estalle (Corazón volátil; las partidas guardadas antiguas no la tienen). */
+  volatile: number;
 }
 
 export const BASE_STATS: Stats = {
@@ -70,6 +72,7 @@ export const BASE_STATS: Stats = {
   banishes: 0,
   leech: 0,
   curse: 1,
+  volatile: 0,
 };
 
 /** Valores de un arma en su nivel actual (cada comportamiento usa los que necesita). */
@@ -620,6 +623,8 @@ export interface World {
   slowed?: boolean;
   /** Segundo en que la última andanada de flechas empezó a tensarse (los arqueros se turnan: sim/world.ts). */
   volleyAt?: number;
+  /** Estallidos pendientes del Corazón volátil (sim/core.ts `detonateVolatile`). */
+  volatile?: { x: number; y: number; power: number; big: boolean }[];
   // ── Variedad (content/variety.ts, sim/variety.ts); solo con `config.variety`.
   /** Modificador de la partida. */
   modifier?: string;
@@ -636,6 +641,8 @@ export interface World {
   shrinesSpawned?: number;
   shrine?: { x: number; y: number; until: number };
   shrineOffers?: string[];
+  /** El último jefe del escenario salió con variante (el siguiente sale normal). */
+  lastBossVariant?: boolean;
   /** Furia: barra (0–1) y segundo hasta el que dura la furia activa. */
   fury?: number;
   furyUntil?: number;

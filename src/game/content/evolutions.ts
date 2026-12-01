@@ -54,7 +54,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'spark',
     'hourglass',
-    { id: 'constellation', name: 'Varita Sagrada', description: 'Dispara sin pausa entre proyectiles.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.1 },
+    { id: 'constellation', name: 'Varita Sagrada', description: 'Dispara sin pausa y cada proyectil rebota de enemigo en enemigo.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.1 },
     { damage: 60, cooldown: 0.15, pierce: 2, area: 5, speed: 230, duration: 1.6, knockback: 25 },
   ),
   evolution(
@@ -142,7 +142,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'storm',
     'horn',
-    { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces.', icon: 'w_tempest', color: 0xe3b8ff },
+    { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces y luego salta a los dos enemigos más cercanos.', icon: 'w_tempest', color: 0xe3b8ff },
     { damage: 185, cooldown: 2.6, amount: 5, area: 80 },
   ),
   evolution(

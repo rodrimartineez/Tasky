@@ -165,6 +165,20 @@ describe('variedad: variantes de los jefes', () => {
     }
     expect(variants).toEqual(new Set([undefined, 'enraged', 'escort']));
   });
+
+  it('nunca salen dos jefes especiales seguidos', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const w = quiet(seed);
+      let previous: string | undefined;
+      for (let i = 0; i < 8; i++) {
+        const boss = spawnEnemy(w, ENEMY_BY_ID.get(WITHERED_WOODS.boss)!, 100, 0);
+        rollBossVariant(w, boss);
+        if (previous) expect(boss.variant).toBeUndefined();
+        previous = boss.variant;
+        killEnemy(w, boss);
+      }
+    }
+  });
 });
 
 describe('variedad: rasgos de los élites', () => {

@@ -179,9 +179,14 @@ const whip: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Varita: cada proyectil, al enemigo más cercano. */
+/** Rebotes de cada proyectil de la Varita Sagrada (de enemigo en enemigo, sin gastar perforación). */
+export const HOLY_WAND_BOUNCES = 2;
+/** Varita: cada proyectil, al enemigo más cercano. Varita Sagrada: además rebotan al siguiente enemigo. */
 const wand: Fire = (w, ws, index, n) => {
-  for (let i = 0; i < n; i++) shot(w, ws, index, 'bolt', 'x_spark', aimAngle(w) + (rand(w) - 0.5) * 0.08);
+  for (let i = 0; i < n; i++) {
+    const p = shot(w, ws, index, 'bolt', 'x_spark', aimAngle(w) + (rand(w) - 0.5) * 0.08);
+    if (ws.id === 'constellation') p.bounces = (p.bounces ?? 0) + HOLY_WAND_BOUNCES;
+  }
 };
 
 /** Biblia: libros que orbitan un tiempo; luego descansan. Ritos Impíos: no se acaban nunca. */
@@ -240,7 +245,12 @@ const holyWater: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Anillo Relámpago: rayos del cielo sobre enemigos al azar, con daño en un área pequeña. Tormenta: caen dos veces. */
+/** Tormenta Eléctrica: saltos de cada rayo a enemigos cercanos, su alcance y la parte del daño que hacen. */
+export const TEMPEST = { arcs: 2, range: 70, damage: 0.5 };
+/**
+ * Anillo Relámpago: rayos del cielo sobre enemigos al azar, con daño en un área pequeña. Tormenta: caen dos veces y
+ * cada rayo salta después a los enemigos más cercanos.
+ */
 const lightning: Fire = (w, ws, index, n) => {
   const { player } = w;
   const targets = onScreen(w);
@@ -253,6 +263,17 @@ const lightning: Fire = (w, ws, index, n) => {
     for (let k = 0; k < strikes; k++) {
       ray(w, index, x + (rand(w) - 0.5) * 24, y - 160, x, y, 2.5, tint(ws, 0xbfe8ff), 0.18);
       blast(w, x, y, ws.stats.area * player.stats.area, ws.stats.damage, index, 0, tint(ws, 0xbfe8ff), 0.6);
+    }
+    if (ws.id !== 'tempest') continue;
+    const hit = [t.uid];
+    let from = { x, y };
+    for (let k = 0; k < TEMPEST.arcs; k++) {
+      const next = nearestEnemy(w, from.x, from.y, TEMPEST.range, hit);
+      if (!next) break;
+      hit.push(next.uid);
+      ray(w, index, from.x, from.y, next.x, next.y, 1.5, tint(ws, 0xbfe8ff), 0.15);
+      from = { x: next.x, y: next.y };
+      damageEnemy(w, next, ws.stats.damage * TEMPEST.damage, index, 0, 0, true);
     }
   }
 };
@@ -1049,9 +1070,10 @@ const powder: Fire = (w, ws, index, n) => {
 /**
  * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
  * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
- * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s.
+ * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Mientras un
+ * enemigo cruza el espejo, este lo empuja hacia fuera a `shove` × su velocidad: frena su avance sin llegar a pararlo.
  */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8 };
+export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, shove: 0.55 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1684,10 +1706,18 @@ export function updateProjectiles(w: World, dt: number) {
         p.angle = (bastion ? 0 : facing(w)) + p.sx;
         p.x = player.x + Math.cos(p.angle) * p.orbitR;
         p.y = player.y + Math.sin(p.angle) * p.orbitR;
-        // Golpea y aparta lo que toca el espejo.
+        // Golpea y aparta lo que toca el espejo; mientras lo cruza, además, lo va empujando hacia fuera.
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count; i++) {
           const e = near[i];
+          const ox = e.x - player.x;
+          const oy = e.y - player.y;
+          const od = Math.hypot(ox, oy) || 1;
+          const shove = e.speed * MIRROR.shove * (1 - e.def.knockResist) - (e.kx * ox + e.ky * oy) / od;
+          if (shove > 0) {
+            e.kx += (ox / od) * shove;
+            e.ky += (oy / od) * shove;
+          }
           if (e.contactCd > 0) continue;
           e.contactCd = bastion ? MIRROR.bastionBash : 0.5;
           damageEnemy(w, e, p.damage, p.weapon, Math.cos(p.angle) * p.knockback, Math.sin(p.angle) * p.knockback);

@@ -328,6 +328,25 @@ describe('mecánicas propias de las armas', () => {
     expect(w.projectiles.some((p) => p.kind === 'bolt' && p.weapon === 0)).toBe(true);
   });
 
+  it('la Égida Espejo frena a quien la cruza sin detenerlo del todo', () => {
+    const cross = (mirror: boolean) => {
+      const w = createWorld(config(mirror ? 'ricochet' : 'laurel', tough));
+      w.player.dirX = 1;
+      w.player.dirY = 0;
+      const e = spawnEnemy(w, slime(), w.player.x + 45, w.player.y);
+      e.hp = e.maxHp = 1e6;
+      const ws = w.player.weapons[0];
+      ws.stats = { ...ws.stats, damage: 0, knockback: 0, duration: 99 };
+      ws.timer = 0;
+      run(w, 1.2);
+      return Math.hypot(e.x - w.player.x, e.y - w.player.y);
+    };
+    const free = cross(false);
+    const shoved = cross(true);
+    expect(shoved).toBeGreaterThan(free + 5);
+    expect(shoved).toBeLessThan(45);
+  });
+
   it('los ataques del jugador parten las flechas de los enemigos normales, pero no los disparos de jefe', () => {
     const w = createWorld(config('spark', tough));
     dummy(w, w.player.x + 90, w.player.y);
