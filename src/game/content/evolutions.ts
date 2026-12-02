@@ -114,7 +114,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_volcano',
       color: 0xff5a1f,
     },
-    { damage: 34, cooldown: 1.6, amount: 3, area: 24, speed: 330, duration: 4, knockback: 22 },
+    // Largo (`pierce`) = el del Reguero de Pólvora al nivel máximo; su área es propia (no hereda las mejoras de la base).
+    { damage: 34, cooldown: 1.6, amount: 3, pierce: 40, area: 24, speed: 330, duration: 8, knockback: 22 },
   ),
   evolution(
     'ember',
@@ -134,11 +135,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Cinco prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Diez prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 5, area: 34, duration: 1.6, knockback: 30 },
+    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 30 },
   ),
   evolution(
     'storm',
@@ -200,10 +201,17 @@ export const EVOLUTIONS: EvolutionDef[] = [
     { damage: 40, cooldown: 3.75, amount: 6, area: 7.5, knockback: 2 },
   ),
   evolution(
-    'unearthly',
+    'wraith',
     { passives: ['tiramisu'], maxed: true },
-    { id: 'spirit', name: 'Interrupción Espiritual', description: 'Un dragón espectral vuela sobre ti y lanza rayos que siempre estallan.', icon: 'w_spirit', interval: 0.1, crit: 1 },
-    { damage: 16, cooldown: 3, amount: 3, area: 18, speed: 2, duration: 0.1, knockback: 2 },
+    {
+      id: 'legion',
+      name: 'Legión de Ánimas',
+      description: 'Más ánimas, que poseen más tiempo y saltan mucho más lejos; cada poseído que cae se alza como un espectro aliado que persigue y aterra enemigos.',
+      icon: 'w_legion',
+      color: 0xc9a0ff,
+      interval: 0.1,
+    },
+    { damage: 28, cooldown: 2.4, amount: 5, pierce: 6, area: 110, speed: 220, duration: 4.5 },
   ),
   evolution(
     'ammo',

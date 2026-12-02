@@ -3,7 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { Application, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
 import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
-import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
+import { COLUMN_HALF, DICE, MIRROR, WRAITH, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
 import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
@@ -635,6 +635,182 @@ export class Renderer {
       dot.blendMode = 'add';
     }
     if (Math.random() < 0.3) this.spark(tx, ty, Math.cos(shot.angle) * 20, Math.sin(shot.angle) * 20, 0.35, 0xd8f6ff, { size: 1.2, drag: 3 });
+  }
+
+  /**
+   * Almas en Pena y Legión de Ánimas: un ánima es una llama fantasmal con cara y cola ondulante; al poseer a un enemigo
+   * se le posa encima, lo envuelve en un aro que late (y lo hace temblar de miedo) y deja un hilo de luz hasta él. El
+   * espectro de la Legión es un fantasma grande con sábana, ojos brillantes y un aura que marca por dónde golpea.
+   */
+  private drawWisp(pool: Pool, shot: Projectile) {
+    const color = shot.color ?? 0x9fc4ff;
+    const disc = (x: number, y: number, size: number, tint: number, alpha: number, add = false) => {
+      const d = pool.next(this.tex('disc'));
+      d.position.set(x, y);
+      d.scale.set(size / CIRCLE_RADIUS);
+      d.tint = tint;
+      d.alpha = alpha;
+      if (add) d.blendMode = 'add';
+    };
+    const eyes = (x: number, y: number, gap: number, tint: number, add = false) => {
+      for (const side of [-1, 1]) {
+        const eye = pool.next(this.tex('px'));
+        eye.position.set(x + side * gap, y);
+        eye.scale.set(0.9, 1.3);
+        eye.tint = tint;
+        if (add) eye.blendMode = 'add';
+      }
+    };
+    const t = this.clock;
+    if (shot.total === 2) {
+      // Espectro aliado: aparece y se desvanece parpadeando al final.
+      const fade = Math.min(1, shot.life * 1.5, 0.3 + (WRAITH.phantomLife - shot.life) * 4) * (shot.life < 0.8 && Math.sin(t * 30) > 0 ? 0.5 : 1);
+      const bob = Math.sin(t * 5 + shot.x) * 1.5;
+      const x = shot.x;
+      const y = shot.y + bob - 4;
+      disc(shot.x, shot.y, shot.radius * 1.5, color, 0.12 * fade, true);
+      disc(x, y, 11, color, 0.3 * fade, true);
+      disc(x, y - 3, 5.5, 0xf3ecff, 0.85 * fade);
+      for (const [dx, dy, size] of [[-3.5, 2, 4.5], [3.5, 2, 4.5], [0, 3, 6]]) disc(x + dx, y + dy, size, 0xf3ecff, 0.8 * fade);
+      for (let k = -2; k <= 2; k++) disc(x + k * 2.6, y + 7 + Math.sin(t * 9 + k * 1.7) * 1.4, 2.4 - Math.abs(k) * 0.3, color, 0.75 * fade);
+      eyes(x, y - 3, 2.1, 0x7ff6ff, true);
+      if (Math.random() < 0.15) this.spark(x, y + 6, (Math.random() - 0.5) * 12, 14, 0.5, color, { size: 1.2, drag: 2 });
+      return;
+    }
+    const haunting = shot.total === 1;
+    const x = shot.x;
+    const y = shot.y + Math.sin(t * 7 + shot.angle) * 1.2;
+    if (haunting) {
+      // Aro que late alrededor del poseído y hilo de luz hasta el ánima.
+      const pulse = 1 + Math.sin(t * 9) * 0.12;
+      const ring = pool.next(this.tex('ring'));
+      ring.position.set(shot.tx, shot.ty);
+      ring.scale.set((10 * pulse) / CIRCLE_RADIUS);
+      ring.tint = color;
+      ring.alpha = 0.75;
+      ring.blendMode = 'add';
+      disc(shot.tx, shot.ty, 9 * pulse, color, 0.14, true);
+      this.segment(pool, x, y + 3, shot.tx + Math.sin(t * 20) * 1.2, shot.ty, 1, color, 0.55, true);
+      if (Math.random() < 0.1) this.spark(shot.tx, shot.ty - 6, (Math.random() - 0.5) * 20, -22, 0.35, 0xffffff, { size: 0.9, drag: 2 });
+    }
+    // Cola: cuatro bolas que se afinan; al volar va tras el ánima y al poseer sube retorciéndose.
+    const away = haunting ? -Math.PI / 2 : Math.atan2(shot.ty - shot.y, shot.tx - shot.x) + Math.PI;
+    for (let k = 4; k >= 1; k--) {
+      const wob = Math.sin(t * 12 - k * 1.3) * 2.2;
+      const dist = k * 3.4;
+      disc(x + Math.cos(away) * dist - Math.sin(away) * wob, y + Math.sin(away) * dist + Math.cos(away) * wob, 4.6 - k * 0.85, color, (0.65 - k * 0.1) * (haunting ? 1 : 0.9), true);
+    }
+    disc(x, y, 10, color, 0.32, true);
+    disc(x, y, 5, 0xf3f8ff, 1);
+    eyes(x, y - 0.5, 1.7, 0x1b1d3c);
+  }
+
+  /**
+   * Espada de la Victoria. Tres lecturas distintas: el tajo de combo (media luna que barre en dos filos, de acero blanco
+   * a oro según avanza el combo, con estrella de impacto y chispas), el contraataque (seis cuchillas radiales azul hielo
+   * con onda expansiva, `orbitR` < 0) y el remate (una columna de luz dorada que cae del cielo, `x_finisher`).
+   */
+  private drawVictorySlash(pool: Pool, shot: Projectile, t: number) {
+    const fade = (1 - t) ** 0.8;
+    const { x, y } = shot;
+    if (shot.sprite === 'x_finisher') {
+      // Remate: columna de luz que cae y se ensancha al impactar, con ondas en el suelo.
+      const drop = Math.min(1, t * 5);
+      const h = shot.radius * 1.15;
+      const w = shot.radius * 0.2 * (1 + t * 0.6);
+      for (const [width, color, alpha] of [
+        [w * 2.2, 0xffb02e, 0.22],
+        [w * 1.2, 0xffe08a, 0.5],
+        [w * 0.45, 0xffffff, 0.95],
+      ] as const) this.segment(pool, x, y + h - h * 2 * drop, x, y + h, width, color, alpha * fade, true);
+      const blade = pool.next(this.tex('px'));
+      blade.position.set(x, y + h - h * 2 * drop);
+      blade.rotation = Math.PI / 4;
+      blade.scale.set(5, 5);
+      blade.tint = 0xffffff;
+      blade.alpha = fade;
+      blade.blendMode = 'add';
+      const ring = pool.next(this.tex('ring'));
+      ring.position.set(x, y + 4);
+      ring.scale.set((shot.radius * 0.55 * (0.4 + t * 1.4)) / CIRCLE_RADIUS, (shot.radius * 0.2 * (0.4 + t * 1.4)) / CIRCLE_RADIUS);
+      ring.tint = 0xffd86a;
+      ring.alpha = 0.9 * fade;
+      ring.blendMode = 'add';
+      if (t < 0.5 && Math.random() < 0.8) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+        this.spark(x, y, Math.cos(a) * 110, Math.sin(a) * 110, 0.4, Math.random() < 0.5 ? 0xffe08a : 0xffffff, { streak: true, drag: 3, grav: 200 });
+      }
+      return;
+    }
+    const mark = shot.orbitR;
+    if (mark < 0) {
+      // Contraataque: cuchilla que sale disparada hacia fuera, con estela, y un núcleo de luz.
+      const out = 1 - (1 - Math.min(1, t * 2.4)) ** 3;
+      const len = shot.radius * 0.9;
+      const c = Math.cos(shot.angle);
+      const s = Math.sin(shot.angle);
+      const x1 = x - c * len * 0.4 + c * len * out * 0.5;
+      const y1 = y - s * len * 0.4 + s * len * out * 0.5;
+      const x0 = x1 - c * len * (0.3 + 0.7 * out);
+      const y0 = y1 - s * len * (0.3 + 0.7 * out);
+      this.segment(pool, x0, y0, x1, y1, 8, 0x3fb8ff, 0.3 * fade, true);
+      this.segment(pool, x0, y0, x1, y1, 3.5, 0x9ff0ff, 0.8 * fade, true);
+      this.segment(pool, x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35, x1, y1, 1.6, 0xffffff, fade, true);
+      const tip = pool.next(this.tex('disc'));
+      tip.position.set(x1, y1);
+      tip.scale.set(4.5 / CIRCLE_RADIUS);
+      tip.tint = 0xffffff;
+      tip.alpha = fade;
+      tip.blendMode = 'add';
+      if (t < 0.4 && Math.random() < 0.5) this.spark(x1, y1, c * 60 + (Math.random() - 0.5) * 60, s * 60 + (Math.random() - 0.5) * 60, 0.3, 0x9ff0ff, { streak: true, drag: 4 });
+      return;
+    }
+    // Tajo de combo: la punta del arco avanza y la cola se apaga; más dorado y grande cuanto más alto el combo.
+    const power = Math.min(5, Math.max(1, mark));
+    const heat = (power - 1) / 4;
+    const edge = heat > 0.5 ? 0xffd86a : 0xdff4ff;
+    const body = heat > 0.5 ? 0xff9f1a : 0x4ab4ff;
+    const R = shot.radius * (1 + heat * 0.25);
+    const sweep = 1 - (1 - Math.min(1, t * 3)) ** 3;
+    const half = 1.15;
+    const steps = 14;
+    const cx = x - Math.cos(shot.angle) * R * 0.35;
+    const cy = y - Math.sin(shot.angle) * R * 0.35;
+    let px = 0;
+    let py = 0;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      if (u > sweep) break;
+      const a = shot.angle - half + 2 * half * u;
+      const nx = cx + Math.cos(a) * R;
+      const ny = cy + Math.sin(a) * R;
+      if (i > 0) {
+        const thick = (3 + 5 * Math.sin(Math.PI * u)) * (1 + heat * 0.4);
+        const tail = Math.max(0, 1 - (sweep - u) * 1.6) * fade;
+        this.segment(pool, px, py, nx, ny, thick * 2.2, body, 0.28 * tail, true);
+        this.segment(pool, px, py, nx, ny, thick, edge, 0.95 * tail);
+        this.segment(pool, px, py, nx, ny, thick * 0.35, 0xffffff, tail, true);
+      }
+      px = nx;
+      py = ny;
+    }
+    // Estrella de impacto en el centro del tajo, en los primeros instantes.
+    if (t < 0.35) {
+      const k = 1 - t / 0.35;
+      for (const rot of [0.3, 0.3 + Math.PI / 2]) {
+        const star = pool.next(this.tex('px'));
+        star.position.set(x, y);
+        star.rotation = rot;
+        star.scale.set(R * 0.35 * k + 2, 0.7);
+        star.tint = 0xffffff;
+        star.alpha = k;
+        star.blendMode = 'add';
+      }
+      if (Math.random() < 0.5) {
+        const a = shot.angle + (Math.random() - 0.5) * 2;
+        this.spark(x, y, Math.cos(a) * 90, Math.sin(a) * 90, 0.3, edge, { streak: true, drag: 4 });
+      }
+    }
   }
 
   /**
@@ -1637,16 +1813,16 @@ export class Renderer {
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         s.rotation = shot.angle;
-        if (shot.sprite === 'x_finisher') s.scale.set(Math.max(1, shot.radius / 40) * (1 + t * 0.5), shot.radius / 11);
-        else if (shot.sprite === 'x_victory') s.scale.set(shot.radius / 20, shot.radius / 14);
-        else {
+        if (shot.sprite === 'x_finisher' || shot.sprite === 'x_victory') {
+          s.visible = false;
+          this.drawVictorySlash(pool, shot, t);
+          return;
+        } else {
           const id = this.weaponIds[shot.weapon];
           if (id === 'vento' || id === 'galedance') this.drawGust(pool, shot, s, t, id === 'galedance');
           else this.drawLash(pool, shot, s, t, id === 'galewhip');
           return;
         }
-        // Muy ampliado se vuelve translúcido para no tapar la escena.
-        s.alpha = (1 - t) * (shot.radius > 60 ? 0.45 : 1);
         return;
       }
       case 'hand':
@@ -1737,7 +1913,7 @@ export class Renderer {
         const color = shot.color ?? 0xbfe8ff;
         // Un prisma del Bastión que se está recargando (`ty` > 0) se ve apagado: por ahí pasan los disparos.
         const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2) * (shot.ty > 0 ? 0.3 : 1);
-        const arc = 0.75;
+        const arc = this.weaponIds[shot.weapon] === 'luckyblades' ? MIRROR.bastionArc : MIRROR.arc;
         const parts = 6;
         const shine = (this.clock * 1.5 + shot.sx) % 1;
         for (let k = 0; k < parts; k++) {
@@ -1849,21 +2025,9 @@ export class Renderer {
         b.alpha = (1 - rise) * s.alpha;
         return;
       }
-      case 'dragon': {
-        // Dragón espectral: anillos que siguen a la cabeza por su ocho.
-        for (let k = 6; k >= 1; k--) {
-          const a = shot.angle - k * 0.12;
-          const seg = pool.next(this.tex('disc'));
-          seg.position.set(shot.x + (Math.sin(a) - Math.sin(shot.angle)) * 110, shot.y + (Math.sin(a * 2) - Math.sin(shot.angle * 2)) * 25);
-          seg.scale.set((7 - k * 0.7) / CIRCLE_RADIUS);
-          seg.tint = k % 2 ? 0x2c9a56 : 0x5ee08a;
-          seg.alpha = 0.75;
-        }
-        const s = pool.next(this.tex(shot.sprite));
-        s.position.set(shot.x, shot.y);
-        s.scale.set(Math.cos(shot.angle) >= 0 ? 1 : -1, 1);
+      case 'wisp':
+        this.drawWisp(pool, shot);
         return;
-      }
       case 'galaxy': {
         // Solución Única: la pantalla se oscurece y se llena de una galaxia que gira; el jugador, dentro, es intocable.
         const elapsed = shot.sx - shot.life;

@@ -48,7 +48,7 @@ describe('catálogo', () => {
     const ids = (id: string) => evolutionEntries().find((e) => e.evolution.def.id === id)?.ingredients.map((i) => i.id);
     expect(ids('luckyblades')).toEqual(['scales']);
     expect(ids('eternal')).toEqual(['silverring', 'goldring']);
-    expect(ids('spirit')).toEqual(['tiramisu']);
+    expect(ids('legion')).toEqual(['tiramisu']);
     expect(ids('galedance')).toEqual(['galewhip']);
     expect(recipeText(EVOLUTIONS.find((e) => e.def.id === 'galedance')!, 'vento')).toBe('Látigo de Sangre');
   });

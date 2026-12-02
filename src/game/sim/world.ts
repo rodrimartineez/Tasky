@@ -350,6 +350,15 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
       break;
   }
 
+  // Aterrado por un ánima: huye del jugador.
+  if ((e.fear ?? 0) > 0) {
+    e.fear! -= dt;
+    if (e.def.ai !== 'boss' && e.def.ai !== 'egg' && e.def.ai !== 'reaper') {
+      vx = -nx * e.speed * 0.8;
+      vy = -ny * e.speed * 0.8;
+    }
+  }
+
   // Ralentización permanente (Partitura de Maná): acumulada en `sap`, hasta un 20 % de su velocidad.
   const slow = (e.chill ? 0.5 : 1) * (e.sap ?? 1);
   vx *= slow;
@@ -684,6 +693,8 @@ const RETIRED: Record<string, string> = {
   starburst: 'dawnlance',
   cats: 'boomerang',
   hunger: 'scythe',
+  unearthly: 'wraith',
+  spirit: 'legion',
 };
 
 /**

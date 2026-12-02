@@ -334,9 +334,6 @@ export const HOOKS: {
   crit?: (w: World, weapon: number) => number;
 } = {};
 
-/** Armas cuyos críticos no multiplican el daño (estallan en su lugar: Rayo Sobrenatural). */
-const FLAT_CRITS = new Set(['unearthly', 'spirit']);
-
 /** Cura de las armas (Látigo de Sangre, Engullealmas…): con tope por segundo, como el robo de vida. */
 export function healPlayer(w: World, amount: number) {
   const p = w.player;
@@ -388,7 +385,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   const ws = w.player.weapons[weapon];
   const extra = ws && !secondary ? (WEAPON_BY_ID.get(ws.id)?.crit ?? 0) + (HOOKS.crit?.(w, weapon) ?? 0) : 0;
   const crit = rand(w) < stats.critChance * stats.luck + extra;
-  const mult = crit && !(ws && FLAT_CRITS.has(ws.id)) ? stats.critMult : 1;
+  const mult = crit ? stats.critMult : 1;
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;
   const front = e.trait === 'armored' && kx * (p.x - e.x) + ky * (p.y - e.y) < 0;

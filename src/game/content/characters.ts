@@ -184,7 +184,7 @@ export const CHARACTERS: CharacterDef[] = [
     name: 'Astrónoma',
     sprite: 'c_astronomer',
     price: 50_000,
-    weapon: 'unearthly',
+    weapon: 'wraith',
     trait: '+25 % de experiencia, pero −25 % de vida.',
     apply: (s) => {
       s.growth *= 1.25;

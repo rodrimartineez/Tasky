@@ -313,8 +313,7 @@ export interface WeaponState {
   /** Ráfaga en curso: proyectiles que faltan y segundos hasta el siguiente. */
   burst?: number;
   burstT?: number;
-  /** Combo de críticos (Rayo Sobrenatural): daño extra acumulado y segundos que le quedan. */
-  combo?: number;
+  /** Espada de la Victoria: segundo del último contraataque. */
   comboT?: number;
   /** Atún Cambiante: mejoras de nivel heredadas de las formas anteriores, evoluciones hechas y formas usadas. */
   carry?: Partial<WeaponStats>;
@@ -399,6 +398,8 @@ export interface Enemy {
   freeze?: number;
   /** Segundos ralentizado (mitad de velocidad). */
   chill?: number;
+  /** Segundos aterrado por un ánima: huye del jugador (los jefes y los huevos no). */
+  fear?: number;
   /** Multiplicador permanente de velocidad (Partitura de Maná: −5 % por golpe, hasta 0,2). */
   sap?: number;
   /** Segundos hasta que un arma de contacto continuo (orbes, aura) puede volver a golpearlo. */
@@ -449,8 +450,8 @@ export type ProjKind =
   | 'flare'
   /** Atún que salta desde abajo, rebota en los lados y luego se queda junto al jugador. */
   | 'leap'
-  /** Dragón que vuela en ocho sobre el jugador y lanza rayos. */
-  | 'dragon'
+  /** Ánima (Almas en Pena) que posee a un enemigo y salta de uno a otro, o espectro aliado de la Legión de Ánimas. */
+  | 'wisp'
   /** Galaxia que gira sobre toda la pantalla. */
   | 'galaxy'
   /** Onda expansiva (Martillo Sísmico): crece desde (sx, sy) hasta `orbitR` y golpea una vez a cada enemigo. */

@@ -140,18 +140,12 @@ export const WEAPONS: WeaponDef[] = [
     attack: 'Explosiones a lo largo de tu camino',
     icon: 'w_powder',
     color: 0xff8a3a,
-    // `area` = radio de cada estallido; `duration` = segundos que dura un grano en el suelo (largo del reguero);
-    // `speed` = velocidad de la chispa; `amount` = veces que arde (cada vez, una chispa algo después).
-    base: s({ damage: 13, cooldown: 2.2, amount: 1, area: 15, speed: 240, duration: 2.5, knockback: 18 }),
-    levels: [
-      L('+5 de daño', { damage: 5 }),
-      L('El reguero dura 0,5 s más', { duration: 0.5 }),
-      L('+20 % de área', { area: 3 }),
-      L('Arde una vez más', { amount: 1 }),
-      L('+5 de daño', { damage: 5 }),
-      L('Prende más a menudo', { cooldown: -0.3 }),
-      L('+20 % de área y +5 de daño', { area: 3, damage: 5 }),
-    ],
+    // `area` = radio de cada estallido; `pierce` = largo del reguero (granos, uno cada 10 px); `duration` = lo que tarda en
+    // desaparecer un grano (fija: no mejora; el largo lo marca `pierce`); `speed` = velocidad de la chispa;
+    // `amount` = veces que arde (cada vez, una chispa algo después).
+    // Desde el 03/12/2026 cada mejora sube a la vez el daño, el largo y el área (el máximo, 40 granos, es el de su evolución).
+    base: s({ damage: 13, cooldown: 2.2, amount: 1, pierce: 12, area: 15, speed: 240, duration: 8, knockback: 18 }),
+    levels: Array.from({ length: 7 }, () => L('+4 de daño, rastro 40 px más largo y +1 de área', { damage: 4, pierce: 4, area: 1 })),
   },
   {
     id: 'ember',
@@ -375,22 +369,25 @@ export const WEAPONS: WeaponDef[] = [
     ],
   },
   {
-    id: 'unearthly',
-    name: 'Rayo Sobrenatural',
-    description: 'Rayos verdes al enemigo más cercano; sus críticos estallan y encadenan daño extra.',
-    attack: 'Rayo al más cercano',
-    icon: 'w_unearthly',
-    interval: 0.1,
-    // Críticos (5 % por suerte): no multiplican; estallan en `area` y suman +1 de daño si llegan seguidos.
-    base: s({ damage: 16, cooldown: 3, area: 18, duration: 0.1, knockback: 2 }),
+    // Sustituye al Rayo Sobrenatural (03/12/2026), que se parecía demasiado al Arco Voltaico.
+    id: 'wraith',
+    name: 'Almas en Pena',
+    description: 'Ánimas que poseen al enemigo más cercano: lo dañan y lo aterran para que huya de ti; si cae, saltan a otro.',
+    attack: 'Posesión y pánico',
+    icon: 'w_wraith',
+    color: 0x9fc4ff,
+    interval: 0.12,
+    // `amount` = ánimas por oleada; `pierce` = saltos de cada una; `area` = alcance de un salto; `speed` = vuelo;
+    // `duration` = segundos de posesión por enemigo; `damage` = daño cada 0,5 s a lo poseído (al final, estalla con el doble).
+    base: s({ damage: 8, cooldown: 3.2, amount: 1, pierce: 1, area: 70, speed: 150, duration: 3 }),
     levels: [
-      L('Un rayo más', { amount: 1 }),
-      L('Un rayo más y +10 % de área', { amount: 1, area: 1.8 }),
-      L('Dispara antes y +8 de daño', { cooldown: -0.075, damage: 8 }),
-      L('Un rayo más', { amount: 1 }),
-      L('Un rayo más y +10 % de área', { amount: 1, area: 1.8 }),
-      L('Un rayo más', { amount: 1 }),
-      L('Dispara antes y +8 de daño', { cooldown: -0.075, damage: 8 }),
+      L('Un ánima más', { amount: 1 }),
+      L('+4 de daño', { damage: 4 }),
+      L('Un salto más y +20 % de alcance', { pierce: 1, area: 14 }),
+      L('Un ánima más', { amount: 1 }),
+      L('Posesión 0,5 s más y +4 de daño', { duration: 0.5, damage: 4 }),
+      L('Un salto más', { pierce: 1 }),
+      L('Un ánima más y +4 de daño', { amount: 1, damage: 4 }),
     ],
   },
   {
@@ -635,7 +632,7 @@ const FAMILY: Record<string, 'fire' | 'lightning' | 'arcane' | 'poison' | 'steel
   victory: 'steel',
   misspell: 'fire',
   phaser: 'lightning',
-  unearthly: 'poison',
+  wraith: 'arcane',
   ammo: 'steel',
   chain: 'lightning',
   quake: 'steel',

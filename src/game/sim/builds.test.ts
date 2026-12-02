@@ -83,7 +83,7 @@ function dummy(w: World, x: number, y: number) {
 
 describe('catálogo cerrado', () => {
   it('solo las armas, evoluciones y pasivas de la lista, cada arma con una única evolución', () => {
-    const bases = ['whip', 'spark', 'lance', 'axe', 'boomerang', 'orbs', 'firewand', 'ember', 'cloud', 'ricochet', 'storm', 'pentagram', 'mana', 'clock', 'laurel', 'vento', 'victory', 'misspell', 'phaser', 'unearthly', 'ammo', 'chain', 'quake', 'vortex', 'tuna1'];
+    const bases = ['whip', 'spark', 'lance', 'axe', 'boomerang', 'orbs', 'firewand', 'ember', 'cloud', 'ricochet', 'storm', 'pentagram', 'mana', 'clock', 'laurel', 'vento', 'victory', 'misspell', 'phaser', 'wraith', 'ammo', 'chain', 'quake', 'vortex', 'tuna1'];
     expect(WEAPONS.map((x) => x.id)).toEqual(bases);
     expect(TUNA_FORMS.map((x) => x.id)).toEqual(['tuna1', 'tuna2', 'tuna3', 'tuna4', 'tuna5', 'tuna6']);
     expect(EVOLUTIONS).toHaveLength(24);
@@ -120,7 +120,7 @@ describe('catálogo cerrado', () => {
     expect(recipe('sole')).toEqual(['victory', 'puzzlebox', 'max']);
     expect(recipe('muspell')).toEqual(['misspell', 'puzzlebox', 'max']);
     expect(recipe('photonstorm')).toEqual(['phaser', 'hourglass', 'max']);
-    expect(recipe('spirit')).toEqual(['unearthly', 'tiramisu', 'max']);
+    expect(recipe('legion')).toEqual(['wraith', 'tiramisu', 'max']);
     expect(recipe('gunastrophe')).toEqual(['ammo', 'feather', 'max']);
     // Armas propias de Tasky (27/11/2026), con pasivas que ya existían.
     expect(recipe('judgement')).toEqual(['chain', 'horn']);
@@ -139,7 +139,7 @@ describe('catálogo cerrado', () => {
       ...EVOLUTIONS.flatMap((e) => [e.def.icon, e.def.proj ?? e.def.icon]),
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
+      ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
       ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
@@ -990,7 +990,7 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(target.maxHp - target.hp).toBeGreaterThanOrEqual(WEAPON_BY_ID.get('deathspiral')!.base.damage * 2.5);
   });
 
-  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva uno más que la Égida al máximo', () => {
+  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva diez prismas y la Égida cuatro espejos al máximo', () => {
     const mirrors = (id: string, amount = 0) => {
       const { w } = only(id);
       w.player.stats.amount += amount;
@@ -998,9 +998,56 @@ describe('ajustes de armas (02/12/2026)', () => {
       return w.projectiles.filter((p) => p.kind === 'mirror').length;
     };
     expect(mirrors('ricochet', 3)).toBe(mirrors('ricochet'));
-    // El Bastión lleva un prisma más que espejos tiene la Égida al máximo (5 y 4).
-    expect(mirrors('luckyblades')).toBe(mirrors('ricochet') + 1);
+    expect(mirrors('luckyblades')).toBe(10);
+    expect(mirrors('ricochet')).toBe(4);
     expect(mirrors('luckyblades', 3)).toBe(mirrors('luckyblades'));
+  });
+
+  it('Reguero de Pólvora: cada mejora sube daño, largo y área sin tocar la duración; la evolución iguala el largo máximo y conserva su área', () => {
+    const def = WEAPON_BY_ID.get('firewand')!;
+    const evo = WEAPON_BY_ID.get('hellfire')!;
+    let prev = statsAt(def, 1);
+    for (let level = 2; level <= maxLevelOf('firewand'); level++) {
+      const cur = statsAt(def, level);
+      expect(cur.damage).toBeGreaterThan(prev.damage);
+      expect(cur.pierce).toBeGreaterThan(prev.pierce);
+      expect(cur.area).toBeGreaterThan(prev.area);
+      expect(cur.duration).toBe(prev.duration);
+      prev = cur;
+    }
+    expect(evo.base.pierce).toBe(prev.pierce);
+    expect(evo.base.area).toBe(24);
+    expect(statsAt(evo, maxLevelOf('hellfire')).area).toBe(24);
+  });
+
+  it('Almas en Pena: el ánima posee al enemigo, lo aterra, le hace daño y salta a otro al caer; la Legión levanta un espectro', () => {
+    const run = (w: World, seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) step(w, 1 / 60, 0, 0);
+    };
+    for (const id of ['wraith', 'legion']) {
+      const w = createWorld(config(id === 'wraith' ? 'wraith' : 'spark', tough));
+      if (id === 'legion') put(w, 'legion');
+      const ws = w.player.weapons[id === 'legion' ? 1 : 0];
+      ws.timer = 0;
+      const a = dummy(w, 60, 0);
+      const b = dummy(w, 100, 0);
+      a.speed = 40;
+      run(w, 1.2);
+      expect(a.hp).toBeLessThan(a.maxHp);
+      expect(a.fear).toBeGreaterThan(0);
+      const x0 = a.x;
+      run(w, 0.5);
+      expect(a.x, id).toBeGreaterThan(x0 - 0.01); // huye hacia fuera
+      a.hp = 1;
+      run(w, 1);
+      expect(a.dead).toBe(true);
+      run(w, 2);
+      expect(b.hp).toBeLessThan(b.maxHp);
+      if (id === 'legion') {
+        const ghosts = w.projectiles.filter((p) => p.kind === 'wisp' && p.total === 2);
+        expect(ghosts.length).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('Colmena: los aguijones salen en ocho direcciones y luego persiguen al enemigo más cercano', () => {

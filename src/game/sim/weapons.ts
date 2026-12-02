@@ -429,20 +429,29 @@ const victory: Fire = (w, ws, index, n) => {
       f.angle = 0;
       f.radius = radius * 3;
       f.life = f.total = 0.3;
-      emit(w, { type: 'shake', power: 1.5 });
+      emit(w, { type: 'shake', power: 2.5 });
+      emit(w, { type: 'ring', x, y, radius: radius * 2.2, color: 0xffd86a });
       continue;
     }
-    slashAt(w, ws, index, x, y, radius, rand(w) * Math.PI * 2);
+    // Los tajos de un combo se dibujan cada vez más dorados y grandes (1 a 5) hasta el remate.
+    slashAt(w, ws, index, x, y, radius, rand(w) * Math.PI * 2, ((ws.step - 1) % 5) + 1);
   }
 };
 
-function slashAt(w: World, ws: WeaponState, index: number, x: number, y: number, radius: number, angle: number) {
+/** `mark` (en `orbitR`, para el dibujo): 1–5 = tajo de un combo; −1 = contraataque. */
+function slashAt(w: World, ws: WeaponState, index: number, x: number, y: number, radius: number, angle: number, mark: number) {
   const count = queryNear(x, y, radius);
-  for (let j = 0; j < count; j++) damageEnemy(w, near[j], ws.stats.damage, index, Math.cos(angle) * ws.stats.knockback, Math.sin(angle) * ws.stats.knockback);
+  const fx = hitFxOf(ws.id);
+  for (let j = 0; j < count; j++) {
+    const e = near[j];
+    damageEnemy(w, e, ws.stats.damage, index, Math.cos(angle) * ws.stats.knockback, Math.sin(angle) * ws.stats.knockback);
+    if (fx && j < 4) emit(w, { type: 'hit', x: e.x, y: e.y, sprite: fx });
+  }
   const p = spawnProjectile(w, 'slash', 'x_victory', index, x, y);
   p.angle = angle;
   p.radius = radius * 1.4;
-  p.life = p.total = 0.2;
+  p.life = p.total = mark < 0 ? 0.32 : 0.26;
+  p.orbitR = mark;
 }
 
 /** Contraataque de la Espada al recibir un golpe: seis tajos alrededor, como mucho cada 0,6 s. */
@@ -458,8 +467,11 @@ HOOKS.hurt = (w) => {
   deferred.push(() => {
     for (let k = 0; k < RIPOSTE.slashes; k++) {
       const a = (k / RIPOSTE.slashes) * Math.PI * 2;
-      slashAt(w, ws, index, player.x + Math.cos(a) * radius, player.y + Math.sin(a) * radius, radius, a);
+      slashAt(w, ws, index, player.x + Math.cos(a) * radius, player.y + Math.sin(a) * radius, radius, a, -1);
     }
+    emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 2.6, color: 0x7fe4ff });
+    emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 1.6, color: 0xffffff });
+    emit(w, { type: 'shake', power: 3 });
   });
 };
 
@@ -535,47 +547,188 @@ const phaser: Fire = (w, ws, index) => {
   }
 };
 
-/** Combo de críticos del Rayo Sobrenatural: con cada resurrección disponible, más tope, más ventana y más rayos. */
-const comboRules = (w: World) => {
-  const r = Math.max(0, w.player.stats.revival ?? 0);
-  return { cap: 100 * (1 + r), window: 0.5 * (1 + r), amount: Math.min(10, r) };
-};
+/**
+ * Almas en Pena y Legión de Ánimas. Un ánima (`kind: 'wisp'`) vuela hasta el enemigo más cercano y lo posee: durante
+ * `duration` s le hace daño cada `tick` s y lo aterra (huye de ti). Si el poseído muere (de lo que sea) o se acaba la
+ * posesión, el ánima salta al enemigo cercano más próximo que no haya poseído ya (`pierce` saltos); si no le quedan,
+ * estalla. La Legión además levanta un espectro aliado de cada poseído que muere: persigue enemigos `phantomLife` s.
+ * Campos del proyectil: `total` fase (0 vuela, 1 posee, 2 espectro), `sy` uid del poseído, `pierce` saltos que quedan,
+ * `hit` uids ya poseídos, `radius` alcance de salto, `orbitR` segundos de posesión, `sx` los que quedan, `vx` velocidad
+ * de vuelo, `vy` cuenta atrás del siguiente golpe y `tx`/`ty` última posición del poseído.
+ */
+export const WRAITH = { range: 170, cap: 24, tick: 0.5, haunt: 0.3, burst: 2, burstRadius: 16, phantoms: 8, phantomLife: 4, phantomSpeed: 95, phantomTick: 0.4, phantomDamage: 1.5, phantomRadius: 11, phantomFear: 1 };
 
-/** Rayo Sobrenatural: rayo verde al enemigo más cercano (Interrupción: desde el dragón, siempre crítico). */
-const unearthly: Fire = (w, ws, index) => {
-  const { player } = w;
-  let fromX = player.x;
-  let fromY = player.y;
-  if (ws.id === 'spirit') {
-    // El dragón vive mientras se lleve el arma.
-    let dragon = w.projectiles.find((q) => q.kind === 'dragon' && q.weapon === index && !q.dead);
-    if (!dragon) {
-      dragon = spawnProjectile(w, 'dragon', 'x_dragon', index, player.x, player.y - 90);
-      dragon.life = 1e6;
-      dragon.vx = ws.stats.speed; // velocidad angular del ocho
-    }
-    fromX = dragon.x;
-    fromY = dragon.y;
+let uidWorld: World | null = null;
+let uidStamp = -1;
+const uidMap = new Map<number, Enemy>();
+/** Enemigo vivo con ese uid (o `undefined`): el mapa se rehace una vez por paso de simulación. */
+function enemyByUid(w: World, uid: number): Enemy | undefined {
+  if (uidWorld !== w || uidStamp !== w.time) {
+    uidMap.clear();
+    for (const e of w.enemies) uidMap.set(e.uid, e);
+    uidWorld = w;
+    uidStamp = w.time;
   }
-  const t = nearestEnemy(w, player.x, player.y, 170);
+  let e = uidMap.get(uid);
+  if (!e) {
+    e = w.enemies.find((x) => x.uid === uid);
+    if (e) uidMap.set(uid, e);
+  }
+  return e && !e.dead ? e : undefined;
+}
+
+const wraith: Fire = (w, ws, index) => {
+  const { player } = w;
+  const taken = new Set<number>();
+  let live = 0;
+  for (const q of w.projectiles) {
+    if (q.kind !== 'wisp' || q.dead || q.total === 2) continue;
+    live++;
+    taken.add(q.sy);
+  }
+  if (live >= WRAITH.cap) return;
+  let t: Enemy | null = null;
+  let best = Infinity;
+  for (const e of onScreen(w)) {
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < best && !taken.has(e.uid)) {
+      best = d;
+      t = e;
+    }
+  }
   if (!t) return;
-  const combo = w.time - (ws.comboT ?? -9) <= comboRules(w).window ? (ws.combo ?? 0) : 0;
-  ray(w, index, fromX, fromY, t.x, t.y, 2, 0x5ee08a, 0.2);
-  damageEnemy(w, t, ws.stats.damage + combo, index, 0, 0);
+  const p = spawnProjectile(w, 'wisp', 'px', index, player.x, player.y - 8);
+  p.total = 0;
+  p.sy = t.uid;
+  p.hit = [t.uid];
+  p.pierce = ws.stats.pierce;
+  p.damage = ws.stats.damage;
+  p.radius = ws.stats.area * player.stats.area;
+  p.orbitR = ws.stats.duration * player.stats.duration;
+  p.vx = ws.stats.speed * projSpeed(w);
+  p.life = 8;
+  p.color = tint(ws, 0x9fc4ff);
+  p.tx = t.x;
+  p.ty = t.y;
 };
 
-/** Un crítico del rayo: estalla alrededor del objetivo y suma +1 al combo si llega a tiempo. */
-const unearthlyCrit = (w: World, e: Enemy, _dmg: number, weapon: number, crit: boolean) => {
-  if (!crit) return;
-  const ws = w.player.weapons[weapon];
-  if (!ws) return;
-  const rules = comboRules(w);
-  ws.combo = w.time - (ws.comboT ?? -9) <= rules.window ? Math.min(rules.cap, (ws.combo ?? 0) + 1) : 1;
-  ws.comboT = w.time;
-  const { x, y } = e;
-  const radius = ws.stats.area * w.player.stats.area;
-  deferred.push(() => blast(w, x, y, radius, ws.stats.damage, weapon, ws.stats.knockback, 0x5ee08a, 0, true));
-};
+/** Hacia dónde sigue un ánima: el enemigo cercano más próximo sin poseer (ni apuntado por otra); si no hay, se desvanece. */
+function haunt(w: World, p: Projectile) {
+  if (p.pierce <= 0) return void (p.dead = true);
+  const skip = p.hit.slice();
+  for (const q of w.projectiles) if (q !== p && q.kind === 'wisp' && !q.dead && q.total < 2) skip.push(q.sy);
+  const t = nearestEnemy(w, p.tx, p.ty, p.radius, skip);
+  if (!t) {
+    emit(w, { type: 'puff', x: p.x, y: p.y, color: p.color ?? 0x9fc4ff, count: 4 });
+    p.dead = true;
+    return;
+  }
+  p.pierce--;
+  p.sy = t.uid;
+  p.hit.push(t.uid);
+  p.total = 0;
+  p.life = 6;
+}
+
+function updateWisp(w: World, p: Projectile, dt: number) {
+  const ws = w.player.weapons[p.weapon];
+  const legion = ws?.id === 'legion';
+  if (!ws || (ws.id !== 'wraith' && !legion)) {
+    p.dead = true;
+    return;
+  }
+  p.angle += dt * 5;
+  const color = p.color ?? 0x9fc4ff;
+  if (p.total === 2) {
+    // Espectro aliado: persigue al enemigo más cercano (o vuelve junto a ti), lo golpea y lo aterra.
+    const t = nearestEnemy(w, p.x, p.y, WRAITH.range);
+    const goalX = t ? t.x : w.player.x;
+    const goalY = t ? t.y : w.player.y;
+    const d = Math.hypot(goalX - p.x, goalY - p.y) || 1;
+    if (t || d > 30) {
+      const step = Math.min(d, WRAITH.phantomSpeed * dt);
+      p.x += ((goalX - p.x) / d) * step;
+      p.y += ((goalY - p.y) / d) * step;
+    }
+    p.vy -= dt;
+    if (p.vy <= 0) {
+      p.vy = WRAITH.phantomTick;
+      const count = queryNear(p.x, p.y, p.radius);
+      for (let i = 0; i < count; i++) {
+        const e = near[i];
+        e.fear = Math.max(e.fear ?? 0, WRAITH.phantomFear);
+        damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+        if (i < 3) hitFx(w, p, e.x, e.y);
+      }
+    }
+    return;
+  }
+  const e = enemyByUid(w, p.sy);
+  if (e) {
+    p.tx = e.x;
+    p.ty = e.y;
+  }
+  if (!e) {
+    // El poseído ha muerto: la Legión levanta un espectro y el ánima busca otro.
+    if (p.total === 1 && legion) raise(w, p);
+    haunt(w, p);
+    return;
+  }
+  if (p.total === 0) {
+    const dx = e.x - p.x;
+    const dy = e.y - p.y - e.radius * 0.6;
+    const d = Math.hypot(dx, dy) || 1;
+    const step = p.vx * dt;
+    if (d > step) {
+      p.x += (dx / d) * step;
+      p.y += (dy / d) * step;
+      return;
+    }
+    // Llega: posee al enemigo.
+    p.total = 1;
+    p.sx = p.orbitR;
+    p.vy = 0.15;
+    emit(w, { type: 'ring', x: e.x, y: e.y, radius: 14, color });
+    return;
+  }
+  p.x = e.x;
+  p.y = e.y - e.radius * 0.6;
+  e.fear = Math.max(e.fear ?? 0, WRAITH.haunt);
+  p.sx -= dt;
+  p.vy -= dt;
+  if (p.vy <= 0) {
+    p.vy += WRAITH.tick;
+    damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+    if (!e.dead) hitFx(w, p, e.x, e.y);
+  }
+  if (p.sx <= 0 && !e.dead) {
+    if (p.pierce > 0) haunt(w, p);
+    else {
+      // Último poseído: el ánima estalla al salir.
+      const { x, y } = e;
+      deferred.push(() => blast(w, x, y, WRAITH.burstRadius * w.player.stats.area, p.damage * WRAITH.burst, p.weapon, 4, color, 0, true));
+      p.dead = true;
+    }
+  }
+}
+
+/** La Legión levanta un espectro aliado donde ha muerto un poseído (con tope). */
+function raise(w: World, p: Projectile) {
+  let live = 0;
+  for (const q of w.projectiles) if (q.kind === 'wisp' && q.total === 2 && !q.dead) live++;
+  if (live >= WRAITH.phantoms) return;
+  const { tx, ty, damage, weapon, color } = p;
+  deferred.push(() => {
+    const g = spawnProjectile(w, 'wisp', 'px', weapon, tx, ty);
+    g.total = 2;
+    g.damage = damage * WRAITH.phantomDamage;
+    g.radius = WRAITH.phantomRadius;
+    g.life = WRAITH.phantomLife;
+    g.color = color;
+    emit(w, { type: 'ring', x: tx, y: ty, radius: 22, color: color ?? 0xc9a0ff });
+    emit(w, { type: 'puff', x: tx, y: ty, color: color ?? 0xc9a0ff, count: 6 });
+  });
+}
 
 /** Munición: balas al más cercano (por delante si puede); sin nadie a tiro, las guarda y luego las suelta de golpe. */
 const AMMO = { range: 150, stock: 60 };
@@ -1059,18 +1212,19 @@ function land(w: World, p: Projectile) {
 }
 
 /**
- * Reguero de Pólvora: separación entre granos, granos como mucho, barril (radio × área y daño × el suyo) si no hay
+ * Reguero de Pólvora: separación entre granos, mínimo de granos para prender, barril (radio × área y daño × el suyo) si no hay
  * reguero, retraso entre chispas, y en el Sendero Volcánico cada cuántos granos queda lava, su tic y su vida.
  */
-export const POWDER = { spacing: 10, maxGrains: 40, minGrains: 3, keg: { radius: 2, damage: 2.5 }, waveDelay: 0.2, lavaEvery: 3, lavaTick: 0.4, lavaLife: 2, lava: 0.35 };
+export const POWDER = { spacing: 10, minGrains: 3, keg: { radius: 2, damage: 2.5 }, waveDelay: 0.2, lavaEvery: 3, lavaTick: 0.4, lavaLife: 2, lava: 0.35 };
 
 /** Va dejando granos de pólvora al caminar (se borran al pasar `duration` segundos). */
 function layPowder(w: World, ws: WeaponState) {
   const { player } = w;
   const trail = (ws.trail ??= []);
   const life = ws.stats.duration * player.stats.duration;
+  const maxGrains = ws.stats.pierce;
   let old = 0;
-  while (old < trail.length && (trail[old + 2] < w.time - life || trail.length - old > POWDER.maxGrains * 3)) old += 3;
+  while (old < trail.length && (trail[old + 2] < w.time - life || trail.length - old > maxGrains * 3)) old += 3;
   if (old) trail.splice(0, old);
   const n = trail.length;
   if (n === 0 || Math.hypot(player.x - trail[n - 3], player.y - trail[n - 2]) >= POWDER.spacing) trail.push(player.x, player.y + 5, w.time);
@@ -1109,7 +1263,7 @@ const powder: Fire = (w, ws, index, n) => {
  * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Un enemigo
  * recibe el empujón del espejo una sola vez al tocarlo y, durante `pass` s, puede cruzarlo sin que lo vuelva a empujar.
  */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
+export const MIRROR = { arc: 0.75, bastionArc: 0.55, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1137,7 +1291,8 @@ const mirror: Fire = (w, ws, index, n) => {
     p.orbitR = radius;
     p.damage = ws.stats.damage;
     p.knockback = ws.stats.knockback;
-    p.radius = radius * MIRROR.arc * 0.5 + 6;
+    // Los diez prismas del Bastión son más estrechos para encajar en el mismo círculo.
+    p.radius = bastion ? radius * MIRROR.bastionArc * 0.5 + 2 : radius * MIRROR.arc * 0.5 + 6;
   }
 };
 
@@ -1178,8 +1333,6 @@ ON_HIT.galedance = (w, e, dmg, weapon, crit) => {
 };
 ON_HIT.pyre = (w) => healPlayer(w, 0.4);
 ON_HIT.cataract = (_w, e) => void (e.sap = Math.max(0.2, (e.sap ?? 1) * 0.95));
-ON_HIT.unearthly = unearthlyCrit;
-ON_HIT.spirit = unearthlyCrit;
 
 /** Comportamiento por id: el de la propia arma o evolución si lo tiene; si no, el de su arma base. */
 const FIRE: Record<string, Fire> = {
@@ -1203,7 +1356,7 @@ const FIRE: Record<string, Fire> = {
   sole: soleSolution,
   misspell,
   phaser,
-  unearthly,
+  wraith,
   ammo,
   gunastrophe,
   chain: chainArc,
@@ -1225,7 +1378,6 @@ function amountOf(w: World, ws: WeaponState): number {
   if (behaviour === 'phaser') n *= 4;
   // Colmena: al menos un aguijón por dirección.
   if (ws.id === 'dawnlance') n = Math.max(STING.directions, n);
-  if (behaviour === 'unearthly') n += comboRules(w).amount;
   return n;
 }
 
@@ -1524,14 +1676,9 @@ export function updateProjectiles(w: World, dt: number) {
         hitLine(w, p);
         break;
       }
-      case 'dragon': {
-        // Vuela en ocho sobre el jugador.
-        p.angle += p.vx * dt;
-        p.x = player.x + Math.sin(p.angle) * 110;
-        p.y = player.y - 85 + Math.sin(p.angle * 2) * 25;
-        if (!w.player.weapons[p.weapon] || w.player.weapons[p.weapon].id !== 'spirit') p.dead = true;
+      case 'wisp':
+        updateWisp(w, p, dt);
         break;
-      }
       case 'galaxy': {
         p.x = player.x;
         p.y = player.y;

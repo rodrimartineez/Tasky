@@ -389,7 +389,7 @@ Vale para cualquier arma futura sin hacer nada más.
 mecánicas y recetas de la referencia del género (Vampire Survivors) y nombres, arte y efectos propios:
 `content/weapons.ts`, `content/evolutions.ts` y `content/passives.ts` (19 pasivas: las que piden las recetas).
 - Recetas con pasiva **al máximo** (`maxed`): Solución Única, Cenizas de Exizografía, Tormenta de Fotones,
-  Interrupción Espiritual y Pistolastrofe. Con dos pasivas **a nivel 5** (`level`): Fin de los Tiempos y Sudario Carmesí. Fusión: Viento Sacro + Látigo de Sangre.
+  Legión de Ánimas y Pistolastrofe. Con dos pasivas **a nivel 5** (`level`): Fin de los Tiempos y Sudario Carmesí. Fusión: Viento Sacro + Látigo de Sangre.
   **Regalo** (`gift`): la Solución Única se suma a la Espada de la Victoria sin quitarla ni ocupar hueco.
 - **Atún Cambiante** (referencia: Penshin Fatcha): sus seis formas evolucionan sin pasiva; tras el cofre se elige
   forma (pantalla de mejora, sin repetir ni descartar): las ya desbloqueadas o la siguiente, que heredan las mejoras
