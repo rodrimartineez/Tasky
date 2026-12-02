@@ -7,6 +7,7 @@ import { Toaster } from '../components/Toaster';
 import { ShortcutsHelp } from '../shortcuts/ShortcutsHelp';
 import { TopBar } from './TopBar';
 import { useShortcut } from '../shortcuts/useShortcut';
+import { useScrollMemory } from './useScrollMemory';
 import styles from './AppLayout.module.css';
 
 export function AppLayout() {
@@ -14,6 +15,7 @@ export function AppLayout() {
   const outlet = useOutlet();
   const saveError = useTasky((s) => s.saveError);
   const [helpOpen, setHelpOpen] = useState(false);
+  useScrollMemory();
   useShortcut('?', () => setHelpOpen(true));
 
   return (
