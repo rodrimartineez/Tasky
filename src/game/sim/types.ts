@@ -48,6 +48,8 @@ export interface Stats {
   curse: number;
   /** Probabilidad de que un enemigo abatido estalle (Corazón volátil; las partidas guardadas antiguas no la tienen). */
   volatile: number;
+  /** Multiplicador de la duración de la furia (las partidas guardadas antiguas no lo tienen). */
+  furyTime: number;
 }
 
 export const BASE_STATS: Stats = {
@@ -73,6 +75,7 @@ export const BASE_STATS: Stats = {
   leech: 0,
   curse: 1,
   volatile: 0,
+  furyTime: 1,
 };
 
 /** Valores de un arma en su nivel actual (cada comportamiento usa los que necesita). */

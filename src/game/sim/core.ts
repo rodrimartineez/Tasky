@@ -486,7 +486,7 @@ export function hurtPlayer(w: World, amount: number) {
 function gainStreak(w: World) {
   w.streak = (w.streak ?? 0) + 1;
   if (!w.config.variety || w.streak % FURY.kills !== 0) return;
-  w.furyUntil = w.time + FURY.duration;
+  w.furyUntil = w.time + FURY.duration * (w.player.stats.furyTime ?? 1);
   w.notice = { text: '¡Furia!', until: w.time + 2 };
   emit(w, { type: 'surge', x: w.player.x, y: w.player.y, color: 0xff7a2e, power: 2 });
 }

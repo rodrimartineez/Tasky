@@ -134,7 +134,7 @@ export const CHARACTERS: CharacterDef[] = [
     weapon: 'laurel',
     // El Laurel solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
     shieldBurst: true,
-    trait: 'Cada carga del Laurel que se rompe estalla en luz y daña a su alrededor. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
+    trait: 'Las cargas del Laurel estallan en luz al romperse. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
     apply: (s) => {
       s.regen += 0.3;
       s.maxHp *= 1.2;
