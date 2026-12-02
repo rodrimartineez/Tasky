@@ -248,7 +248,7 @@ export function killEnemy(w: World, e: Enemy) {
   if (boss) {
     w.bossAlive = w.enemies.some((o) => !o.dead && o.def.ai === 'boss');
     if (e.def.patterns) w.cycleBoss = 2;
-    dropPickup(w, 'chest', e.x + 10, e.y, 2); // valor 2 = cofre de jefe
+    dropPickup(w, 'chest', e.x + 10, e.y, e.def.patterns ? 3 : 2); // valor 2 = cofre de jefe; 3 = el del jefe de nivel
     // Enfurecido: un segundo cofre de jefe y más oro.
     const enraged = e.variant === 'enraged';
     if (enraged) dropPickup(w, 'chest', e.x, e.y + 12, 2);

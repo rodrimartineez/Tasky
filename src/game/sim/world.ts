@@ -433,7 +433,10 @@ function updatePickups(w: World, dt: number) {
       if (item.kind === 'xp') gainXp(w, item.value);
       else if (item.kind === 'coin') w.gold += item.value * p.stats.greed;
       else if (item.kind === 'heart') heal(w, p.stats.maxHp * item.value);
-      else if (item.kind === 'chest') openChest(w, item.value > 1);
+      else if (item.kind === 'chest') {
+        openChest(w, item.value > 1, item.value === 3);
+        if (item.value === 3) w.levelChestOpened = true;
+      }
       else for (const other of w.pickups) if (other.kind === 'xp') other.pulled = true; // imán
       continue;
     }
@@ -508,8 +511,10 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   }
   // Santuario: la partida espera a que se elija su oferta.
   if ((w.phase as Phase) === 'shrine') return;
-  // Minuto 15: llega La Muerte (salvo en el modo infinito). La partida sigue hasta que alcanza al jugador.
-  if (!w.completed && w.config.mode !== 'infinite' && w.time >= RUN_SECONDS) spawnReaper(w);
+  // Minuto 15: llega La Muerte (salvo en el modo infinito). La partida sigue hasta que alcanza al jugador. En los niveles
+  // con jefe de nivel solo llega cuando ese jefe ha caído y se ha abierto su cofre (si no, la partida sigue sin ella).
+  const reaperAllowed = !w.config.cycleBoss || w.levelChestOpened;
+  if (!w.completed && w.config.mode !== 'infinite' && w.time >= RUN_SECONDS && reaperAllowed) spawnReaper(w);
   if ((w.pendingForms?.length ?? 0) > 0 || w.pendingLevels > 0) continueLevelUps(w);
 }
 

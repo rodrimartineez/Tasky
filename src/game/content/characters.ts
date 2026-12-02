@@ -127,16 +127,18 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
-    id: 'mirrorist',
-    name: 'Pangolín Espejo',
-    sprite: 'c_mirrorist',
+    id: 'oracle',
+    name: 'Ojo del Oráculo',
+    sprite: 'c_oracle',
     price: 15_000,
-    weapon: 'ricochet',
-    trait: '+2 de armadura y +15 % de duración, pero −15 % de daño.',
+    weapon: 'laurel',
+    // El Laurel solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
+    shieldBurst: true,
+    trait: 'Cada carga del Laurel que se rompe estalla en luz y daña a su alrededor. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
     apply: (s) => {
-      s.armor += 2;
-      s.duration *= 1.15;
-      s.might *= 0.85;
+      s.regen += 0.3;
+      s.maxHp *= 1.2;
+      s.moveSpeed *= 0.9;
     },
   },
   {
@@ -282,18 +284,16 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
-    id: 'oracle',
-    name: 'Ojo del Oráculo',
-    sprite: 'c_oracle',
+    id: 'mirrorist',
+    name: 'Pangolín Espejo',
+    sprite: 'c_mirrorist',
     price: 260_000,
-    weapon: 'laurel',
-    // El Laurel solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
-    shieldBurst: true,
-    trait: 'Cada carga del Laurel que se rompe estalla en luz y daña a su alrededor. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
+    weapon: 'ricochet',
+    trait: '+2 de armadura y +15 % de duración, pero −15 % de daño.',
     apply: (s) => {
-      s.regen += 0.3;
-      s.maxHp *= 1.2;
-      s.moveSpeed *= 0.9;
+      s.armor += 2;
+      s.duration *= 1.15;
+      s.might *= 0.85;
     },
   },
   {

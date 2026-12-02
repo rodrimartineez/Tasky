@@ -413,11 +413,13 @@ export const CHEST = {
     { min: 2500, max: 3000 },
   ],
   boss: { min: 3500, max: 4000 },
+  /** Cofre del jefe de nivel: su oro es fijo, sin los multiplicadores de los demás. */
+  levelBoss: { min: 10_000, max: 15_000 },
   heal: 0.1,
 };
 
 /** Cofre: evoluciona las armas que lo tengan listo y, si no, mejora al azar objetos que ya tengas; da oro. */
-export function openChest(w: World, boss = false) {
+export function openChest(w: World, boss = false, levelBoss = false) {
   const luck = w.player.stats.luck;
   const roll = rand(w);
   // Probabilidades acumuladas de 5, 4, 3 y 2 mejoras (escalan con la suerte); si no, 1.
@@ -445,9 +447,9 @@ export function openChest(w: World, boss = false) {
     rewards.push(choice);
   }
   heal(w, w.player.stats.maxHp * CHEST.heal);
-  const range = boss ? CHEST.boss : CHEST.gold[count - 1];
+  const range = levelBoss ? CHEST.levelBoss : boss ? CHEST.boss : CHEST.gold[count - 1];
   const baseGold = range.min + Math.floor(rand(w) * (range.max - range.min + 1));
-  const gold = Math.round(baseGold * runGold(w.config) * w.player.stats.greed);
+  const gold = levelBoss ? baseGold : Math.round(baseGold * runGold(w.config) * w.player.stats.greed);
   w.gold += gold;
   w.chestGold = gold;
   w.chestRewards = rewards;

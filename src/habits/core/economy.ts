@@ -153,6 +153,14 @@ export function priceOf(key: string): number {
   return price ?? Infinity;
 }
 
+/**
+ * Intercambio del Pangolín Espejo y el Ojo del Oráculo (02/12/2026): lo que se desbloqueó antes de esa fecha cuenta ahora
+ * para el otro personaje (el oro pagado se conserva tal cual). Las compras posteriores ya van con su id real.
+ */
+const CHARACTER_SWAP_AT = '2026-12-02T16:34:00.000Z';
+const SWAPPED: Record<string, string> = { 'character:mirrorist': 'character:oracle', 'character:oracle': 'character:mirrorist' };
+const unlockKey = (key: string, createdAt: string) => (createdAt < CHARACTER_SWAP_AT ? (SWAPPED[key] ?? key) : key);
+
 const order = (a: LedgerEntry, b: LedgerEntry) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
 export function economyOf(data: HabitsData, today: LocalDate, release: GameRelease = GAME_RELEASE): Economy {
@@ -221,9 +229,10 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
       }
 
       case 'unlock': {
-        const key = own(e);
+        const owned = own(e);
         // Los aspectos ya no existen (27/11/2026): sus compras antiguas no cuentan y su oro se devuelve.
-        if (key === null || key.startsWith('skin:')) break;
+        if (owned === null || owned.startsWith('skin:')) break;
+        const key = unlockKey(owned, e.createdAt);
         const cost = -e.gold;
         if (eco.unlocked.has(key) || cost > eco.gold || cost < 0) reject(e);
         else {

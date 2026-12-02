@@ -84,7 +84,15 @@ describe('jefes de ciclo', () => {
     expect(boss.maxHp / (def.hp * hpScale(w))).toBeCloseTo(1);
   });
 
-  it('aparece en su momento sorteado; sin vencerlo, llegar al final no supera el nivel', () => {
+  /** Recoge el cofre del jefe de nivel (colocando al jugador encima). */
+  const takeChest = (w: World) => {
+    const chest = w.pickups.find((x) => x.kind === 'chest' && x.value === 3)!;
+    w.player.x = chest.x;
+    w.player.y = chest.y;
+    run(w, 0.5);
+  };
+
+  it('aparece en su momento sorteado; sin vencerlo, La Muerte no llega y el nivel no se supera', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12, might: 0.001 }));
     w.time = w.cycleBossAt! - 1;
     run(w, 3);
@@ -92,18 +100,38 @@ describe('jefes de ciclo', () => {
     expect(bossOf(w)).toBeDefined();
     w.time = RUN_SECONDS - 1;
     run(w, 20);
-    expect(runResult(w)).toMatchObject({ completed: true, won: false });
+    expect(w.completed).toBeFalsy();
+    expect(w.time).toBeGreaterThan(RUN_SECONDS);
+    expect(runResult(w)).toMatchObject({ completed: false, won: false });
   });
 
-  it('venciéndolo y llegando al 30, el nivel queda superado', () => {
+  it('venciéndolo y abriendo su cofre (10.000–15.000 monedas), La Muerte llega en el minuto 15 y el nivel queda superado', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12 }));
     w.time = w.cycleBossAt! - 1;
     run(w, 2);
     damageEnemy(w, bossOf(w)!, 1e15, 0, 0, 0);
     expect(w.cycleBoss).toBe(2);
+    const gold = w.gold;
+    takeChest(w);
+    expect(w.gold - gold).toBeGreaterThanOrEqual(10_000);
+    expect(w.gold - gold).toBeLessThanOrEqual(15_000 + 100); // + el oro suelto que se pueda recoger
+    // Antes del minuto 15 no aparece nada.
+    expect(w.completed).toBeFalsy();
     w.time = RUN_SECONDS - 1;
     run(w, 20);
     expect(runResult(w)).toMatchObject({ completed: true, won: true });
+  });
+
+  it('si el jefe cae después del minuto 15, La Muerte espera a que se abra su cofre', () => {
+    const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12 }));
+    w.time = w.cycleBossAt! - 1;
+    run(w, 2);
+    w.time = RUN_SECONDS + 30;
+    damageEnemy(w, bossOf(w)!, 1e15, 0, 0, 0);
+    run(w, 1);
+    expect(w.completed).toBeFalsy();
+    takeChest(w);
+    expect(w.completed).toBe(true);
   });
 
   it('en vueltas posteriores son más duros y suman ataques nuevos', () => {

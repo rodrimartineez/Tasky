@@ -620,6 +620,8 @@ export interface World {
   completed?: boolean;
   /** Jefe de ciclo: 0 = no ha aparecido, 1 = vivo, 2 = vencido. */
   cycleBoss?: number;
+  /** Se ha abierto el cofre del jefe de nivel: desde entonces (y a partir del minuto 15) puede llegar La Muerte. */
+  levelChestOpened?: boolean;
   /** Modo infinito: vueltas completas a los eventos del escenario. */
   eventLoops?: number;
   /** Ataques de jefe retardados (zonas que estallan tras un aviso). */

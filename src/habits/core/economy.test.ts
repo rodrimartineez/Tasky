@@ -256,6 +256,21 @@ describe('mejoras y desbloqueos', () => {
     expect(() => startRun(d, 'mystic', 'withered_woods', 'normal', '2026-11-11', T(4), 0, PROD)).toThrow(EconomyError);
   });
 
+  it('el Pangolín Espejo y el Ojo del Oráculo intercambian su desbloqueo (precios y compras antiguas)', () => {
+    expect(CHARACTER_BY_ID.get('oracle')!.price).toBe(15_000);
+    expect(CHARACTER_BY_ID.get('mirrorist')!.price).toBe(260_000);
+    // Una compra anterior al cambio de 02/12/2026 cuenta para el otro personaje.
+    let d = attempts(base(), 2);
+    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    d = finishRun(run.data, 1, outcome(20_000), T(2), PROD);
+    const at = '2026-11-20T10:00:00.000Z';
+    const old: LedgerEntry = { id: 'unlock:s1:character:mirrorist', kind: 'unlock', points: 0, gold: -15_000, habitId: null, period: null, details: null, createdAt: at, updatedAt: at, deletedAt: null };
+    d = { ...d, ledger: [...d.ledger, old] };
+    const eco = economyOf(d, START, PROD);
+    expect(isUnlocked(eco, 'character:oracle')).toBe(true);
+    expect(isUnlocked(eco, 'character:mirrorist')).toBe(false);
+  });
+
   it('el escenario de cada partida sale al azar entre los desbloqueados', () => {
     let d = attempts(base(), 2);
     const rolls = [0, 0.25, 0.5, 0.75, 0.99];
