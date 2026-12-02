@@ -139,7 +139,7 @@ describe('catálogo cerrado', () => {
       ...EVOLUTIONS.flatMap((e) => [e.def.icon, e.def.proj ?? e.def.icon]),
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...['stinger', 'die', 'magma', 'rune', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
+      ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'dragon', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
       ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
@@ -372,7 +372,7 @@ describe('mecánicas propias de las armas', () => {
     expect(side.hp).toBeLessThan(side.maxHp);
   });
 
-  it('la Rueda Rúnica rueda hacia el enemigo más cercano (aunque esté a la espalda), lo arrolla y lo empuja', () => {
+  it('el Ariete Rúnico embiste hacia el enemigo más cercano (aunque esté a la espalda), lo daña y lo aparta', () => {
     const w = createWorld(config('axe', tough));
     w.player.weapons[0].timer = 0;
     // El jugador mira a la derecha; el enemigo más cercano está a su espalda y otro, más lejos, delante.
@@ -380,11 +380,11 @@ describe('mecánicas propias de las armas', () => {
     const closest = dummy(w, w.player.x - 50, w.player.y + 4);
     const farther = dummy(w, w.player.x + 140, w.player.y + 4);
     closest.def = { ...closest.def, knockResist: 0 };
-    const x0 = closest.x;
+    const [x0, y0] = [closest.x, closest.y];
     run(w, 1.2);
-    expect(w.projectiles.some((p) => p.kind === 'wheel')).toBe(true);
     expect(closest.hp).toBeLessThan(closest.maxHp);
     expect(closest.x).toBeLessThan(x0);
+    expect(Math.abs(closest.y - y0)).toBeGreaterThan(1); // apartado hacia un lado
     expect(farther.hp).toBe(farther.maxHp);
   });
 
@@ -949,13 +949,17 @@ describe('ajustes de armas (02/12/2026)', () => {
   };
   const dir = (p: { vx: number; vy: number }) => Math.round(Math.atan2(p.vy, p.vx) / (Math.PI / 4));
 
-  it('Carro de Runas: una rueda por cada diagonal; la Rueda dura más', () => {
+  it('Prensa de Runas: dos bloques desde lados opuestos arrastran al enemigo y lo aplastan en el punto de choque', () => {
     const { w } = only('deathspiral');
+    const target = dummy(w, w.player.x + 60, w.player.y);
+    target.def = { ...target.def, knockResist: 0 };
     updateWeapons(w, 0);
-    const wheels = w.projectiles.filter((p) => p.kind === 'wheel');
-    expect(wheels).toHaveLength(4);
-    expect(new Set(wheels.map(dir))).toEqual(new Set([1, 3, -1, -3]));
-    expect(WEAPON_BY_ID.get('axe')!.base.duration).toBe(4);
+    const blocks = w.projectiles.filter((p) => p.kind === 'ram');
+    expect(blocks).toHaveLength(4); // dos pares
+    expect(blocks[0].x + blocks[1].x).toBeCloseTo(2 * target.x, 3);
+    expect(blocks[0].y + blocks[1].y).toBeCloseTo(2 * target.y, 3);
+    for (let i = 0; i < 60; i++) step(w, 1 / 60, 0, 0);
+    expect(target.maxHp - target.hp).toBeGreaterThanOrEqual(WEAPON_BY_ID.get('deathspiral')!.base.damage * 2.5);
   });
 
   it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva dos más que la Égida al máximo', () => {

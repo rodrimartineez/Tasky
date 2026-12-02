@@ -205,6 +205,21 @@ export function ringPoint(w: World, angle = rand(w) * Math.PI * 2, radius = SPAW
   return { x: w.player.x + Math.cos(angle) * radius, y: w.player.y + Math.sin(angle) * radius };
 }
 
+/** Distancia (en cada eje) a partir de la cual algo queda siempre fuera de la pantalla del jugador. */
+const OFF_SCREEN = 300;
+
+/**
+ * Teletransporte de élites y jefes: solo si ya han salido de la pantalla (nunca a la vista del jugador). Entonces
+ * reaparecen justo fuera de ella, alrededor del jugador. Devuelve si se movió.
+ */
+export function relocateOffScreen(w: World, e: Enemy): boolean {
+  if (Math.max(Math.abs(e.x - w.player.x), Math.abs(e.y - w.player.y)) <= OFF_SCREEN) return false;
+  const at = ringPoint(w);
+  e.x = at.x;
+  e.y = at.y;
+  return true;
+}
+
 const MAX_PICKUPS = 500;
 export const HEART_HEAL_FRACTION = 0.2;
 
@@ -254,7 +269,7 @@ export function killEnemy(w: World, e: Enemy) {
       spawnEnemy(w, e.def, e.x + Math.cos(a) * 10, e.y + Math.sin(a) * 10, false, true);
     }
   }
-  if (w.config.variety) gainFury(w);
+  gainStreak(w);
   // Corazón volátil: a veces estalla (sin cadena: lo que abate un estallido no vuelve a estallar).
   const volatile = detonating ? 0 : (w.player.stats.volatile ?? 0);
   if (volatile > 0 && rand(w) < volatile) {
@@ -454,22 +469,19 @@ export function hurtPlayer(w: World, amount: number) {
   let dmg = Math.max(1, Math.round(amount - p.stats.armor));
   if (shroud >= 0) dmg = Math.min(dmg, SHROUD.cap);
   p.hp -= dmg;
-  // Un golpe vacía la barra de la racha (la furia ya activa sigue).
-  if (w.fury) w.fury = 0;
+  w.streak = 0; // un golpe reinicia la racha
   p.hurtTimer = 0.5;
   emit(w, { type: 'number', x: p.x, y: p.y - 10, value: dmg, crit: false, player: true });
   emit(w, { type: 'shake', power: 3 });
 }
 
 /**
- * Racha (variedad): cada baja llena un poco la barra de furia (`FURY.kills` bajas sin recibir daño la llenan); llena,
- * da unos segundos de furia (más daño y velocidad, e inmunidad al daño).
+ * Racha: bajas seguidas sin recibir daño (el contador sigue subiendo sin tope). Con la variedad, cada `FURY.kills`
+ * bajas dan unos segundos de furia (más daño y velocidad, e inmunidad al daño).
  */
-function gainFury(w: World) {
-  if (FURY_ACTIVE(w)) return;
-  w.fury = (w.fury ?? 0) + 1 / FURY.kills;
-  if (w.fury < 1 - 1e-6) return; // la suma de fracciones puede quedarse a un pelo de 1
-  w.fury = 0;
+function gainStreak(w: World) {
+  w.streak = (w.streak ?? 0) + 1;
+  if (!w.config.variety || w.streak % FURY.kills !== 0) return;
   w.furyUntil = w.time + FURY.duration;
   w.notice = { text: '¡Furia!', until: w.time + 2 };
   emit(w, { type: 'surge', x: w.player.x, y: w.player.y, color: 0xff7a2e, power: 2 });

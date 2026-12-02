@@ -414,8 +414,6 @@ export interface Enemy {
   /** Élites (variedad): rasgo y su cronómetro. */
   trait?: EliteTrait;
   traitT?: number;
-  /** Saltarín: destino del salto que está anunciando. */
-  blinkTo?: { x: number; y: number };
   /** Jefes del escenario (variedad): enfurecido o con escolta. */
   variant?: 'enraged' | 'escort';
 }
@@ -456,8 +454,8 @@ export type ProjKind =
   | 'hand'
   /** Aguijón de Ámbar: recto (o buscando presa en la Colmena) y se clava en el primer enemigo que toca. */
   | 'sting'
-  /** Rueda Rúnica: rueda en línea recta, rebota en los bordes y arrolla lo que pilla (`orbitR` = giro de la rueda). */
-  | 'wheel'
+  /** Ariete Rúnico: embiste en línea recta apartando a los enemigos; en la Prensa de Runas, dos bloques los juntan (`sx` = 1: el que aplasta). */
+  | 'ram'
   /** Dado del Destino: vuela en arco de (sx, sy) a (tx, ty) y, al caer, saca una cara (`orbitR`, 1–6). */
   | 'die'
   /** Chispa del Reguero de Pólvora: recorre `path` (x, y, …) haciendo estallar cada grano. */
@@ -646,8 +644,8 @@ export interface World {
   shrineOffers?: string[];
   /** El último jefe del escenario salió con variante (el siguiente sale normal). */
   lastBossVariant?: boolean;
-  /** Furia: barra (0–1) y segundo hasta el que dura la furia activa. */
-  fury?: number;
+  /** Racha: bajas seguidas sin recibir daño, y segundo hasta el que dura la furia activa. */
+  streak?: number;
   furyUntil?: number;
   /** Aviso en pantalla (suceso, jefe enfurecido…) y hasta cuándo se muestra. */
   notice?: { text: string; until: number };

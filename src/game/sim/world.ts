@@ -690,7 +690,7 @@ const REDESIGNED = new Set([
   ...['cloud', 'plague', 'sunquake', 'fullmoon', 'eventhorizon'],
 ]);
 /** Tipos de proyectil que ya no existen (los de esas armas antes del rediseño). */
-const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin', 'obelisk']);
+const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin', 'obelisk', 'wheel']);
 
 /**
  * Partida guardada antes del rediseño: las armas rediseñadas toman los valores nuevos de su nivel y desaparecen sus

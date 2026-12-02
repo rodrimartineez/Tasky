@@ -43,29 +43,26 @@ export interface Hud {
   fps: number;
   /** Motor gráfico en uso («webgl», «canvas»…). */
   graphics: string;
-  /** Racha: bajas seguidas sin pasar `COMBO_WINDOW` segundos sin abatir a nadie (solo se muestra). */
-  combo: number;
-  /** Escalón de la racha alcanzado (índice en `COMBO_TIERS`, −1 ninguno). */
-  comboTier: number;
+  /** Racha: bajas seguidas sin recibir daño (sin tope). */
+  streak: number;
+  /** Escalón de la racha alcanzado (índice en `STREAK_TIERS`, −1 ninguno; el último, 500, es el máximo). */
+  streakTier: number;
   /** Variedad (content/variety.ts): modificador de la partida, aviso en curso y furia. */
   modifier: { name: string; text: string } | null;
   notice: string | null;
-  /** Barra de furia (0–1) y si la furia está activa. */
-  fury: number;
+  /** La furia está activa. */
   furyActive: boolean;
 }
 
-/** Ventana de la racha y escalones con su nombre: momentos de celebración, sin efecto en la partida. */
-const COMBO_WINDOW = 3;
-export const COMBO_TIERS: { at: number; name: string }[] = [
+/** Escalones visuales de la racha (con su nombre y color): el último, a 500 bajas, es el máximo. */
+export const STREAK_TIERS: { at: number; name: string }[] = [
   { at: 50, name: '¡Buena racha!' },
   { at: 150, name: '¡Masacre!' },
-  { at: 300, name: '¡Imparable!' },
-  { at: 600, name: '¡Devastador!' },
-  { at: 1000, name: '¡Leyenda!' },
+  { at: 250, name: '¡Imparable!' },
+  { at: 500, name: '¡Devastador!' },
 ];
-const COMBO_COLORS = [0x7fe3ff, 0x5ee08a, 0xffc93d, 0xff9f3a, 0xff7ac3];
-const comboTierOf = (combo: number) => COMBO_TIERS.filter((t) => combo >= t.at).length - 1;
+const STREAK_COLORS = [0x5ee08a, 0xffc93d, 0xff9f3a, 0xff7ac3];
+const streakTierOf = (streak: number) => STREAK_TIERS.filter((t) => streak >= t.at).length - 1;
 
 const shrineOffers = (w: World) => (w.shrineOffers ?? []).map((id) => SHRINE_BY_ID.get(id)).filter((o): o is ShrineOffer => !!o);
 
@@ -114,9 +111,7 @@ export class Game {
   private destroyed = false;
   private ended = false;
   private sound: GameAudio;
-  private combo = 0;
-  private comboTimer = 0;
-  private lastKills = 0;
+  private streakTier = -1;
 
   private constructor(
     host: HTMLElement,
@@ -126,7 +121,6 @@ export class Game {
     resume: World | null,
   ) {
     this.world = resume ? migrateWorld(resume) : createWorld(config);
-    this.lastKills = this.world.kills;
     // Una partida reanudada empieza en pausa: el jugador decide cuándo seguir.
     if (resume && resume.phase === 'playing') this.paused = true;
     this.sound = new GameAudio(this.world);
@@ -178,7 +172,7 @@ export class Game {
         this.acc -= STEP;
       }
       if (this.acc > STEP) this.acc = 0;
-      this.updateCombo(dt);
+      this.updateStreak();
     }
 
     if (w.chestRewards.length > 0) {
@@ -228,18 +222,12 @@ export class Game {
     );
   };
 
-  /** Racha de bajas: al subir de escalón, una columna de luz celebra el momento (solo visual). */
-  private updateCombo(dt: number) {
+  /** Racha: al subir de escalón, una columna de luz celebra el momento (solo visual). */
+  private updateStreak() {
     const w = this.world;
-    const gained = w.kills - this.lastKills;
-    this.lastKills = w.kills;
-    if (gained > 0) {
-      const before = comboTierOf(this.combo);
-      this.combo += gained;
-      this.comboTimer = COMBO_WINDOW;
-      const tier = comboTierOf(this.combo);
-      if (tier > before) w.fx.push({ type: 'surge', x: w.player.x, y: w.player.y, color: COMBO_COLORS[tier], power: 1 + Math.min(2, tier) });
-    } else if ((this.comboTimer -= dt) <= 0) this.combo = 0;
+    const tier = streakTierOf(w.streak ?? 0);
+    if (tier > this.streakTier) w.fx.push({ type: 'surge', x: w.player.x, y: w.player.y, color: STREAK_COLORS[tier], power: 1 + Math.min(2, tier) });
+    this.streakTier = tier;
   }
 
   private sendHud() {
@@ -266,11 +254,10 @@ export class Game {
       banishes: p.banishes ?? 0,
       fps: Math.round(this.fps),
       graphics: this.renderer.kind,
-      combo: this.combo,
-      comboTier: comboTierOf(this.combo),
+      streak: w.streak ?? 0,
+      streakTier: streakTierOf(w.streak ?? 0),
       modifier: modifierOf(w) ? { name: modifierOf(w)!.name, text: modifierOf(w)!.text } : null,
       notice: w.notice && w.notice.until > w.time ? w.notice.text : null,
-      fury: w.fury ?? 0,
       furyActive: FURY_ACTIVE(w),
     });
   }

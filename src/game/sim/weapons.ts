@@ -880,37 +880,71 @@ function stick(w: World, p: Projectile, e: Enemy) {
 }
 
 /**
- * Rueda Rúnica: alcance con el que apunta al enemigo más cercano, cada cuánto vuelve a golpear a un mismo enemigo, separación de las ruedas al lanzar varias (rad),
- * fracción de la media pantalla en la que rebotan (antes del borde, para aprovechar los rebotes),
- * estallido final (radio × el suyo, daño × el suyo) y, en el Carro de Runas, cada cuántos px deja una runa ardiente,
- * su daño (× el de la rueda), su tic, su vida y las chispas en que se deshace.
+ * Ariete Rúnico: alcance con el que apunta al enemigo más cercano, separación de los arietes al lanzar varios (rad),
+ * cada cuánto vuelve a golpear a un mismo enemigo, zona que desplaza (× su radio), empuje lateral con el que aparta lo que
+ * encuentra (px/s) y golpe final (radio × el suyo, daño × el suyo).
+ * Prensa de Runas: separación (px) de los dos bloques respecto al punto de choque, zona del aplastamiento (× el radio),
+ * fracción de la distancia al centro que arrastra a los enemigos y daño del aplastamiento (× el del bloque).
  */
-export const WHEEL = { aim: 400, rehit: 0.45, spread: 0.55, burst: { radius: 1.6, damage: 1.5 }, trailEvery: 16, trail: 0.3, trailTick: 0.4, trailLife: 1.6, sparks: 6, bounds: 0.6 };
+export const RAM = { aim: 400, spread: 0.5, rehit: 0.4, reach: 1.4, side: 110, burst: { radius: 2.2, damage: 0.6 } };
+export const PRESS = { gap: 80, crush: 3, pull: 0.7, damage: 2.5 };
 
-/** Rueda Rúnica: una rueda de luz que rueda por el suelo hacia donde caminas, arrollando y empujando lo que pilla. */
-const runeWheel: Fire = (w, ws, index, n) => {
-  // Hacia el enemigo más cercano, mire donde mire el jugador (sin enemigos cerca, hacia delante).
+/** Desplaza a un enemigo sin dañarlo (lo que resista el retroceso, también lo resiste). */
+function shove(e: Enemy, dx: number, dy: number) {
+  const k = 1 - e.def.knockResist;
+  e.x += dx * k;
+  e.y += dy * k;
+}
+
+/** Ariete Rúnico: embiste hacia el enemigo más cercano apartando lo que encuentra. */
+const ram: Fire = (w, ws, index, n) => {
   const { player } = w;
-  const target = nearestEnemy(w, player.x, player.y, WHEEL.aim);
+  const target = nearestEnemy(w, player.x, player.y, RAM.aim);
   const base = target ? Math.atan2(target.y - player.y, target.x - player.x) : facing(w);
-  // Los proyectiles extra del jugador solo cuentan a medias (si no, la pantalla se llena de ruedas).
+  // Los proyectiles extra del jugador solo cuentan a medias (si no, la pantalla se llena de arietes).
   const own = Math.min(n, ws.stats.amount);
   const count = own + Math.floor((n - own) / 2);
-  // Carro de Runas: una rueda por diagonal (NE, NO, SE y SO); las que sobren, por los ejes.
-  const chariot = ws.id === 'deathspiral';
+  if (ws.id === 'deathspiral') return press(w, ws, index, count, target);
   for (let i = 0; i < count; i++) {
-    const angle = chariot ? (i < 4 ? Math.PI / 4 : 0) + ((i % 4) * Math.PI) / 2 + Math.floor(i / 8) * (Math.PI / 8) : base + (i - (count - 1) / 2) * WHEEL.spread;
-    const p = shot(w, ws, index, 'wheel', 'px', angle);
+    const angle = base + (i - (count - 1) / 2) * RAM.spread;
+    const p = shot(w, ws, index, 'ram', 'x_ram', angle);
     p.pierce = 999;
     p.total = 0; // cronómetro para volver a golpear
-    p.sx = 0; // distancia desde la última runa (Carro)
-    p.color = tint(ws, 0x6ff2d2);
+    p.color = tint(ws, 0xffc46a);
     p.x += Math.cos(angle) * 8;
-    p.y += Math.sin(angle) * 8 + 4;
-    emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
+    p.y += Math.sin(angle) * 8;
   }
-  emit(w, { type: 'shake', power: 0.6 * Math.min(2, count) });
+  emit(w, { type: 'shake', power: 0.5 });
 };
+
+/** Prensa de Runas: dos bloques cargan desde lados opuestos hacia un enemigo; el primero aplasta al llegar. */
+function press(w: World, ws: WeaponState, index: number, pairs: number, first: Enemy | null) {
+  const { player } = w;
+  const taken: number[] = [];
+  for (let i = 0; i < pairs; i++) {
+    const t = i === 0 ? first : nearestEnemy(w, player.x, player.y, RAM.aim, taken);
+    if (t) taken.push(t.uid);
+    const cx = t ? t.x : player.x + Math.cos(facing(w)) * 70;
+    const cy = t ? t.y : player.y + Math.sin(facing(w)) * 70;
+    const axis = rand(w) * Math.PI;
+    const life = ws.stats.duration * player.stats.duration;
+    for (const dir of [1, -1]) {
+      const p = shot(w, ws, index, 'ram', 'x_press', axis + (dir > 0 ? Math.PI : 0), 0);
+      p.x = cx + Math.cos(axis) * PRESS.gap * dir;
+      p.y = cy + Math.sin(axis) * PRESS.gap * dir;
+      p.vx = ((cx - p.x) / life) * projSpeed(w);
+      p.vy = ((cy - p.y) / life) * projSpeed(w);
+      p.life = life;
+      p.pierce = 999;
+      p.total = 0;
+      p.tx = cx;
+      p.ty = cy;
+      p.sx = dir > 0 ? 1 : 0; // el bloque que aplasta
+      p.color = tint(ws, 0x8afff0);
+    }
+  }
+  emit(w, { type: 'shake', power: 0.5 });
+}
 
 /**
  * Dados del Destino: segundos que el dado se queda en el suelo enseñando la cara, saltos de la cara 5, alcance del
@@ -1151,7 +1185,7 @@ const FIRE: Record<string, Fire> = {
   whip,
   spark: wand,
   lance: stinger,
-  axe: runeWheel,
+  axe: ram,
   boomerang: dice,
   orbs: bible,
   firewand: powder,
@@ -1280,11 +1314,10 @@ function bounceToNext(w: World, p: Projectile): boolean {
 }
 
 /** Rebota en los bordes de la pantalla (alrededor del jugador). Devuelve si ha rebotado. */
-/** Rebota en los bordes de la pantalla (o, con `scale` < 1, en un recuadro más pequeño alrededor del jugador). */
-function bounceEdges(w: World, p: Projectile, scale = 1): boolean {
+function bounceEdges(w: World, p: Projectile): boolean {
   const { player } = w;
-  const hw = VIEW.hw * scale;
-  const hh = VIEW.hh * scale;
+  const hw = VIEW.hw;
+  const hh = VIEW.hh;
   let bounced = false;
   if ((p.x < player.x - hw && p.vx < 0) || (p.x > player.x + hw && p.vx > 0)) {
     p.vx = -p.vx;
@@ -1615,47 +1648,50 @@ export function updateProjectiles(w: World, dt: number) {
         }
         break;
       }
-      case 'wheel': {
-        // Rueda Rúnica: rueda en línea recta (gira según avanza), rebota en los bordes y arrolla lo que encuentra.
+      case 'ram': {
+        // Ariete Rúnico: embiste en línea recta apartando a los enemigos (Prensa de Runas: arrastrándolos al punto de choque).
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const speed = Math.hypot(p.vx, p.vy) || 1;
-        p.orbitR += (speed / Math.max(4, p.radius)) * dt * (p.vx < 0 ? -1 : 1); // giro de la rueda
-        if (bounceEdges(w, p, WHEEL.bounds)) emit(w, { type: 'puff', x: p.x, y: p.y + p.radius * 0.6, color: 0xd8c8a8, count: 4 });
+        const evolved = weaponOf(w, p) === 'deathspiral';
         p.total -= dt;
         if (p.total <= 0) {
-          p.total += WHEEL.rehit;
+          p.total += RAM.rehit;
           p.hit.length = 0;
         }
-        const count = queryNear(p.x, p.y, p.radius);
+        const count = queryNear(p.x, p.y, p.radius * RAM.reach);
         for (let i = 0; i < count; i++) {
           const e = near[i];
+          if (e.def.ai === 'reaper') continue;
+          if (evolved) shove(e, p.vx * dt, p.vy * dt);
+          else {
+            // Lo aparta hacia el lado en que está y lo arrastra un poco hacia delante.
+            const side = Math.sign((e.x - p.x) * p.vy - (e.y - p.y) * p.vx) || 1;
+            shove(e, (-p.vy / speed) * side * RAM.side * dt + p.vx * dt * 0.5, (p.vx / speed) * side * RAM.side * dt + p.vy * dt * 0.5);
+          }
           if (p.hit.includes(e.uid)) continue;
           p.hit.push(e.uid);
-          damageEnemy(w, e, p.damage, p.weapon, (p.vx / speed) * p.knockback, (p.vy / speed) * p.knockback);
+          damageEnemy(w, e, p.damage, p.weapon, evolved ? 0 : (p.vx / speed) * p.knockback * 0.3, evolved ? 0 : (p.vy / speed) * p.knockback * 0.3);
           hitFx(w, p, e.x, e.y);
         }
-        const evolved = weaponOf(w, p) === 'deathspiral';
-        if (evolved) {
-          // Carro de Runas: deja runas ardientes por el camino.
-          p.sx += speed * dt;
-          if (p.sx >= WHEEL.trailEvery) {
-            p.sx = 0;
-            const { x, y, radius, damage, weapon } = p;
-            deferred.push(() => pool(w, weapon, 'x_rune', x, y + radius * 0.4, radius * 0.55, damage * WHEEL.trail, WHEEL.trailLife, WHEEL.trailTick, 0x8afff0));
-          }
-        }
         if (p.life <= 0) {
-          // Se deshace en un estallido (y, en el Carro, en rayos de luz).
           const { x, y, radius, damage, weapon, knockback, color } = p;
-          deferred.push(() => {
-            blast(w, x, y, radius * WHEEL.burst.radius, damage * WHEEL.burst.damage, weapon, knockback, color ?? 0x6ff2d2, evolved ? 1.2 : 0.6, true);
-            if (evolved)
-              for (let k = 0; k < WHEEL.sparks; k++) {
-                const a = (k / WHEEL.sparks) * Math.PI * 2 + w.time;
-                ray(w, weapon, x, y, x + Math.cos(a) * radius * 2.4, y + Math.sin(a) * radius * 2.4, 2, color ?? 0x8afff0, 0.25);
+          if (!evolved) deferred.push(() => blast(w, x, y, radius * RAM.burst.radius, damage * RAM.burst.damage, weapon, knockback, color ?? 0xffc46a, 0.4, true));
+          else if (p.sx === 1) {
+            // Aplastamiento: junta a los enemigos del choque y los golpea fuerte.
+            const { tx, ty } = p;
+            deferred.push(() => {
+              const reach = radius * PRESS.crush;
+              emit(w, { type: 'ring', x: tx, y: ty, radius: reach, color: color ?? 0x8afff0 });
+              emit(w, { type: 'puff', x: tx, y: ty, color: color ?? 0x8afff0, count: 8 });
+              emit(w, { type: 'shake', power: 1.5 });
+              const hits = queryNear(tx, ty, reach);
+              for (const e of near.slice(0, hits)) {
+                shove(e, (tx - e.x) * PRESS.pull, (ty - e.y) * PRESS.pull);
+                damageEnemy(w, e, damage * PRESS.damage, weapon, 0, 0, true);
               }
-          });
+            });
+          }
         }
         break;
       }
@@ -1768,7 +1804,7 @@ export function updateProjectiles(w: World, dt: number) {
 }
 
 /** Proyectiles del jugador que destruyen los disparos blandos (flechas y espinas de enemigos normales) al cruzarse. */
-const INTERCEPTORS = new Set<ProjKind>(['bolt', 'lance', 'orbit', 'bounce', 'critter', 'flare', 'sting', 'slash', 'wave', 'wheel']);
+const INTERCEPTORS = new Set<ProjKind>(['bolt', 'lance', 'orbit', 'bounce', 'critter', 'flare', 'sting', 'slash', 'wave', 'ram']);
 
 /**
  * Contramedida a las lluvias de flechas: cualquier proyectil del jugador que se cruce con una flecha la parte (los

@@ -13,7 +13,7 @@ import {
   type RunEventKind,
   type RunModifier,
 } from '../content/variety';
-import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, ringPoint, seededRandom, spawnEnemy } from './core';
+import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, relocateOffScreen, ringPoint, seededRandom, spawnEnemy } from './core';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
 import { applyChoice, openChest, recomputeStats, rollChoices } from './upgrades';
 
@@ -64,7 +64,6 @@ export function initVariety(w: World, mod: RunModifier) {
   w.runEventsDone = 0;
   w.shrineTimes = slots(seededRandom(seed, 0x297a2d39), SHRINES.count, SHRINES.from, SHRINES.to);
   w.shrinesSpawned = 0;
-  w.fury = 0;
   if (mod.chest) dropPickup(w, 'chest', 0, 26, 1);
   w.notice = { text: `${mod.name}: ${mod.text}`, until: 6 };
 }
@@ -147,7 +146,6 @@ export function rollBossVariant(w: World, boss: Enemy) {
 
 /** Rasgos de los élites: charcos, saltos y curas (el escudo y la división van en sim/core.ts). */
 function updateTraits(w: World, dt: number) {
-  const p = w.player;
   for (const e of w.enemies) {
     if (e.dead || !e.trait || e.trait === 'armored' || e.trait === 'splitter') continue;
     e.traitT = (e.traitT ?? 0) - dt;
@@ -157,19 +155,9 @@ function updateTraits(w: World, dt: number) {
       e.traitT = TRAITS.puddleEvery;
       const { radius, life, damage } = TRAITS.puddle;
       (w.hazards ??= []).push({ x: e.x, y: e.y, at: w.time, until: w.time + life, radius, damage: e.damage * damage, kind: 'zone', color });
-    } else if (e.trait === 'blink' && !e.blinkTo) {
-      // Aviso: marca el destino (el render lo dibuja) y se va desvaneciendo; así el salto se ve venir.
-      e.traitT = TRAITS.blinkWarn;
-      const a = rand(w) * Math.PI * 2;
-      e.blinkTo = { x: p.x + Math.cos(a) * TRAITS.blinkDistance, y: p.y + Math.sin(a) * TRAITS.blinkDistance };
     } else if (e.trait === 'blink') {
       e.traitT = TRAITS.blinkEvery;
-      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 10 });
-      e.x = e.blinkTo!.x;
-      e.y = e.blinkTo!.y;
-      e.blinkTo = undefined;
-      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 10 });
-      emit(w, { type: 'ring', x: e.x, y: e.y, radius: e.radius + 10, color });
+      relocateOffScreen(w, e);
     } else {
       e.traitT = TRAITS.healEvery;
       const count = queryNear(e.x, e.y, TRAITS.healRadius);

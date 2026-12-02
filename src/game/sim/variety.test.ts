@@ -217,15 +217,12 @@ describe('variedad: rasgos de los élites', () => {
     expect(puddles.w.hazards?.some((h) => h.kind === 'zone')).toBe(true);
 
     const blink = elite('blink');
-    blink.e.x = 250;
-    run(blink.w, 0.05);
-    // Primero avisa (marca el destino sin moverse de golpe) y, pasado el aviso, salta junto al jugador.
-    const target = blink.e.blinkTo!;
-    expect(Math.hypot(target.x - blink.w.player.x, target.y - blink.w.player.y)).toBeCloseTo(TRAITS.blinkDistance, 0);
-    expect(blink.e.x).toBeGreaterThan(200);
-    run(blink.w, TRAITS.blinkWarn);
-    expect(blink.e.blinkTo).toBeUndefined();
-    expect(Math.hypot(blink.e.x - target.x, blink.e.y - target.y)).toBeLessThan(5);
+    blink.e.x = 250; // a la vista: nunca salta
+    run(blink.w, TRAITS.blinkEvery * 2);
+    expect(Math.abs(blink.e.x - 250)).toBeLessThan(40);
+    blink.e.x = 600; // fuera de la pantalla: reaparece junto a su borde
+    run(blink.w, TRAITS.blinkEvery + 0.1);
+    expect(Math.hypot(blink.e.x - blink.w.player.x, blink.e.y - blink.w.player.y)).toBeLessThan(400);
 
     const healer = elite('healer');
     const hurt = spawnEnemy(healer.w, slime(), 70, 0);
@@ -238,16 +235,16 @@ describe('variedad: rasgos de los élites', () => {
 });
 
 describe('variedad: rachas y furia', () => {
-  it('las bajas llenan la barra; llena, da furia (más daño); un golpe vacía la barra', () => {
+  it('las bajas suben la racha; al llegar a la meta, furia (más daño e inmunidad); un golpe la reinicia', () => {
     const w = quiet();
     w.player.stats.critChance = 0;
     for (let i = 0; i < 10; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
-    expect(w.fury).toBeCloseTo(10 / FURY.kills);
-    run(w, 5); // no se vacía sola
-    expect(w.fury).toBeCloseTo(10 / FURY.kills);
+    expect(w.streak).toBe(10);
+    run(w, 5); // no baja sola
+    expect(w.streak).toBe(10);
     w.player.hurtTimer = 0;
     hurtPlayer(w, 5);
-    expect(w.fury).toBe(0);
+    expect(w.streak).toBe(0);
     for (let i = 0; i < FURY.kills - 1; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(FURY_ACTIVE(w)).toBe(false);
     killEnemy(w, spawnEnemy(w, slime(), 200, 0));

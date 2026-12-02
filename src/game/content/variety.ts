@@ -150,7 +150,7 @@ export const ELITE_TRAITS: Record<EliteTrait, { name: string; color: number }> =
  * - Acorazado: escudo frontal; lo que le golpea de frente (empujándolo lejos del jugador) solo hace `armored` del daño.
  * - Divisible: al morir se parte en `splits` veteranos.
  * - Charcos: deja un charco dañino cada `puddleEvery` s.
- * - Saltarín: cada `blinkEvery` s marca un punto junto al jugador y, tras `blinkWarn` s desvaneciéndose, salta a él.
+ * - Saltarín: si se aleja y sale de la pantalla, cada `blinkEvery` s reaparece junto a su borde (nunca a la vista).
  * - Sanador: cada `healEvery` s cura a los enemigos cercanos `heal` de su vida máxima.
  */
 export const TRAITS = {
@@ -159,8 +159,6 @@ export const TRAITS = {
   puddleEvery: 1.2,
   puddle: { radius: 16, life: 4, damage: 0.6 },
   blinkEvery: 4,
-  blinkDistance: 70,
-  blinkWarn: 0.7,
   healEvery: 2,
   heal: 0.08,
   healRadius: 90,
@@ -169,7 +167,6 @@ export const TRAITS = {
 // ── 10. Rachas y furia ──────────────────────────────────────────────────────────────────────────
 
 /**
- * Cada baja llena un poco la barra de furia: `kills` bajas seguidas sin recibir daño la llenan (recibir daño la vacía;
- * no se vacía sola). Llena, da `duration` s de furia: `might` × daño y `speed` × velocidad, además de inmunidad al daño.
+ * Cada `kills` bajas seguidas sin recibir daño (recibir daño reinicia la racha) dan `duration` s de furia: `might` × daño y `speed` × velocidad, además de inmunidad al daño.
  */
 export const FURY = { kills: 250, duration: 6, might: 1.5, speed: 1.2 };

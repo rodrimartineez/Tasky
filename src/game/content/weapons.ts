@@ -75,23 +75,24 @@ export const WEAPONS: WeaponDef[] = [
     ],
   },
   {
-    // Id histórico «axe» (antes Hacha; rediseñada el 01/12/2026 como Obelisco Vigía y de nuevo como Rueda Rúnica).
+    // Id histórico «axe» (antes Hacha; rediseñada el 01/12/2026 como Obelisco Vigía y Rueda Rúnica, y el 02/12/2026 como Ariete Rúnico).
     id: 'axe',
-    name: 'Rueda Rúnica',
-    description: 'Echa a rodar ruedas de luz hacia el enemigo más cercano: arrollan y empujan a los enemigos y rebotan en los bordes de la pantalla antes de estallar.',
-    attack: 'Ruedas que arrollan en línea recta',
-    icon: 'w_runewheel',
-    color: 0x6ff2d2,
-    // `area` = radio de la rueda; `speed` = lo que rueda; `duration` = segundos que rueda antes de estallar.
-    base: s({ damage: 18, cooldown: 2.1, amount: 1, pierce: 999, area: 13, speed: 80, duration: 4, knockback: 40 }),
+    name: 'Ariete Rúnico',
+    description: 'Lanza un ariete hacia el enemigo más cercano: aparta a empujones a todo lo que encuentra en su camino y, al detenerse, rechaza a los enemigos de alrededor.',
+    attack: 'Ariete que empuja y aparta enemigos',
+    icon: 'w_ram',
+    proj: 'x_ram',
+    color: 0xffc46a,
+    // `area` = radio del ariete; `speed` = lo que corre; `duration` = segundos de carga; `knockback` = empuje del golpe final.
+    base: s({ damage: 16, cooldown: 1.7, amount: 1, pierce: 999, area: 12, speed: 230, duration: 0.45, knockback: 90 }),
     levels: [
-      L('Ruedas un 20 % mayores', { area: 2.6 }),
+      L('Ariete un 20 % mayor', { area: 2.4 }),
       L('+6 de daño', { damage: 6 }),
-      L('Una rueda más', { amount: 1 }),
-      L('Ruedan 0,5 s más', { duration: 0.5 }),
-      L('+6 de daño', { damage: 6 }),
+      L('Un ariete más', { amount: 1 }),
+      L('Carga 0,1 s más larga', { duration: 0.1 }),
+      L('+6 de daño y ataca más a menudo', { damage: 6, cooldown: -0.2 }),
       L('+8 de daño', { damage: 8 }),
-      L('Ruedas un 20 % mayores y +6 de daño', { area: 2.6, damage: 6 }),
+      L('Ariete un 20 % mayor y +6 de daño', { area: 2.4, damage: 6 }),
     ],
   },
   {

@@ -6,7 +6,7 @@ import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
 import { COLUMN_HALF, DICE, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
-import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES, TRAITS } from '../content/variety';
+import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
 import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
@@ -802,21 +802,19 @@ export class Renderer {
         // Rayo: línea fina de aviso y, al dispararse, ancho y brillante.
         const dx = (h.x2 ?? h.x) - h.x;
         const dy = (h.y2 ?? h.y) - h.y;
-        if (!armed) {
-          // Sombra bajo el aviso: se distingue aunque pase por encima de efectos claros.
-          const shade = this.threats.next(this.tex('px'));
-          shade.position.set(h.x + dx / 2, h.y + dy / 2);
-          shade.rotation = Math.atan2(dy, dx);
-          shade.scale.set(Math.hypot(dx, dy) / 2, 2.2);
-          shade.tint = 0x000000;
-          shade.alpha = 0.3;
-        }
+        // Contorno oscuro bajo el rayo: se distingue aunque pase por encima de efectos claros.
+        const shade = this.threats.next(this.tex('px'));
+        shade.position.set(h.x + dx / 2, h.y + dy / 2);
+        shade.rotation = Math.atan2(dy, dx);
+        shade.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius * 1.4 + 1.5 : 2.6);
+        shade.tint = 0x000000;
+        shade.alpha = armed ? 0.5 : 0.45;
         const line = this.threats.next(this.tex('px'));
         line.position.set(h.x + dx / 2, h.y + dy / 2);
         line.rotation = Math.atan2(dy, dx);
-        line.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius : 1);
+        line.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius : 1.2);
         line.tint = armed ? 0xffffff : (h.color ?? 0xff3c2e);
-        line.alpha = armed ? 0.85 : 0.35 + (1 - left) * 0.45;
+        line.alpha = armed ? 0.95 : 0.6 + (1 - left) * 0.4;
         if (armed) {
           const glow = this.threats.next(this.tex('px'));
           glow.position.copyFrom(line.position);
@@ -830,11 +828,7 @@ export class Renderer {
       if (kind === 'ring') {
         // Onda sísmica: la corona que va a golpear.
         for (const r of [h.inner ?? 0, h.radius]) {
-          const edge = this.threats.next(this.tex('ring'));
-          edge.position.set(h.x, h.y);
-          edge.scale.set(r / CIRCLE_RADIUS);
-          edge.tint = 0xffa04a;
-          edge.alpha = 0.4 + (1 - left) * 0.5;
+          this.threatRing(h.x, h.y, r, 0xffb45a, 0.7 + (1 - left) * 0.3);
         }
         continue;
       }
@@ -844,24 +838,27 @@ export class Renderer {
         continue;
       }
       if (!lasting && !armed) {
-        // Aviso de estallido: un relleno que crece desde el centro hasta el borde justo cuando estalla.
-        const fill = this.under.next(this.tex('disc'));
+        // Aviso de estallido: relleno rojo bien visible sobre enemigos y efectos y, dentro, un disco que crece hasta el
+        // borde justo cuando estalla.
+        const base = this.threats.next(this.tex('disc'));
+        base.position.set(h.x, h.y);
+        base.scale.set(h.radius / CIRCLE_RADIUS);
+        base.tint = h.color ?? 0xff3c2e;
+        base.alpha = 0.2 + (1 - left) * 0.12;
+        const fill = this.threats.next(this.tex('disc'));
         fill.position.set(h.x, h.y);
         fill.scale.set((h.radius * (1 - left)) / CIRCLE_RADIUS);
         fill.tint = h.color ?? 0xff3c2e;
-        fill.alpha = 0.18 + (1 - left) * 0.2;
-        fill.blendMode = 'add';
+        fill.alpha = 0.3 + (1 - left) * 0.2;
+      } else {
+        const zone = this.under.next(this.tex('disc'));
+        zone.position.set(h.x, h.y);
+        zone.scale.set(h.radius / CIRCLE_RADIUS);
+        zone.tint = kind === 'zone' ? (h.color ?? 0x7fd94a) : kind === 'slow' ? (h.color ?? 0x6bf2e0) : 0xff3c2e;
+        zone.alpha = lasting ? (armed ? 0.34 : 0.14) : 0.4;
       }
-      const zone = this.under.next(this.tex('disc'));
-      zone.position.set(h.x, h.y);
-      zone.scale.set(h.radius / CIRCLE_RADIUS);
-      zone.tint = kind === 'zone' ? (h.color ?? 0x7fd94a) : kind === 'slow' ? (h.color ?? 0x6bf2e0) : 0xff3c2e;
-      zone.alpha = lasting ? (armed ? 0.3 : 0.12) : 0.12 + (1 - left) * 0.3;
-      const rim = this.threats.next(this.tex('ring'));
-      rim.position.set(h.x, h.y);
-      rim.scale.set(h.radius / CIRCLE_RADIUS);
-      rim.tint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff6b4a;
-      rim.alpha = lasting ? 0.6 : 0.6 + Math.sin(this.clock * 20) * 0.2;
+      const rimTint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff8a6a;
+      this.threatRing(h.x, h.y, h.radius, rimTint, lasting ? 0.8 : 0.85 + Math.sin(this.clock * 20) * 0.15);
     }
     this.under.end();
     // Arqueros tensando: el abanico de sus tres flechas, cada vez más marcado (sim/world.ts, VOLLEY).
@@ -946,9 +943,7 @@ export class Renderer {
         s.tint = 0x9fd8ff;
         s.scale.set(p.x < e.x ? -size : size, size);
       } else if ((e.chill ?? 0) > 0 && e.flash <= 0) s.tint = 0xc8b8ff;
-      // Saltarín a punto de saltar: se desvanece mientras aparece su silueta en el destino.
-      if (e.blinkTo) s.alpha *= 1 - 0.75 * this.blinkProgress(e);
-      if (e.trait) this.drawTrait(e, p.x, p.y, s);
+      if (e.trait) this.drawTrait(e, p.x, p.y);
     }
     // Jefes en su propia capa (encima de charcos, vórtices y efectos de las armas), mucho más grandes que el jugador y con
     // un aura de su color. Se apuntan sus posiciones para que los círculos grandes de las armas se atenúen sobre ellos.
@@ -1285,34 +1280,27 @@ export class Renderer {
   }
 
   /** Rasgo de un élite (variedad): anillo de su color y, en los acorazados, el escudo de cara al jugador. */
-  /** Avance (0–1) del aviso de salto de un élite saltarín. */
-  private blinkProgress(e: World['enemies'][number]) {
-    return Math.min(1, Math.max(0, 1 - (e.traitT ?? 0) / TRAITS.blinkWarn));
+  /** Borde de una zona de peligro: anillo claro sobre un contorno oscuro, legible sobre cualquier fondo o efecto. */
+  private threatRing(x: number, y: number, radius: number, tint: number, alpha: number) {
+    const outline = this.threats.next(this.tex('ring'));
+    outline.position.set(x, y);
+    outline.scale.set((radius + 1.5) / CIRCLE_RADIUS);
+    outline.tint = 0x000000;
+    outline.alpha = 0.5;
+    const rim = this.threats.next(this.tex('ring'));
+    rim.position.set(x, y);
+    rim.scale.set(radius / CIRCLE_RADIUS);
+    rim.tint = tint;
+    rim.alpha = alpha;
   }
 
-  private drawTrait(e: World['enemies'][number], px: number, py: number, body: Sprite) {
+  private drawTrait(e: World['enemies'][number], px: number, py: number) {
     const color = ELITE_TRAITS[e.trait!].color;
     const ring = this.enemies.next(this.tex('ring'));
     ring.position.set(e.x, e.y + 2);
     ring.scale.set((e.radius + 5) / CIRCLE_RADIUS, (e.radius + 5) * 0.55 / CIRCLE_RADIUS);
     ring.tint = color;
     ring.alpha = 0.6 + 0.3 * Math.sin(this.clock * 5 + e.uid);
-    if (e.blinkTo) {
-      // Destino del salto: un círculo que se cierra y la silueta del élite que se va materializando.
-      const k = this.blinkProgress(e);
-      const r = e.radius + 4 + 18 * (1 - k);
-      const mark = this.enemies.next(this.tex('ring'));
-      mark.position.set(e.blinkTo.x, e.blinkTo.y + 2);
-      mark.scale.set(r / CIRCLE_RADIUS, (r * 0.55) / CIRCLE_RADIUS);
-      mark.tint = color;
-      mark.alpha = 0.4 + 0.5 * k;
-      const ghost = this.enemies.next(this.tex(e.def.sprite, true));
-      ghost.position.set(e.blinkTo.x, e.blinkTo.y);
-      ghost.scale.copyFrom(body.scale);
-      ghost.tint = color;
-      ghost.alpha = 0.6 * k;
-      ghost.blendMode = 'add';
-    }
     if (e.trait !== 'armored') return;
     const a = Math.atan2(py - e.y, px - e.x);
     const shield = this.enemies.next(this.tex('px'));
@@ -1674,8 +1662,8 @@ export class Renderer {
         s.rotation = shot.angle;
         return;
       }
-      case 'wheel':
-        this.drawWheel(pool, shot);
+      case 'ram':
+        this.drawRam(pool, shot);
         return;
       case 'die': {
         if (this.weaponIds[shot.weapon] === 'boomerang') {
@@ -2012,79 +2000,21 @@ export class Renderer {
       this.grain(this.under, trail[i], trail[i + 1], 0x6a2010, 0xff5a1f, i);
   }
 
-  /** Rueda Rúnica (y Carro de Runas): llanta de luz que gira, radios, runas en el borde, sombra y polvo detrás. */
-  private drawWheel(pool: Pool, shot: Projectile) {
-    const color = shot.color ?? 0x6ff2d2;
-    const r = shot.radius;
-    const speed = Math.hypot(shot.vx, shot.vy) || 1;
-    const dx = shot.vx / speed;
-    const dy = shot.vy / speed;
-    const fade = Math.min(1, shot.life / 0.2);
+  /** Ariete Rúnico y bloques de la Prensa: el sprite orientado a su avance, con sombra y un rastro corto de polvo. */
+  private drawRam(pool: Pool, shot: Projectile) {
+    const color = shot.color ?? 0xffc46a;
+    const dx = Math.cos(shot.angle);
+    const dy = Math.sin(shot.angle);
     const shadow = pool.next(this.tex('disc'));
-    shadow.position.set(shot.x, shot.y + r * 0.85);
-    shadow.scale.set((r * 0.9) / CIRCLE_RADIUS, (r * 0.3) / CIRCLE_RADIUS);
+    shadow.position.set(shot.x, shot.y + shot.radius * 0.7);
+    shadow.scale.set((shot.radius * 1.2) / CIRCLE_RADIUS, (shot.radius * 0.45) / CIRCLE_RADIUS);
     shadow.tint = 0x000000;
-    shadow.alpha = 0.3 * fade;
-    // Estela: dos llantas tenues detrás.
-    for (let k = 2; k >= 1; k--) {
-      const ghost = pool.next(this.tex('ring'));
-      ghost.position.set(shot.x - dx * r * 0.45 * k, shot.y - dy * r * 0.45 * k);
-      ghost.scale.set(r / CIRCLE_RADIUS);
-      ghost.tint = color;
-      ghost.alpha = (0.28 - k * 0.1) * fade;
-      ghost.blendMode = 'add';
-    }
-    const glow = pool.next(this.tex('disc'));
-    glow.position.set(shot.x, shot.y);
-    glow.scale.set((r * 1.35) / CIRCLE_RADIUS);
-    glow.tint = color;
-    glow.alpha = 0.22 * fade;
-    glow.blendMode = 'add';
-    const body = pool.next(this.tex('disc'));
-    body.position.set(shot.x, shot.y);
-    body.scale.set(r / CIRCLE_RADIUS);
-    body.tint = 0x0e2a2a;
-    body.alpha = 0.45 * fade;
-    for (const [scale, tint, alpha] of [
-      [1, color, 0.95],
-      [0.9, 0xffffff, 0.55],
-      [0.55, color, 0.6],
-    ] as const) {
-      const rim = pool.next(this.tex('ring'));
-      rim.position.set(shot.x, shot.y);
-      rim.scale.set((r * scale) / CIRCLE_RADIUS);
-      rim.tint = tint;
-      rim.alpha = alpha * fade;
-      rim.blendMode = 'add';
-    }
-    // Radios que giran con la rueda.
-    for (let k = 0; k < 4; k++) {
-      const spoke = pool.next(this.tex('px'));
-      spoke.position.set(shot.x, shot.y);
-      spoke.rotation = shot.orbitR + (k * Math.PI) / 4;
-      spoke.scale.set(r * 0.85, k % 2 ? 0.5 : 0.8);
-      spoke.tint = k % 2 ? color : 0xe8fffb;
-      spoke.alpha = 0.8 * fade;
-    }
-    // Runas del borde.
-    const runes = 8;
-    for (let k = 0; k < runes; k++) {
-      const a = shot.orbitR + (k / runes) * Math.PI * 2;
-      const rune = pool.next(this.tex('px'));
-      rune.position.set(shot.x + Math.cos(a) * r * 0.75, shot.y + Math.sin(a) * r * 0.75);
-      rune.rotation = a;
-      rune.scale.set(k % 2 ? 1 : 0.7);
-      rune.tint = k % 2 ? 0xffffff : color;
-      rune.alpha = fade;
-      rune.blendMode = 'add';
-    }
-    const hub = pool.next(this.tex('disc'));
-    hub.position.set(shot.x, shot.y);
-    hub.scale.set((r * 0.22) / CIRCLE_RADIUS);
-    hub.tint = 0xffffff;
-    hub.alpha = fade;
-    // Polvo que levanta al rodar.
-    if (Math.random() < 0.35) this.spark(shot.x - dx * r, shot.y + r * 0.8, -dx * 20 + (Math.random() - 0.5) * 20, -12 - Math.random() * 10, 0.4, 0xc8b89a, { size: 1.5, drag: 2, grav: 20 });
+    shadow.alpha = 0.3;
+    const s = pool.next(this.tex(shot.sprite));
+    s.position.set(shot.x, shot.y);
+    s.rotation = shot.angle;
+    s.scale.set(Math.max(1, shot.radius / 8));
+    if (Math.random() < 0.5) this.spark(shot.x - dx * shot.radius, shot.y - dy * shot.radius, -dx * 12, -dy * 12 - 6, 0.25, color, { size: 1, drag: 3 });
   }
 
   /** Dados del Destino: marca de caída, dado que voltea en el aire con estela y, al caer, la cara con un golpe de luz. */

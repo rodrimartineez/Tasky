@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Ban, Dices, Flame, Pause, Skull, SkipForward } from 'lucide-react';
 import { PASSIVE_BY_ID } from '../../../game/content/passives';
 import { TUNA_IDS, WEAPON_BY_ID } from '../../../game/content/weapons';
-import { COMBO_TIERS, Game, SPEEDS, type Hud } from '../../../game/Game';
+import { STREAK_TIERS, Game, SPEEDS, type Hud } from '../../../game/Game';
 import { overLevels, overTier } from '../../../game/sim/upgrades';
 import type { ShrineOffer } from '../../../game/content/variety';
 import { MAX_PASSIVES, MAX_WEAPONS, RUN_SECONDS, type RunConfig, type RunResult, type UpgradeChoice, type World } from '../../../game/sim/types';
@@ -404,13 +404,13 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
             </div>
           )}
           {hud.wave && !hud.cycleBoss && !hud.bossAlive && <div className={styles.wave}>¡Oleada!</div>}
-          {hud.combo >= 10 && (
-            <div className={styles.combo} data-tier={hud.comboTier} role="status">
-              <b key={hud.combo}>{hud.combo}</b>
-              <small>bajas seguidas</small>
-              {hud.comboTier >= 0 && <span key={hud.comboTier}>{COMBO_TIERS[hud.comboTier].name}</span>}
-            </div>
-          )}
+          <div className={styles.combo} data-tier={hud.streakTier} data-fury={hud.furyActive} role="status">
+            <b key={hud.streak}>{hud.streak}</b>
+            <small>bajas sin daño</small>
+            {(hud.furyActive || hud.streakTier >= 0) && (
+              <span key={hud.furyActive ? 'fury' : hud.streakTier}>{hud.furyActive ? '¡Furia!' : STREAK_TIERS[hud.streakTier].name}</span>
+            )}
+          </div>
           {hud.notice && (
             <div key={hud.notice} className={styles.notice} role="status">
               {hud.notice}
@@ -426,14 +426,6 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
               {hud.modifier.name}
               {modifierOpen && <span className={styles.modifierText}>{hud.modifier.text}</span>}
             </button>
-          )}
-          {hud.modifier && (
-            <div className={styles.fury} data-active={hud.furyActive} aria-label={hud.furyActive ? 'Furia activa' : `Racha ${Math.round(hud.fury * 100)} %`}>
-              <span>{hud.furyActive ? '¡Furia!' : 'Racha'}</span>
-              <i>
-                <b style={{ width: `${(hud.furyActive ? 1 : hud.fury) * 100}%` }} />
-              </i>
-            </div>
           )}
         </div>
       )}

@@ -76,12 +76,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'lens',
     {
       id: 'deathspiral',
-      name: 'Carro de Runas',
-      description: 'Cuatro ruedas enormes, una por diagonal, que dejan un rastro de runas ardientes y, al pararse, estallan en rayos de luz.',
-      icon: 'w_runechariot',
+      name: 'Prensa de Runas',
+      description: 'Dos bloques de runas se lanzan desde lados opuestos y arrastran a los enemigos hasta juntarse sobre ellos: los aplastan en un punto, con un daño mucho mayor, y los dejan amontonados.',
+      icon: 'w_press',
+      proj: 'x_press',
       color: 0x8afff0,
     },
-    { damage: 40, cooldown: 2.5, amount: 4, pierce: 999, area: 21, speed: 90, duration: 4, knockback: 50 },
+    { damage: 55, cooldown: 1.6, amount: 2, pierce: 999, area: 14, speed: 0, duration: 0.55, knockback: 0 },
   ),
   evolution(
     'boomerang',

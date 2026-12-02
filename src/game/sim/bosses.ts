@@ -1,7 +1,7 @@
 import { CYCLE_BOSS_BY_ID, REAPER } from '../content/bosses';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { BOSS_VARIANTS } from '../content/variety';
-import { damageEnemy, emit, hurtPlayer, maxEnemies, near, queryNear, rand, ringPoint, spawnEnemy } from './core';
+import { damageEnemy, emit, hurtPlayer, maxEnemies, near, queryNear, rand, relocateOffScreen, ringPoint, spawnEnemy } from './core';
 import type { BossPattern, Enemy, EnemyDef, Hazard, World } from './types';
 import { enemyShot } from './weapons';
 
@@ -359,10 +359,10 @@ const ATTACKS: Record<BossPattern, Attack> = {
   blink: {
     duration: 0.6,
     begin(c) {
-      const angle = rand(c.w) * Math.PI * 2;
-      [c.e.x, c.e.y] = polar(c.p.x, c.p.y, angle, 95);
+      // Solo se teletransporta si está fuera de la pantalla; a la vista, dispara desde donde está.
+      relocateOffScreen(c.w, c.e);
       emit(c.w, { type: 'ring', x: c.e.x, y: c.e.y, radius: 30, color: c.color });
-      ring(c, 6 + c.round, 50, angle);
+      ring(c, 6 + c.round, 50, rand(c.w) * Math.PI * 2);
     },
   },
   snipe: {
@@ -412,17 +412,15 @@ const ATTACKS: Record<BossPattern, Attack> = {
     },
   },
   dive: {
-    // Se sumerge y emerge sobre el punto marcado, aplastando lo que haya y soltando una onda.
+    // Se sumerge y, si está fuera de la pantalla, emerge en su borde; a la vista no se mueve. Siempre suelta la onda.
     duration: 1.6,
     still: true,
     begin(c) {
-      c.e.tx = c.p.x;
-      c.e.ty = c.p.y;
       blast(c, c.p.x, c.p.y, 40, 1.1, 2.5);
     },
     tick(c, t, dt) {
       if (at(t, dt, 1.1)) {
-        [c.e.x, c.e.y] = [c.e.tx ?? c.e.x, c.e.ty ?? c.e.y];
+        relocateOffScreen(c.w, c.e);
         ring(c, 8 + c.round, 60);
         pulse(c, 36);
         emit(c.w, { type: 'shake', power: 5 });
