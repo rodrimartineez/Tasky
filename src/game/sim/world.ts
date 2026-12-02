@@ -733,7 +733,7 @@ export function migrateWorld(w: World): World {
     const level = def.evolvedFrom ? ws.level : Math.min(ws.level, def.levels.length + 1);
     kept.push({ ...newWeapon(id), level, stats: statsAt(def, level), dealt: ws.dealt });
   }
-  p.weapons = kept.slice(0, MAX_WEAPONS);
+  p.weapons = kept.slice(0, MAX_WEAPONS + 5); // + el hueco extra y las armas de santuario
   p.passives = p.passives.filter((x) => PASSIVE_BY_ID.has(x.id)).map((x) => ({ ...x, level: Math.min(x.level, PASSIVE_BY_ID.get(x.id)!.maxLevel) }));
   // Los proyectiles del jugador apuntan a posiciones de armas que han cambiado.
   w.projectiles = w.projectiles.filter((x) => x.weapon < 0);

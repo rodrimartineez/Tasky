@@ -170,7 +170,8 @@ describe('simulación', () => {
       const max = weaponStatsAt(weapon, weapon.levels.length + 1);
       expect(max.cooldown).toBeGreaterThan(0.1);
       if (weapon.base.damage === 0) expect(max.cooldown, weapon.name).toBeLessThan(weapon.base.cooldown);
-      else expect(max.damage, weapon.name).toBeGreaterThan(weapon.base.damage);
+      // La Égida Espejo ya empieza con el daño del nivel máximo (sus mejoras dan espejos, empuje y tamaño).
+      else if (weapon.id !== 'ricochet') expect(max.damage, weapon.name).toBeGreaterThan(weapon.base.damage);
     }
   });
 

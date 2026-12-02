@@ -7,7 +7,7 @@ import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
-import { hurtPlayer, rebuildGrid, spawnEnemy } from './core';
+import { hurtPlayer, rebuildGrid, spawnEnemy, weaponBoost } from './core';
 import { levelHp } from './difficulty';
 import { BASE_STATS, MAX_WEAPONS, type Stats, type World } from './types';
 import {
@@ -295,7 +295,7 @@ describe('mecánicas propias de las armas', () => {
     for (let i = 0; i < 60; i++) step(w, 1 / 60, 0, 0);
     expect(a.freeze).toBeGreaterThan(0);
     expect(a.maxHp - a.hp).toBeGreaterThan(0);
-    expect(b.maxHp - b.hp).toBeCloseTo((a.maxHp - a.hp) * CLOCK.shatter, 0);
+    expect(Math.abs(b.maxHp - b.hp - (a.maxHp - a.hp) * CLOCK.shatter)).toBeLessThanOrEqual(1);
     // Fuera del alcance de la manecilla, nada.
     const far = dummy(w, 150, 0);
     ws.timer = 0;
@@ -314,7 +314,7 @@ describe('mecánicas propias de las armas', () => {
       end.timer = 0;
       for (let i = 0; i < 60; i++) step(v, 1 / 60, 0, 0);
     }
-    expect(far.maxHp - far.hp).toBeCloseTo(end.stats.damage * CLOCK.chime, -1);
+    expect(far.maxHp - far.hp).toBeCloseTo(end.stats.damage * CLOCK.chime * weaponBoost(v), -1);
     expect(v.player.hp).toBeGreaterThan(10);
   });
 
@@ -328,23 +328,51 @@ describe('mecánicas propias de las armas', () => {
     expect(w.projectiles.some((p) => p.kind === 'bolt' && p.weapon === 0)).toBe(true);
   });
 
-  it('la Égida Espejo frena a quien la cruza sin detenerlo del todo', () => {
-    const cross = (mirror: boolean) => {
-      const w = createWorld(config(mirror ? 'ricochet' : 'laurel', tough));
-      w.player.dirX = 1;
-      w.player.dirY = 0;
-      const e = spawnEnemy(w, slime(), w.player.x + 45, w.player.y);
-      e.hp = e.maxHp = 1e6;
-      const ws = w.player.weapons[0];
-      ws.stats = { ...ws.stats, damage: 0, knockback: 0 };
-      ws.timer = 0;
-      run(w, 1.2);
-      return Math.hypot(e.x - w.player.x, e.y - w.player.y);
-    };
-    const free = cross(false);
-    const shoved = cross(true);
-    expect(shoved).toBeGreaterThan(free + 5);
-    expect(shoved).toBeLessThan(45);
+  it('la Égida Espejo empuja una sola vez a quien la toca y después le deja cruzarla', () => {
+    const w = createWorld(config('ricochet', tough));
+    w.player.dirX = 1;
+    w.player.dirY = 0;
+    const e = spawnEnemy(w, slime(), w.player.x + 60, w.player.y);
+    e.hp = e.maxHp = 1e6;
+    w.player.weapons[0].timer = 0;
+    let pushedAt = -1;
+    let closest = Infinity;
+    for (let i = 0; i < 60 * 8; i++) {
+      step(w, 1 / 60, 0, 0);
+      closest = Math.min(closest, Math.hypot(e.x - w.player.x, e.y - w.player.y));
+      if (pushedAt < 0 && e.shoveT) pushedAt = w.time;
+    }
+    expect(pushedAt).toBeGreaterThan(0);
+    expect(closest).toBeLessThan(20); // llegó hasta el jugador: no queda atrapado
+  });
+
+  it('Égida Espejo: el daño es el del nivel máximo desde el nivel 1 y las mejoras dan espejos (4), empuje y tamaño', () => {
+    const def = WEAPON_BY_ID.get('ricochet')!;
+    const [first, last] = [statsAt(def, 1), statsAt(def, maxLevelOf('ricochet'))];
+    expect(first.damage).toBe(last.damage);
+    expect(last.amount).toBe(4);
+    expect(last.knockback).toBeGreaterThan(first.knockback);
+    expect(last.area).toBeGreaterThan(first.area);
+  });
+
+  it('el Ariete Rúnico no mueve a los jefes, sí a los normales, y detiene la embestida de un enemigo', () => {
+    const w = createWorld(config('axe', tough));
+    w.player.weapons[0].timer = 0;
+    const normal = dummy(w, w.player.x + 40, w.player.y + 6);
+    normal.def = { ...normal.def, knockResist: 0 };
+    const boss = dummy(w, w.player.x + 40, w.player.y - 30);
+    boss.def = { ...boss.def, ai: 'boss', knockResist: 0 };
+    const charger = spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, w.player.x + 25, w.player.y + 3);
+    charger.hp = charger.maxHp = 1e6;
+    charger.state = 2;
+    charger.t1 = 5;
+    charger.vx = charger.vy = 0;
+    const [bx, by] = [boss.x, boss.y];
+    const nx = normal.x;
+    run(w, 1.5);
+    expect(normal.x).not.toBe(nx);
+    expect([boss.x, boss.y]).toEqual([bx, by]);
+    expect(charger.state).not.toBe(2);
   });
 
   it('los ataques del jugador parten las flechas de los enemigos normales, pero no los disparos de jefe', () => {
@@ -962,7 +990,7 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(target.maxHp - target.hp).toBeGreaterThanOrEqual(WEAPON_BY_ID.get('deathspiral')!.base.damage * 2.5);
   });
 
-  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva dos más que la Égida al máximo', () => {
+  it('Égida Espejo y Bastión: los proyectiles extra no cambian cuántos espejos hay; el Bastión lleva uno más que la Égida al máximo', () => {
     const mirrors = (id: string, amount = 0) => {
       const { w } = only(id);
       w.player.stats.amount += amount;
@@ -970,8 +998,8 @@ describe('ajustes de armas (02/12/2026)', () => {
       return w.projectiles.filter((p) => p.kind === 'mirror').length;
     };
     expect(mirrors('ricochet', 3)).toBe(mirrors('ricochet'));
-    // El Bastión lleva dos prismas más que espejos tiene la Égida al máximo.
-    expect(mirrors('luckyblades')).toBe(mirrors('ricochet') + 2);
+    // El Bastión lleva un prisma más que espejos tiene la Égida al máximo (5 y 4).
+    expect(mirrors('luckyblades')).toBe(mirrors('ricochet') + 1);
     expect(mirrors('luckyblades', 3)).toBe(mirrors('luckyblades'));
   });
 

@@ -144,7 +144,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'storm',
     'horn',
     { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces y luego salta a los dos enemigos más cercanos.', icon: 'w_tempest', color: 0xe3b8ff },
-    { damage: 185, cooldown: 2.6, amount: 5, area: 80 },
+    { damage: 195, cooldown: 2.6, amount: 5, area: 80 },
   ),
   evolution(
     'pentagram',

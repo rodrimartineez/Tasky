@@ -51,7 +51,7 @@ export interface Stats {
 }
 
 export const BASE_STATS: Stats = {
-  maxHp: 100,
+  maxHp: 110,
   regen: 0,
   armor: 0,
   moveSpeed: 62,
@@ -298,6 +298,8 @@ export interface RunConfig {
 export interface WeaponState {
   id: string;
   level: number;
+  /** Arma de un santuario: no ocupa ninguno de los huecos de arma. */
+  bonus?: boolean;
   stats: WeaponStats;
   /** Segundos hasta el próximo ataque. */
   timer: number;
@@ -398,6 +400,8 @@ export interface Enemy {
   sap?: number;
   /** Segundos hasta que un arma de contacto continuo (orbes, aura) puede volver a golpearlo. */
   contactCd: number;
+  /** Égida Espejo: hasta qué segundo no vuelve a recibir su empujón (así puede cruzarla). */
+  shoveT?: number;
   /** Aguijones de Ámbar clavados (al llegar al tope estalla) y segundos hasta que se caen. */
   stings?: number;
   stingT?: number;
@@ -642,6 +646,9 @@ export interface World {
   shrinesSpawned?: number;
   shrine?: { x: number; y: number; until: number };
   shrineOffers?: string[];
+  /** Huecos extra de santuario: un séptimo hueco de arma y/o de pasiva. */
+  extraWeaponSlot?: boolean;
+  extraPassiveSlot?: boolean;
   /** El último jefe del escenario salió con variante (el siguiente sale normal). */
   lastBossVariant?: boolean;
   /** Racha: bajas seguidas sin recibir daño, y segundo hasta el que dura la furia activa. */
@@ -675,3 +682,6 @@ export const RUN_SECONDS = 15 * 60;
 export const TIMELINE = 2;
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
+/** Huecos de la partida: los seis de siempre más el extra que da un santuario. */
+export const weaponLimit = (w: World) => MAX_WEAPONS + (w.extraWeaponSlot ? 1 : 0);
+export const passiveLimit = (w: World) => MAX_PASSIVES + (w.extraPassiveSlot ? 1 : 0);

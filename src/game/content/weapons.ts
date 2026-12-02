@@ -78,13 +78,13 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «axe» (antes Hacha; rediseñada el 01/12/2026 como Obelisco Vigía y Rueda Rúnica, y el 02/12/2026 como Ariete Rúnico).
     id: 'axe',
     name: 'Ariete Rúnico',
-    description: 'Lanza un ariete hacia el enemigo más cercano: aparta a empujones a todo lo que encuentra en su camino y, al detenerse, rechaza a los enemigos de alrededor.',
+    description: 'Un ariete que avanza contra el enemigo más cercano empujando a todos los que encuentra.',
     attack: 'Ariete que empuja y aparta enemigos',
     icon: 'w_ram',
     proj: 'x_ram',
     color: 0xffc46a,
     // `area` = radio del ariete; `speed` = lo que corre; `duration` = segundos de carga; `knockback` = empuje del golpe final.
-    base: s({ damage: 16, cooldown: 1.7, amount: 1, pierce: 999, area: 12, speed: 230, duration: 0.45, knockback: 90 }),
+    base: s({ damage: 19, cooldown: 1.7, amount: 1, pierce: 999, area: 14, speed: 75, duration: 1.5, knockback: 115 }),
     levels: [
       L('Ariete un 20 % mayor', { area: 2.4 }),
       L('+6 de daño', { damage: 6 }),
@@ -200,15 +200,16 @@ export const WEAPONS: WeaponDef[] = [
     // `area` = tamaño del espejo; `amount` = espejos (repartidos alrededor; no les afectan los proyectiles extra del
     // jugador). Siempre alzados (desde el 01/12/2026; antes duraban 0,9 s y se alzaban cada `cooldown`): las mejoras de
     // duración y de recarga pasaron a ser de daño y de empuje.
-    base: s({ damage: 16, cooldown: 2.2, amount: 1, area: 26, knockback: 60 }),
+    // Desde el 02/12/2026 el daño es siempre el del nivel máximo; las mejoras dan espejos (4 al máximo), empuje, tamaño y distancia.
+    base: s({ damage: 34, cooldown: 2.2, amount: 1, area: 24, knockback: 40 }),
     levels: [
-      L('+6 de daño', { damage: 6 }),
       L('Un espejo más', { amount: 1 }),
-      L('+25 % de empuje', { knockback: 15 }),
-      L('+15 % de tamaño', { area: 4 }),
-      L('+6 de daño', { damage: 6 }),
+      L('+25 % de empuje', { knockback: 10 }),
+      L('+15 % de tamaño y distancia', { area: 3.6 }),
       L('Un espejo más', { amount: 1 }),
-      L('+6 de daño y +25 % de empuje', { damage: 6, knockback: 15 }),
+      L('+25 % de empuje', { knockback: 10 }),
+      L('+15 % de tamaño y distancia', { area: 3.6 }),
+      L('Un espejo más y +25 % de empuje', { amount: 1, knockback: 10 }),
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { Input } from './input/input';
 import { Renderer } from './render/renderer';
-import type { RunConfig, RunResult, UpgradeChoice, World } from './sim/types';
+import { passiveLimit, weaponLimit, type RunConfig, type RunResult, type UpgradeChoice, type World } from './sim/types';
 import { GameAudio } from './audio/listener';
 import { FURY_ACTIVE, inWave, modifierOf, timeHpScale } from './sim/core';
 import { SHRINE_BY_ID, type ShrineOffer } from './content/variety';
@@ -26,6 +26,9 @@ export interface Hud {
   /** `ready`: al nivel máximo y con la pasiva de su evolución (el próximo cofre la evoluciona). */
   weapons: { id: string; level: number; ready: boolean }[];
   passives: { id: string; level: number }[];
+  /** Huecos que se muestran: los de cada tipo (con el extra de santuario) y, en armas, uno más por cada arma de santuario. */
+  weaponSlots: number;
+  passiveSlots: number;
   bossAlive: boolean;
   /** Jefe de ciclo en pantalla: nombre y vida que le queda (0–1). */
   cycleBoss: { name: string; hp: number } | null;
@@ -244,6 +247,8 @@ export class Game {
       gold: Math.floor(w.gold),
       weapons: p.weapons.map((x) => ({ id: x.id, level: x.level, ready: evolutionReady(w, x) !== null })),
       passives: p.passives.map((x) => ({ id: x.id, level: x.level })),
+      weaponSlots: weaponLimit(w) + p.weapons.filter((x) => x.bonus).length,
+      passiveSlots: passiveLimit(w),
       bossAlive: w.bossAlive,
       cycleBoss: cycleBossHud(w),
       reaper: !!w.completed,

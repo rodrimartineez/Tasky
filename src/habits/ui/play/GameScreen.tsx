@@ -6,7 +6,7 @@ import { TUNA_IDS, WEAPON_BY_ID } from '../../../game/content/weapons';
 import { STREAK_TIERS, Game, SPEEDS, type Hud } from '../../../game/Game';
 import { overLevels, overTier } from '../../../game/sim/upgrades';
 import type { ShrineOffer } from '../../../game/content/variety';
-import { MAX_PASSIVES, MAX_WEAPONS, RUN_SECONDS, type RunConfig, type RunResult, type UpgradeChoice, type World } from '../../../game/sim/types';
+import { RUN_SECONDS, type RunConfig, type RunResult, type UpgradeChoice, type World } from '../../../game/sim/types';
 import { spriteDataUrl } from '../../../game/sprites/atlas';
 import { now } from '../../../core/clock';
 import { saveRunSnapshot } from '../../state/store';
@@ -159,8 +159,8 @@ function PurgePanel({ hud, onConfirm }: { hud: Hud; onConfirm: (weapons: number[
       <div className={styles.panel} role="dialog" aria-label="Purga">
         <h2 className={styles.title}>Purga</h2>
         <p className={styles.note}>Marca lo que quieras eliminar. Sus huecos quedarán libres para conseguir otras armas y pasivas.</p>
-        {group('Armas', hud.weapons, MAX_WEAPONS, WEAPON_BY_ID, weapons, (i) => setWeapons((l) => toggle(l, i)))}
-        {group('Pasivas', hud.passives, MAX_PASSIVES, PASSIVE_BY_ID, passives, (i) => setPassives((l) => toggle(l, i)))}
+        {group('Armas', hud.weapons, hud.weaponSlots, WEAPON_BY_ID, weapons, (i) => setWeapons((l) => toggle(l, i)))}
+        {group('Pasivas', hud.passives, hud.passiveSlots, PASSIVE_BY_ID, passives, (i) => setPassives((l) => toggle(l, i)))}
         {unarmed && <p className={styles.purgeWarn}>¡Te quedarás sin armas! Nadie te protegerá.</p>}
         <button type="button" className={styles.primary} onClick={() => onConfirm(weapons, passives)}>
           {count > 0 ? `Eliminar ${count} ${count === 1 ? 'objeto' : 'objetos'}` : 'No eliminar nada'}
@@ -385,8 +385,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
             </span>
           </div>
           <div className={styles.loadout}>
-            <Slots items={hud.weapons} total={MAX_WEAPONS} defs={WEAPON_BY_ID} />
-            <Slots items={hud.passives} total={MAX_PASSIVES} defs={PASSIVE_BY_ID} passive />
+            <Slots items={hud.weapons} total={hud.weaponSlots} defs={WEAPON_BY_ID} />
+            <Slots items={hud.passives} total={hud.passiveSlots} defs={PASSIVE_BY_ID} passive />
           </div>
           {hud.cycleBoss ? (
             <div className={styles.bossBar} role="status">

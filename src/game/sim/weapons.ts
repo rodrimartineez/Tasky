@@ -889,8 +889,9 @@ function stick(w: World, p: Projectile, e: Enemy) {
 export const RAM = { aim: 400, spread: 0.5, rehit: 0.4, reach: 1.4, side: 110, burst: { radius: 2.2, damage: 0.6 } };
 export const PRESS = { gap: 80, crush: 3, pull: 0.7, damage: 2.5 };
 
-/** Desplaza a un enemigo sin dañarlo (lo que resista el retroceso, también lo resiste). */
+/** Desplaza a un enemigo sin dañarlo (lo que resista el retroceso, también lo resiste). Los jefes nunca se mueven. */
 function shove(e: Enemy, dx: number, dy: number) {
+  if (e.def.ai === 'boss') return;
   const k = 1 - e.def.knockResist;
   e.x += dx * k;
   e.y += dy * k;
@@ -1105,10 +1106,10 @@ const powder: Fire = (w, ws, index, n) => {
 /**
  * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
  * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
- * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Mientras un
- * enemigo cruza el espejo, este lo empuja hacia fuera a `shove` × su velocidad: frena su avance sin llegar a pararlo.
+ * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Un enemigo
+ * recibe el empujón del espejo una sola vez al tocarlo y, durante `pass` s, puede cruzarlo sin que lo vuelva a empujar.
  */
-export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, shove: 0.55 };
+export const MIRROR = { arc: 0.75, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1663,6 +1664,14 @@ export function updateProjectiles(w: World, dt: number) {
         for (let i = 0; i < count; i++) {
           const e = near[i];
           if (e.def.ai === 'reaper') continue;
+          // Choca con la embestida de un enemigo (normal o élite) y la detiene.
+          if (e.def.ai === 'charger' && e.state === 2) {
+            e.state = 0;
+            e.t2 = 2;
+            e.vx = e.vy = 0;
+            e.flash = 0.1;
+            emit(w, { type: 'puff', x: e.x, y: e.y, color: p.color ?? 0xffc46a, count: 5 });
+          }
           if (evolved) shove(e, p.vx * dt, p.vy * dt);
           else {
             // Lo aparta hacia el lado en que está y lo arrastra un poco hacia delante.
@@ -1671,12 +1680,26 @@ export function updateProjectiles(w: World, dt: number) {
           }
           if (p.hit.includes(e.uid)) continue;
           p.hit.push(e.uid);
-          damageEnemy(w, e, p.damage, p.weapon, evolved ? 0 : (p.vx / speed) * p.knockback * 0.3, evolved ? 0 : (p.vy / speed) * p.knockback * 0.3);
+          const push = evolved || e.def.ai === 'boss' ? 0 : p.knockback * 0.3;
+          damageEnemy(w, e, p.damage, p.weapon, (p.vx / speed) * push, (p.vy / speed) * push);
           hitFx(w, p, e.x, e.y);
         }
         if (p.life <= 0) {
           const { x, y, radius, damage, weapon, knockback, color } = p;
-          if (!evolved) deferred.push(() => blast(w, x, y, radius * RAM.burst.radius, damage * RAM.burst.damage, weapon, knockback, color ?? 0xffc46a, 0.4, true));
+          if (!evolved)
+            deferred.push(() => {
+              // Golpe final: rechaza a los de alrededor (menos a los jefes, que reciben el daño sin moverse).
+              const reach = radius * RAM.burst.radius;
+              emit(w, { type: 'ring', x, y, radius: reach, color: color ?? 0xffc46a });
+              emit(w, { type: 'puff', x, y, color: color ?? 0xffc46a, count: 8 });
+              emit(w, { type: 'shake', power: 0.4 });
+              const hits = queryNear(x, y, reach);
+              for (const e of near.slice(0, hits)) {
+                const d = Math.hypot(e.x - x, e.y - y) || 1;
+                const push = e.def.ai === 'boss' ? 0 : knockback;
+                damageEnemy(w, e, damage * RAM.burst.damage, weapon, ((e.x - x) / d) * push, ((e.y - y) / d) * push, true);
+              }
+            });
           else if (p.sx === 1) {
             // Aplastamiento: junta a los enemigos del choque y los golpea fuerte.
             const { tx, ty } = p;
@@ -1747,21 +1770,22 @@ export function updateProjectiles(w: World, dt: number) {
         p.angle = (bastion ? 0 : facing(w)) + p.sx;
         p.x = player.x + Math.cos(p.angle) * p.orbitR;
         p.y = player.y + Math.sin(p.angle) * p.orbitR;
-        // Golpea y aparta lo que toca el espejo; mientras lo cruza, además, lo va empujando hacia fuera.
+        // Golpea lo que toca el espejo y lo empuja una sola vez; después el enemigo puede cruzarlo.
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count; i++) {
           const e = near[i];
-          const ox = e.x - player.x;
-          const oy = e.y - player.y;
-          const od = Math.hypot(ox, oy) || 1;
-          const shove = e.speed * MIRROR.shove * (1 - e.def.knockResist) - (e.kx * ox + e.ky * oy) / od;
-          if (shove > 0) {
-            e.kx += (ox / od) * shove;
-            e.ky += (oy / od) * shove;
+          const pushed = (e.shoveT ?? 0) > w.time;
+          const kb = pushed ? 0 : p.knockback;
+          if (!pushed) e.shoveT = w.time + MIRROR.pass;
+          if (e.contactCd > 0) {
+            if (!pushed) {
+              e.kx += Math.cos(p.angle) * kb * (1 - e.def.knockResist);
+              e.ky += Math.sin(p.angle) * kb * (1 - e.def.knockResist);
+            }
+            continue;
           }
-          if (e.contactCd > 0) continue;
           e.contactCd = bastion ? MIRROR.bastionBash : 0.5;
-          damageEnemy(w, e, p.damage, p.weapon, Math.cos(p.angle) * p.knockback, Math.sin(p.angle) * p.knockback);
+          damageEnemy(w, e, p.damage, p.weapon, Math.cos(p.angle) * kb, Math.sin(p.angle) * kb);
           hitFx(w, p, e.x, e.y);
         }
         // Refleja los disparos enemigos (también los de los jefes); los prismas del Bastión se recargan tras cada reflejo

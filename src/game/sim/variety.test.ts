@@ -4,7 +4,8 @@ import { WITHERED_WOODS } from '../content/stages';
 import { BOSS_VARIANTS, FURY, MODIFIER_BY_ID, MODIFIERS, RUN_EVENTS, SHRINES, TRAITS, type EliteTrait } from '../content/variety';
 import { botPlay } from './bot';
 import { damageEnemy, FURY_ACTIVE, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
-import { BASE_STATS, type RunConfig, type World } from './types';
+import { BASE_STATS, passiveLimit, weaponLimit, type RunConfig, type World } from './types';
+import { newWeapon, slotsUsed } from './upgrades';
 import { chooseShrine, rollBossVariant, rollModifier } from './variety';
 import { createWorld, step } from './world';
 
@@ -130,6 +131,20 @@ describe('variedad: santuarios', () => {
     const arsenal = offer('arsenal');
     expect(arsenal.player.weapons.length).toBe(2);
     expect(arsenal.player.stats.maxHp).toBeCloseTo(1e9 * 0.8);
+    // Pacto de sangre: el arma es adicional, no ocupa uno de los seis huecos (con los seis llenos, llega a siete).
+    expect(arsenal.player.weapons.filter((x) => x.bonus)).toHaveLength(1);
+    const full = offer('arsenal', (w) => {
+      for (const id of ['whip', 'lance', 'boomerang', 'orbs', 'ember']) w.player.weapons.push(newWeapon(id));
+    });
+    expect(full.player.weapons).toHaveLength(7);
+    expect(slotsUsed(full)).toBe(6);
+    // Huecos extra: independientes entre sí y válidos aunque queden huecos normales.
+    const slotWeapon = offer('slotweapon');
+    expect(weaponLimit(slotWeapon)).toBe(7);
+    expect(passiveLimit(slotWeapon)).toBe(6);
+    const slotPassive = offer('slotpassive');
+    expect(weaponLimit(slotPassive)).toBe(6);
+    expect(passiveLimit(slotPassive)).toBe(7);
     const cursed = offer('cursed');
     expect(cursed.player.stats.curse).toBeCloseTo(1.15);
     expect(cursed.chestRewards.length).toBeGreaterThan(0);

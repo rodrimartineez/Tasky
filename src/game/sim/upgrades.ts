@@ -3,7 +3,7 @@ import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
 import { maxLevelOf, PENTAGRAM_COOLDOWN_MIN, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
 import { emit, heal, rand } from './core';
 import { runGold } from './difficulty';
-import { MAX_PASSIVES, MAX_WEAPONS, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
+import { MAX_PASSIVES, MAX_WEAPONS, passiveLimit, weaponLimit, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
 
 /** Subidas de nivel, evoluciones, cofres y cálculo de estadísticas. */
 
@@ -60,7 +60,7 @@ export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponSta
 }
 
 /** Huecos de arma ocupados (los regalos de una evolución no ocupan hueco). */
-export const slotsUsed = (w: World) => w.player.weapons.length;
+export const slotsUsed = (w: World) => w.player.weapons.filter((x) => !x.bonus).length;
 
 /**
  * Build completa: las seis armas y las seis pasivas, todas al máximo. Solo entonces las armas siguen subiendo
@@ -188,6 +188,7 @@ function evolve(w: World, ws: WeaponState, evo: Evolution): UpgradeChoice {
   next.stats = statsAt(evo.def, ws.level);
   next.dealt = ws.dealt;
   next.timer = ws.timer;
+  if (ws.bonus) next.bonus = true;
   p.weapons[p.weapons.indexOf(ws)] = next;
   const partner = evo.union && p.weapons.find((x) => x !== next && (x.id === evo.union || x.id === evo.weapon));
   if (partner) {
@@ -219,6 +220,26 @@ function weaponChoice(w: World, def: WeaponDef, level: number): UpgradeChoice {
   };
 }
 
+/** ¿Se puede ofrecer esta arma como nueva (sin contar los huecos)? */
+function canAddWeapon(w: World, def: WeaponDef): boolean {
+  const p = w.player;
+  // Una evolución ocupa el lugar de su arma base (y de la otra de una fusión), que no vuelve a ofrecerse como nueva.
+  const evolvedId = EVOLUTION_BY_WEAPON.get(def.id)?.def.id;
+  // El atún, solo una vez (en cualquiera de sus formas).
+  const tunaOwned = isTuna(def.id) && p.weapons.some((x) => isTuna(x.id) || x.id === 'miracle');
+  return !tunaOwned && !p.weapons.some((x) => x.id === def.id || x.id === evolvedId) && !(p.banished ?? []).includes(def.id);
+}
+
+/** Arma nueva al azar que no ocupa hueco (Pacto de sangre): se suma a las que ya se llevan, aunque estén los seis llenos. */
+export function grantBonusWeapon(w: World): boolean {
+  const options = WEAPONS.filter((def) => canAddWeapon(w, def));
+  if (options.length === 0) return false;
+  const next = newWeapon(options[Math.floor(rand(w) * options.length)].id);
+  next.bonus = true;
+  w.player.weapons.push(next);
+  return true;
+}
+
 /** Todo lo que el jugador puede recibir ahora, con su peso (lo que ya tiene sale más a menudo). */
 function pool(w: World): { choice: UpgradeChoice; weight: number }[] {
   const p = w.player;
@@ -237,19 +258,13 @@ function pool(w: World): { choice: UpgradeChoice; weight: number }[] {
     if (owned) {
       if (owned.level < maxLevelOf(def.id)) out.push({ choice: weaponChoice(w, def, owned.level + 1), weight: 3 });
       else if (complete && owned.level < WEAPON_LEVEL_CAP && !isTuna(def.id)) out.push({ choice: weaponChoice(w, def, owned.level + 1), weight: 2 });
-    } else if (slotsUsed(w) < MAX_WEAPONS) {
-      // Una evolución ocupa el lugar de su arma base (y de la otra de una fusión), que no vuelve a ofrecerse como nueva.
-      const evolvedId = EVOLUTION_BY_WEAPON.get(def.id)?.def.id;
-      // El atún, solo una vez (en cualquiera de sus formas).
-      const tunaOwned = isTuna(def.id) && p.weapons.some((x) => isTuna(x.id) || x.id === 'miracle');
-      if (!tunaOwned && !p.weapons.some((x) => x.id === evolvedId)) out.push({ choice: weaponChoice(w, def, 1), weight: 2 });
-    }
+    } else if (slotsUsed(w) < weaponLimit(w) && canAddWeapon(w, def)) out.push({ choice: weaponChoice(w, def, 1), weight: 2 });
   }
   for (const def of PASSIVES) {
     if (banished.includes(def.id) || p.spentPassives?.includes(def.id)) continue;
     const owned = p.passives.find((x) => x.id === def.id);
     const level = (owned?.level ?? 0) + 1;
-    if (level > def.maxLevel || (!owned && p.passives.length >= MAX_PASSIVES)) continue;
+    if (level > def.maxLevel || (!owned && p.passives.length >= passiveLimit(w))) continue;
     // Una pasiva que completa una receta (nueva, o al máximo si la receta lo pide) se avisa en la opción.
     const completes = EVOLUTIONS.find((evo) => evo.passives.includes(def.id) && !recipeMet(w, evo) && recipeMet(w, evo, { id: def.id, level }));
     out.push({
@@ -347,7 +362,7 @@ export function applyForm(w: World, index: number, id: string) {
   const old = p.weapons[index];
   if (!old) return;
   const next = newWeapon(id);
-  Object.assign(next, { carry: old.carry, evos: old.evos, forms: old.forms, dealt: old.dealt });
+  Object.assign(next, { carry: old.carry, evos: old.evos, forms: old.forms, dealt: old.dealt, ...(old.bonus ? { bonus: true } : {}) });
   next.stats = statsAt(WEAPON_BY_ID.get(id)!, 1, old.carry);
   // El Milagro ya está al máximo (sube por encima solo con la build completa, como las evoluciones).
   if (id === 'miracle') {

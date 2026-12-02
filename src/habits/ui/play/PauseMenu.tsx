@@ -5,7 +5,6 @@ import { ingredientEntries } from '../../../game/content/catalog';
 import { PASSIVE_BY_ID } from '../../../game/content/passives';
 import { WEAPON_BY_ID } from '../../../game/content/weapons';
 import type { Hud } from '../../../game/Game';
-import { MAX_PASSIVES, MAX_WEAPONS } from '../../../game/sim/types';
 import { spriteDataUrl } from '../../../game/sprites/atlas';
 import shared from './GameScreen.module.css';
 import styles from './PauseMenu.module.css';
@@ -44,9 +43,9 @@ function Loadout({ hud }: { hud: Hud }) {
   return (
     <>
       <h3 className={styles.heading}>Armas</h3>
-      <ul className={styles.list}>{rows(hud.weapons, MAX_WEAPONS, false)}</ul>
+      <ul className={styles.list}>{rows(hud.weapons, hud.weaponSlots, false)}</ul>
       <h3 className={styles.heading}>Pasivas</h3>
-      <ul className={styles.list}>{rows(hud.passives, MAX_PASSIVES, true)}</ul>
+      <ul className={styles.list}>{rows(hud.passives, hud.passiveSlots, true)}</ul>
     </>
   );
 }

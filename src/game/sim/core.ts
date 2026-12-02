@@ -372,6 +372,10 @@ export function heal(w: World, amount: number) {
   emit(w, { type: 'ring', x: p.x, y: p.y, radius: SARABANDE.radius * p.stats.area, color: 0xff7a9a });
 }
 
+/** Ajuste general de dificultad (02/12/2026): el daño de las armas sube un 4 %, y hasta un 12 % al empezar (baja hasta el minuto 10). */
+export const WEAPON_BOOST = { base: 0.04, early: 0.08, until: 600 };
+export const weaponBoost = (w: World) => 1 + WEAPON_BOOST.base + WEAPON_BOOST.early * Math.max(0, 1 - w.time / WEAPON_BOOST.until);
+
 /**
  * Daño de un arma a un enemigo: aplica poder y críticos, retroceso y, si muere, el botín.
  * (kx, ky) es la dirección del retroceso multiplicada por su fuerza. `secondary`: daño derivado (explosiones de un
@@ -388,7 +392,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;
   const front = e.trait === 'armored' && kx * (p.x - e.x) + ky * (p.y - e.y) < 0;
-  const dmg = Math.max(1, Math.round(base * stats.might * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
+  const dmg = Math.max(1, Math.round(base * (weapon < 0 ? 1 : weaponBoost(w)) * stats.might * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
   e.hp -= dmg;
   e.flash = 0.1;
   if (stats.leech > 0) {

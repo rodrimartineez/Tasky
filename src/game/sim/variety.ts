@@ -15,7 +15,7 @@ import {
 } from '../content/variety';
 import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, relocateOffScreen, ringPoint, seededRandom, spawnEnemy } from './core';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
-import { applyChoice, openChest, recomputeStats, rollChoices } from './upgrades';
+import { grantBonusWeapon, openChest, recomputeStats } from './upgrades';
 
 /**
  * Variedad de las partidas (content/variety.ts): modificador, sucesos por sorpresa, santuarios, variantes de los jefes
@@ -187,7 +187,9 @@ function updateShrines(w: World) {
   // Se activa en cuanto se entra en su círculo: sin quedarse quieto (y sin recibir golpes mientras tanto).
   if (Math.hypot(w.player.x - s.x, w.player.y - s.y) >= SHRINES.radius || w.player.hp <= 0) return;
   // Dos ofertas distintas (la ofrenda solo si hay oro que ofrecer).
-  const pool = SHRINE_OFFERS.filter((o) => o.id !== 'offering' || w.gold >= 10).map((o) => o.id);
+  // Los huecos extra salen con poca probabilidad y solo mientras no se tengan.
+  const taken = (id: string) => (id === 'slotweapon' ? w.extraWeaponSlot : id === 'slotpassive' ? w.extraPassiveSlot : false);
+  const pool = SHRINE_OFFERS.filter((o) => (o.id !== 'offering' || w.gold >= 10) && (!o.rare || (!taken(o.id) && rand(w) < SHRINES.slotChance))).map((o) => o.id);
   const first = pool.splice(Math.floor(rand(w) * pool.length), 1)[0];
   const second = pool[Math.floor(rand(w) * pool.length)];
   w.shrineOffers = [first, second];
@@ -208,13 +210,17 @@ function applyShrine(w: World, id: string) {
   const p = w.player;
   switch (id) {
     case 'arsenal': {
-      // Un arma nueva si hay hueco; si no, una mejora de un arma que ya se lleva.
-      const weapons = rollChoices(w).filter((c) => c.kind === 'weapon');
-      const pick = weapons.find((c) => c.level === 1) ?? weapons[0];
-      if (pick) applyChoice(w, pick);
+      // Siempre una arma nueva y adicional: no ocupa ninguno de los huecos.
+      grantBonusWeapon(w);
       changeStats(w, (s) => void (s.maxHp *= 0.8));
       break;
     }
+    case 'slotweapon':
+      w.extraWeaponSlot = true;
+      break;
+    case 'slotpassive':
+      w.extraPassiveSlot = true;
+      break;
     case 'cursed':
       changeStats(w, (s) => void (s.curse = (s.curse ?? 1) * 1.15));
       openChest(w, true);

@@ -100,24 +100,28 @@ export const ECLIPSE = { duration: 20, elites: 3, density: 1.3, vision: 150 };
 
 /**
  * Santuarios por partida: uno en cada tramo igual entre `from` y `to` (s reales; nunca en el primer minuto), a `distance`
- * px del jugador. Duran `duration` s y se activan en cuanto el jugador entra en su círculo (`radius`).
+ * px del jugador. Duran `duration` s y se activan en cuanto el jugador entra en su círculo (`radius`). Los huecos extra
+ * (`rare`) solo se ofrecen con una probabilidad `slotChance` cada uno y una vez por partida.
  */
-export const SHRINES = { count: 4, from: 75, to: 14 * 60, duration: 45, distance: 130, radius: 24 };
+export const SHRINES = { count: 4, from: 75, to: 14 * 60, duration: 45, distance: 130, radius: 24, slotChance: 0.12 };
 
 export interface ShrineOffer {
   id: string;
   name: string;
   /** Lo que se gana y lo que cuesta. */
   text: string;
+  rare?: boolean;
 }
 
 export const SHRINE_OFFERS: ShrineOffer[] = [
-  { id: 'arsenal', name: 'Pacto de sangre', text: 'Un arma nueva al azar, pero −20 % de vida máxima.' },
+  { id: 'arsenal', name: 'Pacto de sangre', text: 'Un arma nueva al azar que no ocupa hueco, pero −20 % de vida máxima.' },
   { id: 'cursed', name: 'Cofre maldito', text: 'Un cofre dorado ahora, pero +15 % de maldición (enemigos más duros) el resto de la partida.' },
   { id: 'offering', name: 'Ofrenda', text: 'Entrega la mitad del oro de la partida a cambio de un cofre dorado.' },
   { id: 'wisdom', name: 'Sabiduría prohibida', text: 'Sube 2 niveles al momento, pero −10 % de vida máxima.' },
   { id: 'wind', name: 'Viento veloz', text: '+20 % de velocidad, pero −10 % de área de las armas.' },
   { id: 'spring', name: 'Fuente sagrada', text: 'Cura toda la vida y +15 % de vida máxima, pero −10 % de daño.' },
+  { id: 'slotweapon', name: 'Hueco de arma', text: 'Un séptimo hueco para armas el resto de la partida.', rare: true },
+  { id: 'slotpassive', name: 'Hueco de pasiva', text: 'Un séptimo hueco para pasivas el resto de la partida.', rare: true },
 ];
 
 export const SHRINE_BY_ID = new Map(SHRINE_OFFERS.map((o) => [o.id, o]));
