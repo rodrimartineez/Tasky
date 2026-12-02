@@ -1,15 +1,19 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
+/** ¿Es `parent` la pantalla de la que cuelga `child`? (`/` → `/project/x` → `/project/x/phase/y`). */
+const isParent = (parent: string, child: string) =>
+  parent !== child && (parent === '/' ? child.startsWith('/project/') : child.startsWith(`${parent}/`));
+
 /**
- * Al entrar en una pantalla nueva (proyecto, grupo, fase…) la deja arriba; al volver atrás recupera el scroll
- * que tenía esa pantalla cuando se salió de ella.
+ * Al entrar en una pantalla nueva (proyecto, grupo, fase…) la deja arriba; al volver a la pantalla de la que se
+ * venía (atrás del sistema o botón «volver» de la app) recupera el scroll que tenía al salir de ella.
  */
 export function useScrollMemory() {
-  const { key } = useLocation();
+  const { pathname } = useLocation();
   const navType = useNavigationType();
   const positions = useRef(new Map<string, number>());
-  const current = useRef(key);
+  const current = useRef(pathname);
 
   useEffect(() => {
     const previous = window.history.scrollRestoration;
@@ -23,7 +27,9 @@ export function useScrollMemory() {
   }, []);
 
   useLayoutEffect(() => {
-    current.current = key;
-    window.scrollTo(0, navType === 'POP' ? (positions.current.get(key) ?? 0) : 0);
-  }, [key, navType]);
+    const from = current.current;
+    current.current = pathname;
+    const restore = navType === 'POP' || isParent(pathname, from);
+    window.scrollTo(0, restore ? (positions.current.get(pathname) ?? 0) : 0);
+  }, [pathname, navType]);
 }
