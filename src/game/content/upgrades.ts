@@ -148,7 +148,7 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
     // Id histórico «luck» (antes Fortuna): se conserva para no perder los niveles ya comprados.
     id: 'luck',
     name: 'Furor',
-    icon: 'u_luck',
+    icon: 'u_fury',
     effect: (n) => `+${pct(0.04 * n)} de duración de la furia`,
     cost: poly(4, 1.5),
     apply: (s, n) => void (s.furyTime = (s.furyTime ?? 1) * (1 + 0.04 * n)),
