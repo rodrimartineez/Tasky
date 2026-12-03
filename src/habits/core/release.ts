@@ -31,8 +31,8 @@ export interface GameRelease {
  * publicar se pasa a la 1, que empieza de cero (§10).
  */
 export const GAME_BUILD = {
-  // Activado a petición del usuario (03/12/2026). La temporada sigue en 0 (cambiarla empezaría la progresión de cero).
-  devTools: true,
+  // Desactivado a petición del usuario (03/12/2026). La temporada sigue en 0 (cambiarla empezaría la progresión de cero).
+  devTools: false,
   season: 0,
   startsOn: null as LocalDate | null,
 } as const;
