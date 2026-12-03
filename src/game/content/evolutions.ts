@@ -165,10 +165,10 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'eternal',
       name: 'Fin de los Tiempos',
-      description: 'Relojes gigantes que detienen el tiempo: el eco devuelve todo el daño recibido, los congelados se hacen añicos al reanudarse y te curan.',
+      description: 'Un reloj gigante que detiene el tiempo: el eco devuelve todo el daño recibido, los congelados se hacen añicos al reanudarse y te curan.',
       icon: 'w_eternal',
     },
-    { damage: 45, cooldown: 4, amount: 2, area: 120, speed: 110, duration: 2.4 },
+    { damage: 45, cooldown: 4, amount: 1, area: 95, speed: 110, duration: 2.4 },
   ),
   evolution(
     'laurel',
