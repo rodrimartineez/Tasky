@@ -354,8 +354,8 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
   if ((e.fear ?? 0) > 0) {
     e.fear! -= dt;
     if (e.def.ai !== 'boss' && e.def.ai !== 'egg' && e.def.ai !== 'reaper') {
-      vx = -nx * e.speed * 0.8;
-      vy = -ny * e.speed * 0.8;
+      vx = -nx * e.speed * 0.5;
+      vy = -ny * e.speed * 0.5;
     }
   }
 

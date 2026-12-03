@@ -849,12 +849,20 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
     expect(max).toBe(8);
     const top = statsAt(def, max);
     expect(statsAt(def, max + 1).damage).toBeGreaterThan(top.damage);
-    expect(statsAt(def, max + 100).damage).toBeCloseTo(top.damage * (1 + 100 * OVERLEVEL.damage), 5);
-    expect(statsAt(def, max + 100).amount).toBe(top.amount + OVERLEVEL.amountMax);
-    // Cada hito (cada 5 niveles) da un proyectil más, y el tamaño crece de forma visible (×2 como mucho).
-    expect(statsAt(def, max + OVERLEVEL.milestone).amount).toBe(top.amount + 1);
-    expect(statsAt(def, max + 10).area).toBeGreaterThan(top.area * 1.15);
-    expect(statsAt(def, max + 200).area).toBeCloseTo(top.area * OVERLEVEL.areaMax, 5);
+    // La Varita alterna daño, cadencia y proyectiles; cada mejora toca una sola cosa.
+    const one = statsAt(def, max + 1);
+    expect(one.damage).toBeCloseTo(top.damage * (1 + OVERLEVEL.damage), 5);
+    expect(one.cooldown).toBe(top.cooldown);
+    expect(one.area).toBe(top.area);
+    expect(statsAt(def, max + 2).cooldown).toBeLessThan(top.cooldown);
+    expect(statsAt(def, max + 3).amount).toBe(top.amount + OVERLEVEL.amount);
+    expect(statsAt(def, max + 300).amount).toBe(top.amount + OVERLEVEL.amountMax);
+    expect(statsAt(def, max + 300).area).toBe(top.area);
+    // Cada arma tiene las suyas: el Agua Bendita crece en área y el Laurel no gana daño.
+    const water = WEAPON_BY_ID.get('cloud')!;
+    expect(statsAt(water, 9 + 200).area).toBeCloseTo(statsAt(water, 8).area * OVERLEVEL.areaMax, 5);
+    const laurel = WEAPON_BY_ID.get('laurel')!;
+    expect(statsAt(laurel, maxLevelOf('laurel') + 1).cooldown).toBeLessThan(statsAt(laurel, maxLevelOf('laurel')).cooldown);
     expect(statsAt(def, 5000)).toEqual(statsAt(def, WEAPON_LEVEL_CAP));
     expect(statsAt(def, WEAPON_LEVEL_CAP).cooldown).toBeGreaterThan(0.1);
   });
@@ -1003,18 +1011,22 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(mirrors('luckyblades', 3)).toBe(mirrors('luckyblades'));
   });
 
-  it('Reguero de Pólvora: cada mejora sube daño, largo y área sin tocar la duración; la evolución iguala el largo máximo y conserva su área', () => {
+  it('Reguero de Pólvora: las mejoras reparten daño, largo y área sin tocar la duración; la evolución iguala el largo máximo y conserva su área', () => {
     const def = WEAPON_BY_ID.get('firewand')!;
     const evo = WEAPON_BY_ID.get('hellfire')!;
-    let prev = statsAt(def, 1);
-    for (let level = 2; level <= maxLevelOf('firewand'); level++) {
-      const cur = statsAt(def, level);
-      expect(cur.damage).toBeGreaterThan(prev.damage);
-      expect(cur.pierce).toBeGreaterThan(prev.pierce);
-      expect(cur.area).toBeGreaterThan(prev.area);
-      expect(cur.duration).toBe(prev.duration);
-      prev = cur;
+    const first = statsAt(def, 1);
+    const prev = statsAt(def, maxLevelOf('firewand'));
+    // Las mejoras son distintas entre sí (no todas iguales) y ninguna toca la duración.
+    const kinds = new Set<string>();
+    for (const l of def.levels) {
+      expect(l.mods.duration).toBeUndefined();
+      kinds.add(Object.keys(l.mods).sort().join('+'));
     }
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
+    expect(prev.damage).toBeGreaterThan(first.damage);
+    expect(prev.pierce).toBeGreaterThan(first.pierce);
+    expect(prev.area).toBeGreaterThan(first.area);
+    expect(prev.duration).toBe(first.duration);
     expect(evo.base.pierce).toBe(prev.pierce);
     expect(evo.base.area).toBe(24);
     expect(statsAt(evo, maxLevelOf('hellfire')).area).toBe(24);

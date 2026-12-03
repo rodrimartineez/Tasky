@@ -206,12 +206,12 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'legion',
       name: 'Legión de Ánimas',
-      description: 'Más ánimas, que poseen más tiempo y saltan mucho más lejos; cada poseído que cae se alza como un espectro aliado que persigue y aterra enemigos.',
+      description: 'Más ánimas, que poseen más tiempo y saltan más lejos; cada poseído que cae se alza como un espectro aliado que persigue y aterra enemigos.',
       icon: 'w_legion',
       color: 0xc9a0ff,
       interval: 0.1,
     },
-    { damage: 28, cooldown: 2.4, amount: 5, pierce: 6, area: 110, speed: 220, duration: 4.5 },
+    { damage: 30, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
   ),
   evolution(
     'ammo',

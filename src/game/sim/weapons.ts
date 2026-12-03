@@ -554,9 +554,9 @@ const phaser: Fire = (w, ws, index) => {
  * estalla. La Legión además levanta un espectro aliado de cada poseído que muere: persigue enemigos `phantomLife` s.
  * Campos del proyectil: `total` fase (0 vuela, 1 posee, 2 espectro), `sy` uid del poseído, `pierce` saltos que quedan,
  * `hit` uids ya poseídos, `radius` alcance de salto, `orbitR` segundos de posesión, `sx` los que quedan, `vx` velocidad
- * de vuelo, `vy` cuenta atrás del siguiente golpe y `tx`/`ty` última posición del poseído.
+ * de vuelo, `vy` cuenta atrás del siguiente golpe (o espera antes de saltar: `jumpDelay`) y `tx`/`ty` última posición del poseído.
  */
-export const WRAITH = { range: 170, cap: 24, tick: 0.5, haunt: 0.3, burst: 2, burstRadius: 16, phantoms: 8, phantomLife: 4, phantomSpeed: 95, phantomTick: 0.4, phantomDamage: 1.5, phantomRadius: 11, phantomFear: 1 };
+export const WRAITH = { range: 170, cap: 12, tick: 0.5, haunt: 0.3, jumpDelay: 0.8, burst: 2, burstRadius: 16, phantoms: 4, phantomLife: 3, phantomSpeed: 95, phantomTick: 0.5, phantomDamage: 1.5, phantomRadius: 11, phantomFear: 0.4 };
 
 let uidWorld: World | null = null;
 let uidStamp = -1;
@@ -599,6 +599,7 @@ const wraith: Fire = (w, ws, index) => {
   if (!t) return;
   const p = spawnProjectile(w, 'wisp', 'px', index, player.x, player.y - 8);
   p.total = 0;
+  p.vy = 0;
   p.sy = t.uid;
   p.hit = [t.uid];
   p.pierce = ws.stats.pierce;
@@ -627,7 +628,8 @@ function haunt(w: World, p: Projectile) {
   p.sy = t.uid;
   p.hit.push(t.uid);
   p.total = 0;
-  p.life = 6;
+  p.vy = WRAITH.jumpDelay;
+  p.life = 6 + WRAITH.jumpDelay;
 }
 
 function updateWisp(w: World, p: Projectile, dt: number) {
@@ -656,7 +658,7 @@ function updateWisp(w: World, p: Projectile, dt: number) {
       const count = queryNear(p.x, p.y, p.radius);
       for (let i = 0; i < count; i++) {
         const e = near[i];
-        e.fear = Math.max(e.fear ?? 0, WRAITH.phantomFear);
+        if (!e.elite) e.fear = Math.max(e.fear ?? 0, WRAITH.phantomFear);
         damageEnemy(w, e, p.damage, p.weapon, 0, 0);
         if (i < 3) hitFx(w, p, e.x, e.y);
       }
@@ -675,6 +677,11 @@ function updateWisp(w: World, p: Projectile, dt: number) {
     return;
   }
   if (p.total === 0) {
+    // Tras cada salto el ánima espera un instante antes de volar.
+    if (p.vy > 0) {
+      p.vy -= dt;
+      return;
+    }
     const dx = e.x - p.x;
     const dy = e.y - p.y - e.radius * 0.6;
     const d = Math.hypot(dx, dy) || 1;
@@ -693,7 +700,7 @@ function updateWisp(w: World, p: Projectile, dt: number) {
   }
   p.x = e.x;
   p.y = e.y - e.radius * 0.6;
-  e.fear = Math.max(e.fear ?? 0, WRAITH.haunt);
+  if (!e.elite) e.fear = Math.max(e.fear ?? 0, WRAITH.haunt);
   p.sx -= dt;
   p.vy -= dt;
   if (p.vy <= 0) {
@@ -1263,7 +1270,7 @@ const powder: Fire = (w, ws, index, n) => {
  * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Un enemigo
  * recibe el empujón del espejo una sola vez al tocarlo y, durante `pass` s, puede cruzarlo sin que lo vuelva a empujar.
  */
-export const MIRROR = { arc: 0.75, bastionArc: 0.55, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
+export const MIRROR = { arc: 0.75, bastionArc: 0.46, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1292,7 +1299,7 @@ const mirror: Fire = (w, ws, index, n) => {
     p.damage = ws.stats.damage;
     p.knockback = ws.stats.knockback;
     // Los diez prismas del Bastión son más estrechos para encajar en el mismo círculo.
-    p.radius = bastion ? radius * MIRROR.bastionArc * 0.5 + 2 : radius * MIRROR.arc * 0.5 + 6;
+    p.radius = bastion ? radius * MIRROR.bastionArc * 0.5 + 4 : radius * MIRROR.arc * 0.5 + 6;
   }
 };
 

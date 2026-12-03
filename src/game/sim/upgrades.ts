@@ -17,21 +17,52 @@ export { maxLevelOf, weaponStatsAt };
 export const WEAPON_LEVEL_CAP = 999;
 
 /**
- * Mejora de cada nivel por encima del máximo (27/11/2026: antes +5 % de daño y casi nada más, imperceptible). Cada nivel
- * suma daño, área, cadencia, velocidad y duración que se notan; cada `milestone` niveles hay un hito (un proyectil más,
- * hasta `amountMax`, y perforación). El render lo refleja con `overTier`: el arma brilla y crece por tramos.
+ * Sobremejoras (niveles por encima del máximo). Cada par arma + evolución tiene 2 o 3 mejoras propias (`OVER_TRACKS`)
+ * que se turnan nivel a nivel (la 1.ª, la 2.ª, la 3.ª, la 1.ª…): así cada arma mejora en lo que le es propio (el Agua
+ * Bendita en área, daño y recarga; el Laurel en recarga, protección y cargas…). `OVERLEVEL` es lo que suma cada vez que
+ * se aplica una de ellas. El render lo refleja con `overTier`: el arma brilla y crece por tramos.
  */
+export type OverKind = 'damage' | 'area' | 'haste' | 'speed' | 'duration' | 'knockback' | 'amount' | 'pierce' | 'length';
 export const OVERLEVEL = {
-  damage: 0.08,
-  area: 0.02,
+  damage: 0.2,
+  area: 0.08,
   areaMax: 2,
-  haste: 0.012,
-  speed: 0.01,
-  duration: 0.01,
-  milestone: 5,
+  haste: 0.06,
+  speed: 0.08,
+  duration: 0.08,
+  knockback: 0.15,
+  /** Proyectiles más (hasta `amountMax`), saltos o perforación más (hasta `pierceMax`) y granos más del Reguero. */
+  amount: 1,
   amountMax: 5,
-  pierceEvery: 10,
+  pierce: 1,
+  pierceMax: 8,
+  length: 4,
+  lengthMax: 40,
+  /** Cada cuántos niveles hay un estallido grande al subir. */
+  milestone: 5,
 };
+
+const GENERIC_TRACKS: OverKind[] = ['damage', 'area', 'haste'];
+/** Mejoras de sobrenivel de cada arma (por su arma base; las que no están usan `GENERIC_TRACKS`). */
+const OVER_TRACKS: Record<string, OverKind[]> = {
+  spark: ['damage', 'haste', 'amount'],
+  boomerang: ['damage', 'area', 'amount'],
+  orbs: ['damage', 'speed', 'duration'],
+  firewand: ['damage', 'area', 'length'],
+  ricochet: ['damage', 'knockback', 'area'],
+  pentagram: ['damage', 'area'],
+  mana: ['damage', 'area', 'duration'],
+  clock: ['damage', 'area', 'duration'],
+  laurel: ['haste', 'duration', 'amount'],
+  misspell: ['damage', 'speed', 'haste'],
+  phaser: ['damage', 'area', 'amount'],
+  wraith: ['damage', 'duration', 'pierce'],
+  ammo: ['damage', 'speed', 'amount'],
+  chain: ['damage', 'area', 'pierce'],
+  vortex: ['damage', 'area', 'duration'],
+  tuna1: ['damage', 'speed', 'haste'],
+};
+const tracksOf = (def: WeaponDef): OverKind[] => OVER_TRACKS[def.evolvedFrom ?? def.id] ?? GENERIC_TRACKS;
 
 /** Niveles por encima del máximo de un arma (0 si no ha pasado de él). */
 export const overLevels = (id: string, level: number) => Math.max(0, Math.min(level, WEAPON_LEVEL_CAP) - maxLevelOf(id));
@@ -47,13 +78,22 @@ export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponSta
   const fixedCooldown = def.id === 'pentagram' || def.evolvedFrom === 'pentagram';
   const extra = overLevels(def.id, level);
   if (extra > 0) {
-    stats.damage *= 1 + OVERLEVEL.damage * extra;
-    stats.area *= Math.min(OVERLEVEL.areaMax, 1 + OVERLEVEL.area * extra);
-    stats.cooldown = Math.max(Math.min(stats.cooldown, 0.15), stats.cooldown / (1 + OVERLEVEL.haste * extra));
-    stats.speed *= 1 + OVERLEVEL.speed * extra;
-    stats.duration *= 1 + OVERLEVEL.duration * extra;
-    stats.amount += Math.min(OVERLEVEL.amountMax, Math.floor(extra / OVERLEVEL.milestone));
-    if (stats.pierce < 999) stats.pierce += Math.floor(extra / OVERLEVEL.pierceEvery);
+    const tracks = tracksOf(def);
+    tracks.forEach((kind, i) => {
+      // Veces que se ha aplicado esta mejora: se turnan, empezando por la primera.
+      const n = Math.floor((extra - i + tracks.length - 1) / tracks.length);
+      if (n <= 0) return;
+      if (kind === 'damage') stats.damage *= 1 + OVERLEVEL.damage * n;
+      else if (kind === 'area') stats.area *= Math.min(OVERLEVEL.areaMax, 1 + OVERLEVEL.area * n);
+      else if (kind === 'haste') stats.cooldown = Math.max(Math.min(stats.cooldown, 0.15), stats.cooldown / (1 + OVERLEVEL.haste * n));
+      else if (kind === 'speed') stats.speed *= 1 + OVERLEVEL.speed * n;
+      else if (kind === 'duration') stats.duration *= 1 + OVERLEVEL.duration * n;
+      else if (kind === 'knockback') stats.knockback *= 1 + OVERLEVEL.knockback * n;
+      else if (kind === 'amount') stats.amount += Math.min(OVERLEVEL.amountMax, OVERLEVEL.amount * n);
+      else if (kind === 'pierce') {
+        if (stats.pierce < 999) stats.pierce += Math.min(OVERLEVEL.pierceMax, OVERLEVEL.pierce * n);
+      } else stats.pierce += Math.min(OVERLEVEL.lengthMax, OVERLEVEL.length * n);
+    });
   }
   if (fixedCooldown) stats.cooldown = Math.max(PENTAGRAM_COOLDOWN_MIN, stats.cooldown);
   return stats;
@@ -74,22 +114,26 @@ export const buildComplete = (w: World) =>
 
 const TIER_NAMES = ['', 'dorado', 'celeste', 'prismático'];
 
+const pct = (v: number) => `+${Math.round(v * 100)} %`;
+const OVER_TEXT: Record<OverKind, string> = {
+  damage: `${pct(OVERLEVEL.damage)} de daño`,
+  area: `${pct(OVERLEVEL.area)} de área`,
+  haste: `${pct(OVERLEVEL.haste)} de cadencia`,
+  speed: `${pct(OVERLEVEL.speed)} de velocidad`,
+  duration: `${pct(OVERLEVEL.duration)} de duración`,
+  knockback: `${pct(OVERLEVEL.knockback)} de empuje`,
+  amount: 'un proyectil más',
+  pierce: 'un salto o perforación más',
+  length: 'el rastro 40 px más largo',
+};
+
 function overlevelText(id: string, level: number): string {
   const extra = overLevels(id, level);
-  const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const areaCapped = 1 + OVERLEVEL.area * (extra - 1) >= OVERLEVEL.areaMax;
-  const fixedCooldown = id === 'pentagram' || WEAPON_BY_ID.get(id)?.evolvedFrom === 'pentagram';
-  const parts = [
-    `+${pct(OVERLEVEL.damage)} de daño`,
-    ...(areaCapped ? [] : [`+${pct(OVERLEVEL.area)} de tamaño`]),
-    ...(fixedCooldown ? [] : [`+${pct(OVERLEVEL.haste)} de cadencia`]),
-  ];
-  const perks: string[] = [];
-  if (extra % OVERLEVEL.milestone === 0 && extra / OVERLEVEL.milestone <= OVERLEVEL.amountMax) perks.push('un proyectil más');
-  if (extra % OVERLEVEL.pierceEvery === 0) perks.push('atraviesa uno más');
+  const tracks = tracksOf(WEAPON_BY_ID.get(id)!);
+  const kind = tracks[(extra - 1) % tracks.length];
   const tier = overTier(extra);
   const tierUp = tier > overTier(extra - 1) ? ` · ¡Despierta su poder ${TIER_NAMES[tier]}!` : '';
-  return `Sobremejora +${extra}: ${parts.join(', ')}${perks.length > 0 ? ` · ★ Hito: ${perks.join(' y ')}` : ''}${tierUp}`;
+  return `Sobremejora +${extra}: ${OVER_TEXT[kind]}${tierUp}`;
 }
 
 export function newWeapon(id: string): WeaponState {

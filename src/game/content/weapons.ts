@@ -143,9 +143,17 @@ export const WEAPONS: WeaponDef[] = [
     // `area` = radio de cada estallido; `pierce` = largo del reguero (granos, uno cada 10 px); `duration` = lo que tarda en
     // desaparecer un grano (fija: no mejora; el largo lo marca `pierce`); `speed` = velocidad de la chispa;
     // `amount` = veces que arde (cada vez, una chispa algo después).
-    // Desde el 03/12/2026 cada mejora sube a la vez el daño, el largo y el área (el máximo, 40 granos, es el de su evolución).
+    // Desde el 03/12/2026 las mejoras reparten daño, largo y área (nada de duración); el largo máximo (40 granos) es el de su evolución.
     base: s({ damage: 13, cooldown: 2.2, amount: 1, pierce: 12, area: 15, speed: 240, duration: 8, knockback: 18 }),
-    levels: Array.from({ length: 7 }, () => L('+4 de daño, rastro 40 px más largo y +1 de área', { damage: 4, pierce: 4, area: 1 })),
+    levels: [
+      L('+8 de daño', { damage: 8 }),
+      L('Rastro 120 px más largo', { pierce: 12 }),
+      L('+13 % de área y +6 de daño', { area: 2, damage: 6 }),
+      L('Rastro 80 px más largo', { pierce: 8 }),
+      L('+13 % de área y +6 de daño', { area: 2, damage: 6 }),
+      L('Rastro 80 px más largo', { pierce: 8 }),
+      L('+20 % de área y +8 de daño', { area: 3, damage: 8 }),
+    ],
   },
   {
     id: 'ember',
