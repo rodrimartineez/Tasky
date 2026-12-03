@@ -1,4 +1,4 @@
-import { BASE_STATS, type RunConfig, type RunMode } from '../sim/types';
+import { BASE_STATS, type RunConfig } from '../sim/types';
 import { ARCANA_BY_ID, MAX_ARCANA } from './arcana';
 import { cycleBossFor } from './bosses';
 import { CHARACTER_BY_ID, CHARACTERS } from './characters';
@@ -11,8 +11,8 @@ import { withUpgrades } from './upgrades';
  *
  * - `seed`: la de la partida. Sale del número de intento, así cada intento del mismo nivel es distinto y una
  *   partida empezada en un dispositivo es la misma en otro.
- * - `mode`: modalidad (normal, infinita o reflejo). En los niveles de jefe (múltiplos de 7) aparece el jefe de
- *   ciclo en todas.
+ * - `infinite` / `mirror`: modificadores combinables de la partida. En los niveles de jefe (múltiplos de 7)
+ *   aparece el jefe de ciclo con cualquiera.
  * - `boost`: ayuda temporal solo para esta partida (fracciones: 0,3 = +30 %), p. ej. la ayuda de vuelta.
  * - `arcana`: arcanas y darkanas elegidas (hasta dos): cambian el personaje o las reglas de esta partida.
  * - `variety`: modificador, sucesos, santuarios… (content/variety.ts). Lo activan las partidas de la app.
@@ -24,14 +24,16 @@ export function buildRunConfig(
   upgrades: Record<string, number>,
   {
     boost = { xp: 0, hp: 0 },
-    mode = 'normal',
+    infinite = false,
+    mirror = false,
     seed = level,
     arcana = [],
     weapons,
     variety = false,
   }: {
     boost?: { xp: number; hp: number };
-    mode?: RunMode;
+    infinite?: boolean;
+    mirror?: boolean;
     seed?: number;
     arcana?: string[];
     /** Armas iniciales elegidas (personajes con `pickStart`). */
@@ -57,7 +59,8 @@ export function buildRunConfig(
     startingWeapon: picked?.[0] ?? character.weapon,
     bonusWeapons: picked ? picked.slice(1) : character.bonusWeapons,
     sprite: character.sprite,
-    mode,
+    ...(infinite ? { infinite } : {}),
+    ...(mirror ? { mirror } : {}),
     ...(character.shieldBurst ? { shieldBurst: true } : {}),
     ...(cycleBoss ? { cycleBoss } : {}),
     ...(cards.length > 0 ? { arcana: cards } : {}),

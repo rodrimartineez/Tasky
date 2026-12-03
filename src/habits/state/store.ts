@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { now } from '../../core/clock';
 import { newId } from '../../core/ids';
 import type { LocalDate } from '../../core/model';
-import type { RunMode } from '../../game/sim/types';
+import type { RunMods } from '../../game/sim/types';
 import { emptyHabitsData, HabitsDataError, parseHabitsData } from '../core/data';
 import {
   archiveHabit,
@@ -78,7 +78,7 @@ interface HabitsState {
    * En el modo de pruebas no gasta nada ni se registra, y se juega el nivel elegido (`testLevel`).
    * El escenario se elige al azar entre los desbloqueados (`stage`): ya no se elige a mano.
    */
-  startRun(mode: RunMode, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
+  startRun(mods: RunMods, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
   /** Registra el resultado de una partida real (las de prueba no se registran). */
   finishRun(attempt: number, outcome: RunOutcome): void;
 }
@@ -235,7 +235,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     },
     unlock: (key) => commit((d) => unlock(d, key, todayIn(d), now(), releaseFor(get().testMode))),
     setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
-    startRun(mode, testLevel = 1, arcana = []) {
+    startRun(mods, testLevel = 1, arcana = []) {
       const release = releaseFor(get().testMode);
       const pick = (d: HabitsData) => randomStage(economyOf(d, todayIn(d), release), Math.random());
       if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: pick(get().data) };
@@ -247,7 +247,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
         const today = todayIn(d);
         comeback = comebackFor(d, today, economyOf(d, today, release).runs, release);
         stage = pick(d);
-        const started = startRun(d, d.profile?.character ?? 'wanderer', stage, mode, today, now(), comeback?.strength ?? 0, release, arcana);
+        const started = startRun(d, d.profile?.character ?? 'wanderer', stage, mods, today, now(), comeback?.strength ?? 0, release, arcana);
         level = started.level;
         attempt = started.attempt;
         return started.data;

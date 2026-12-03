@@ -4,7 +4,7 @@ import { WITHERED_WOODS } from '../content/stages';
 import { WEAPONS } from '../content/weapons';
 import { botPlay } from './bot';
 import { championChance, damageScale, hpScale, hurtPlayer, killEnemy, RAMP, spawnEnemy, timeHpScale } from './core';
-import { runHp } from './difficulty';
+import { runDamage, runGold, runHp } from './difficulty';
 import { BASE_STATS, RUN_SECONDS, type RunConfig, type Stats, type World } from './types';
 import { weaponStatsAt } from './upgrades';
 import { chooseUpgrade, createWorld, purgeItems, runResult, step, xpForLevel } from './world';
@@ -103,7 +103,7 @@ describe('simulación', () => {
     expect(w.phase).toBe('dead');
     expect(w.player.stats.revival).toBe(0);
     const r = runResult(w);
-    expect([r.won, r.completed, r.mode]).toEqual([true, true, 'normal']);
+    expect([r.won, r.completed, r.mods]).toEqual([true, true, { infinite: false, mirror: false }]);
   });
 
   it('morir antes del minuto 30 no supera el nivel, pero el oro se conserva en el resultado', () => {
@@ -116,7 +116,7 @@ describe('simulación', () => {
   }, 60_000);
 
   it('modo infinito: sin La Muerte, la partida sigue y siguen apareciendo enemigos; el minuto 30 supera el nivel', () => {
-    const w = createWorld({ ...config(4, { ...BASE_STATS, maxHp: 1e12, might: 200 }), mode: 'infinite' });
+    const w = createWorld({ ...config(4, { ...BASE_STATS, maxHp: 1e12, might: 200 }), infinite: true });
     w.time = RUN_SECONDS - 1;
     play(w, 60);
     expect(w.phase).not.toBe('dead');
@@ -124,19 +124,25 @@ describe('simulación', () => {
     expect(w.enemies.some((e) => e.def.ai === 'reaper')).toBe(false);
     expect(w.enemies.length).toBeGreaterThan(0);
     expect(runResult(w).won).toBe(true);
-    const early = createWorld({ ...config(4), mode: 'infinite' });
+    const early = createWorld({ ...config(4), infinite: true });
     early.time = RUN_SECONDS - 5;
     expect(runResult(early).won).toBe(false);
   });
 
-  it('modo reflejo: enemigos con el doble de vida; llegar al 30 no supera el nivel', () => {
-    const mirror = createWorld({ ...config(5), mode: 'mirror' });
+  it('modificador reflejo: vida y daño ×2 y doble de oro; llegar al minuto 15 supera el nivel; se combina con el infinito', () => {
+    const mirror = createWorld({ ...config(5), mirror: true });
     expect(runHp(mirror.config)).toBeCloseTo(runHp(config(5)) * 2, 10);
+    expect(runDamage(mirror.config)).toBeCloseTo(runDamage(config(5)) * 2, 10);
+    expect(runGold(mirror.config)).toBeCloseTo(runGold(config(5)) * 2, 10);
     mirror.player.hp = mirror.player.stats.maxHp = 1e12;
     mirror.time = RUN_SECONDS - 1;
     play(mirror, 20);
     expect(runResult(mirror).completed).toBe(true);
-    expect(runResult(mirror).won).toBe(false);
+    expect(runResult(mirror).won).toBe(true);
+    const both = createWorld({ ...config(5), mirror: true, infinite: true });
+    both.time = RUN_SECONDS;
+    expect(runResult(both).mods).toEqual({ infinite: true, mirror: true });
+    expect(runResult(both).won).toBe(true);
   });
 
   it('todas las armas funcionan como arma inicial', () => {

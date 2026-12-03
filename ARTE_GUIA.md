@@ -48,7 +48,7 @@ contraste), sin copiar personajes, enemigos ni arte de ningún juego existente.
 
 | Familia | Colores | Armas |
 |---|---|---|
-| Fuego | `F` `o` `y` `h` `R` | Reguero de Pólvora, Llamas de Hechizografía |
+| Fuego | `F` `o` `y` `h` `R` | Mecha Detonante, Llamas de Hechizografía |
 | Rayo | `y` `h` `w` `u` | Anillo Relámpago, Reloj de Escarcha, Fasor, Égida Espejo |
 | Arcano | `p` `P` `m` `x` `c` | Varita Mágica, Biblia del Rey, Agua Bendita, Ariete Rúnico, Pentáculo, Canción de Maná, Almas en Pena, formas del atún |
 | Veneno | `l` `g` `G` `v` | Ajo, Aguijones de Ámbar |

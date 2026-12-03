@@ -7,14 +7,14 @@ import { STAGES } from '../../../game/content/stages';
 import { EVOLUTIONS } from '../../../game/content/evolutions';
 import { WEAPON_BY_ID, WEAPONS } from '../../../game/content/weapons';
 import { CYCLE_BOSS_BY_ID, CYCLE_LENGTH, cycleBossFor } from '../../../game/content/bosses';
-import { RUN_SECONDS, type RunConfig, type RunMode, type RunResult, type World } from '../../../game/sim/types';
+import { RUN_SECONDS, type RunConfig, type RunMods, type RunResult, type World } from '../../../game/sim/types';
 import { runResult } from '../../../game/sim/world';
 import { spriteDataUrl } from '../../../game/sprites/atlas';
 import { stagePreviewUrl } from '../../../game/sprites/preview';
 import { Button } from '../../../ui/components/Button';
 import { ConfirmDialog } from '../../../ui/components/ConfirmDialog';
 import { toast } from '../../../ui/components/Toaster';
-import { EconomyError, isUnlocked, MILESTONES, modeUnlocked, priceOf } from '../../core/economy';
+import { EconomyError, isUnlocked, MILESTONES, priceOf } from '../../core/economy';
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
 import { comebackFor } from '../../core/comeback';
@@ -39,8 +39,7 @@ interface Session {
   test: boolean;
 }
 
-const MODES: { id: RunMode; name: string }[] = [
-  { id: 'normal', name: 'Normal' },
+const MODS: { id: keyof RunMods; name: string }[] = [
   { id: 'infinite', name: 'Infinito' },
   { id: 'mirror', name: 'Reflejo' },
 ];
@@ -90,7 +89,7 @@ export function PlayPage() {
   const snapshot = loaded && loaded.test === testMode ? loaded.snapshot : undefined;
   const [buying, setBuying] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
-  const [mode, setMode] = useState<RunMode>('normal');
+  const [chosen, setChosen] = useState<RunMods>({ infinite: false, mirror: false });
   // Modo de pruebas: nivel que se quiere probar.
   const [testLevel, setTestLevel] = useState(1);
   const [extras, setExtras] = useState(loadExtras);
@@ -126,8 +125,8 @@ export function PlayPage() {
     : open && snapshot && !snapshot.test && snapshot.attempt === open.attempt
       ? snapshot
       : null;
-  // Modalidad elegida, si sigue disponible (al desactivar el modo de pruebas puede no estarlo).
-  const runMode = modeUnlocked(eco, mode) ? mode : 'normal';
+  // Modificadores elegidos, si siguen disponibles (al desactivar el modo de pruebas pueden no estarlo).
+  const runMods: RunMods = { infinite: chosen.infinite && eco.unlocks.infinite, mirror: chosen.mirror && eco.unlocks.mirror };
   const level = eco.testMode ? testLevel : eco.nextLevel;
   const boss = cycleBossFor(level);
   const bossDef = boss ? CYCLE_BOSS_BY_ID.get(boss.id) : undefined;
@@ -156,14 +155,14 @@ export function PlayPage() {
   const play = () => (cardsOwned > 0 ? setPickingCards(true) : afterCards([]));
   const begin = (weapons?: string[], cards: string[] = []) =>
     attempt(() => {
-      const started = startRun(runMode, testLevel, cards);
+      const started = startRun(runMods, testLevel, cards);
       if (started.level > 0)
         setSession({
           level: started.level,
           attempt: started.attempt,
           config: buildRunConfig(started.level, character, started.stage, eco.upgrades, {
             boost: started.comeback ?? undefined,
-            mode: runMode,
+            ...runMods,
             arcana: cards,
             weapons,
             variety: true,
@@ -175,10 +174,10 @@ export function PlayPage() {
         });
     });
 
-  // La partida guardada lleva su propia configuración (nivel, modalidad, jefe…).
+  // La partida guardada lleva su propia configuración (nivel, modificadores, jefe…).
   // Una partida infinita guardada pasado el minuto 15 no se reanuda: se cierra con su resultado (nivel superado y oro).
   const resumableWorld = resumable ? (resumable.world as World) : null;
-  const pastEnd = !!resumableWorld && resumableWorld.config.mode === 'infinite' && resumableWorld.time >= RUN_SECONDS;
+  const pastEnd = !!resumableWorld && !!resumableWorld.config.infinite && resumableWorld.time >= RUN_SECONDS;
   const resume = () => {
     if (!resumable || (!eco.testMode && !open)) return;
     const world = resumable.world as World;
@@ -313,7 +312,7 @@ export function PlayPage() {
                 ? `Fin del ciclo ${cycle} · Jefe: ${bossDef.name}`
                 : `Escenario al azar · Ciclo ${cycle}, nivel ${((level - 1) % CYCLE_LENGTH) + 1} de ${CYCLE_LENGTH}`}
             </p>
-            <h1 className={styles.title}>{runMode === 'infinite' ? 'Modo infinito' : `Nivel ${level}`}</h1>
+            <h1 className={styles.title}>Nivel {level}</h1>
             {eco.testMode ? (
               <div className={styles.levelPicker}>
                 <span>Nivel de prueba</span>
@@ -340,18 +339,18 @@ export function PlayPage() {
                 <Swords /> {eco.available === 1 ? '1 intento' : `${gold(eco.available)} intentos`}
               </p>
             )}
-            <div className={styles.modes} role="radiogroup" aria-label="Modalidad">
-              {MODES.map((m) => {
-                const unlocked = modeUnlocked(eco, m.id);
+            <div className={styles.modes} role="group" aria-label="Modificadores">
+              {MODS.map((m) => {
+                const unlocked = eco.unlocks[m.id];
                 return (
                   <button
                     key={m.id}
                     type="button"
-                    role="radio"
-                    aria-checked={runMode === m.id}
-                    className={`${styles.mode} ${runMode === m.id ? styles.modeOn : ''}`}
+                    role="switch"
+                    aria-checked={runMods[m.id]}
+                    className={`${styles.mode} ${runMods[m.id] ? styles.modeOn : ''}`}
                     disabled={!unlocked}
-                    onClick={() => setMode(m.id)}
+                    onClick={() => setChosen((prev) => ({ ...prev, [m.id]: !prev[m.id] }))}
                   >
                     <span>
                       {!unlocked && <Lock />} {m.name}
@@ -372,8 +371,8 @@ export function PlayPage() {
         )}
         {!eco.testMode && (
           <ul className={styles.milestones} aria-label="Hitos">
-            <li className={eco.unlocks.infinite ? styles.done : ''}>Nivel {MILESTONES.infinite}: modo infinito</li>
-            <li className={eco.unlocks.mirror ? styles.done : ''}>Nivel {MILESTONES.mirror}: modo reflejo</li>
+            <li className={eco.unlocks.infinite ? styles.done : ''}>Nivel {MILESTONES.infinite}: modificador Infinito</li>
+            <li className={eco.unlocks.mirror ? styles.done : ''}>Nivel {MILESTONES.mirror}: modificador Reflejo</li>
           </ul>
         )}
         {!eco.testMode && (

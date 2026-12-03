@@ -99,9 +99,8 @@ const speedLabel = (s: number) => `×${s.toLocaleString('es-ES')}`;
 /** Partida a pantalla completa. Se monta al empezar a jugar (el motor se descarga en ese momento). */
 /** Titular del final: nivel superado, o por qué no. */
 function resultTitle(r: RunResult, level: number, bossLevel: boolean): string {
-  if (r.won) return r.mode === 'infinite' ? `¡Nivel ${level} superado! Has resistido ${clock(r.time)}` : `¡Nivel ${level} superado!`;
-  if (r.mode === 'infinite') return r.time >= RUN_SECONDS && bossLevel ? 'Llegaste al minuto 15 sin vencer al jefe' : `Has resistido ${clock(r.time)}`;
-  if (r.mode === 'mirror') return r.completed ? '¡Reflejo completado!' : 'Fin del reflejo';
+  if (r.won) return r.mods.infinite ? `¡Nivel ${level} superado! Has resistido ${clock(r.time)}` : `¡Nivel ${level} superado!`;
+  if (r.mods.infinite) return r.time >= RUN_SECONDS && bossLevel ? 'Llegaste al minuto 15 sin vencer al jefe' : `Has resistido ${clock(r.time)}`;
   if (r.completed && bossLevel) return 'La Muerte llegó antes de vencer al jefe';
   return 'Has muerto';
 }
@@ -109,7 +108,6 @@ function resultTitle(r: RunResult, level: number, bossLevel: boolean): string {
 function resultNote(r: RunResult, level: number, test: boolean): string {
   if (test) return 'Partida de prueba: no se guarda nada (ni el oro ni el nivel).';
   if (r.won) return `El oro ya está guardado. Siguiente: nivel ${level + 1}.`;
-  if (r.mode === 'mirror') return 'El oro ya está guardado. Esta modalidad no cambia tu nivel.';
   return `El oro ya está guardado. Sigues en el nivel ${level}: cada intento empieza desde el minuto 0.`;
 }
 
@@ -188,7 +186,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   const [banishing, setBanishing] = useState(false);
   const hudRef = useRef<Hud | null>(null);
   // Infinito pasado el minuto 15: el nivel ya está superado y salir termina la partida.
-  const pastEnd = (hud?.time ?? 0) >= RUN_SECONDS;
+  const pastEnd = !!config.infinite && (hud?.time ?? 0) >= RUN_SECONDS;
   // Mayor número de repeticiones/descartes visto: los botones solo aparecen si el jugador tiene esas mejoras.
   const [tools, setTools] = useState({ rerolls: 0, banishes: 0 });
   const [result, setResult] = useState<RunResult | null>(null);
@@ -359,8 +357,9 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
           </div>
           <div className={styles.top}>
             <span className={styles.level}>
-              {config.mode === 'infinite' ? 'Infinito' : `Nivel ${level}`}
-              {config.mode === 'mirror' ? ' · Reflejo' : ''} · Nv {hud.level}
+              Nivel {level}
+              {config.infinite ? ' · Infinito' : ''}
+              {config.mirror ? ' · Reflejo' : ''} · Nv {hud.level}
             </span>
             <span className={styles.timer}>{clock(hud.time)}</span>
             <span className={styles.counters}>

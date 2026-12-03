@@ -114,7 +114,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_volcano',
       color: 0xff5a1f,
     },
-    // Largo (`pierce`) = el del Reguero de Pólvora al nivel máximo; su área es propia (no hereda las mejoras de la base).
+    // Largo (`pierce`) = el de la Mecha Detonante al nivel máximo; su área es propia (no hereda las mejoras de la base).
     { damage: 34, cooldown: 1.6, amount: 3, pierce: 40, area: 24, speed: 330, duration: 8, knockback: 22 },
   ),
   evolution(

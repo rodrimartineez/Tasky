@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import { emptyHabitsData } from './data';
-import type { RunMode } from '../../game/sim/types';
+import type { RunMods } from '../../game/sim/types';
 import { buyUpgrade, economyOf, EconomyError, finishRun, isUnlocked, randomStage, startRun, unlock } from './economy';
 import { createHabit, ensureProfile, evaluateRewards, logHabit } from './habits';
 import type { HabitsData, LedgerEntry } from './model';
@@ -54,8 +54,11 @@ const attempts = (data: HabitsData, n: number, period = START): HabitsData => ({
   ],
 });
 const won = (gold: number) => ({ ...outcome(gold), won: true, time: 1800 });
-const play = (d: HabitsData, result: ReturnType<typeof outcome>, mode: RunMode = 'normal', at = 1) => {
-  const started = startRun(d, 'wanderer', 'withered_woods', mode, START, T(at), 0, PROD);
+const NONE: RunMods = { infinite: false, mirror: false };
+const INF: RunMods = { ...NONE, infinite: true };
+const MIR: RunMods = { ...NONE, mirror: true };
+const play = (d: HabitsData, result: ReturnType<typeof outcome>, mods: RunMods = NONE, at = 1) => {
+  const started = startRun(d, 'wanderer', 'withered_woods', mods, START, T(at), 0, PROD);
   return { ...started, data: finishRun(started.data, started.attempt, result, T(at + 1), PROD) };
 };
 
@@ -63,7 +66,7 @@ describe('intentos', () => {
   it('sin hábitos cumplidos no hay intentos, y no llegan por pasar los días', () => {
     expect(economyOf(base(), START, PROD).available).toBe(0);
     expect(economyOf(base(), '2026-12-31', PROD).available).toBe(0);
-    expect(() => startRun(base(), 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD)).toThrow(EconomyError);
+    expect(() => startRun(base(), 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD)).toThrow(EconomyError);
   });
 
   it('los hábitos diarios conceden el intento al cerrar el día', () => {
@@ -123,7 +126,7 @@ describe('intentos', () => {
     let d = attempts(base(), 3);
     expect(economyOf(d, '2027-06-01', PROD).available).toBe(3);
     d = play(d, outcome(10)).data;
-    d = play(d, outcome(10), 'normal', 3).data;
+    d = play(d, outcome(10), NONE, 3).data;
     const eco = economyOf(d, '2027-06-01', PROD);
     expect([eco.available, eco.attemptsUsed, eco.gold]).toEqual([1, 2, 20]);
   });
@@ -134,29 +137,29 @@ describe('niveles', () => {
     let d = attempts(base(), 3);
     d = play(d, outcome(40)).data;
     expect([economyOf(d, START, PROD).nextLevel, economyOf(d, START, PROD).gold]).toEqual([1, 40]);
-    const second = play(d, won(60), 'normal', 3);
+    const second = play(d, won(60), NONE, 3);
     expect(second.level).toBe(1);
     const eco = economyOf(second.data, START, PROD);
     expect([eco.nextLevel, eco.passedLevel, eco.gold, eco.available]).toEqual([2, 1, 100, 1]);
   });
 
-  it('el infinito supera el nivel al llegar al 30 y el reflejo no; se desbloquean al superar los niveles 30 y 60', () => {
+  it('los modificadores infinito y reflejo se desbloquean al superar los niveles 30 y 60', () => {
     let d = attempts(base(), 62);
-    expect(() => startRun(d, 'wanderer', 'withered_woods', 'infinite', START, T(1), 0, PROD)).toThrow(EconomyError);
-    for (let i = 1; i <= 19; i++) d = play(d, won(0), 'normal', i * 2).data;
+    expect(() => startRun(d, 'wanderer', 'withered_woods', INF, START, T(1), 0, PROD)).toThrow(EconomyError);
+    for (let i = 1; i <= 19; i++) d = play(d, won(0), NONE, i * 2).data;
     expect(economyOf(d, START, PROD).unlocks).toEqual({ infinite: false, mirror: false });
-    d = play(d, won(0), 'normal', 40).data;
-    for (let i = 21; i <= 30; i++) d = play(d, won(0), 'normal', i * 2).data;
+    d = play(d, won(0), NONE, 40).data;
+    for (let i = 21; i <= 30; i++) d = play(d, won(0), NONE, i * 2).data;
     expect(economyOf(d, START, PROD).unlocks).toEqual({ infinite: true, mirror: false });
-    // El infinito sí supera el nivel al llegar al minuto 30; el reflejo, no.
-    d = play(d, won(500), 'infinite', 70).data;
+    // Con el infinito se supera el nivel como siempre; el reflejo sigue bloqueado.
+    d = play(d, won(500), INF, 70).data;
     expect(economyOf(d, START, PROD).nextLevel).toBe(32);
-    expect(() => startRun(d, 'wanderer', 'withered_woods', 'mirror', START, T(80), 0, PROD)).toThrow(EconomyError);
+    expect(() => startRun(d, 'wanderer', 'withered_woods', MIR, START, T(80), 0, PROD)).toThrow(EconomyError);
   });
 
   it('no se puede empezar otra con una en curso, ni guardar dos resultados de la misma', () => {
-    const { data, attempt } = startRun(attempts(base(), 2), 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
-    expect(() => startRun(data, 'wanderer', 'withered_woods', 'normal', START, T(2), 0, PROD)).toThrow(EconomyError);
+    const { data, attempt } = startRun(attempts(base(), 2), 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
+    expect(() => startRun(data, 'wanderer', 'withered_woods', NONE, START, T(2), 0, PROD)).toThrow(EconomyError);
     expect(economyOf(data, START, PROD).openRun?.attempt).toBe(1);
     const once = finishRun(data, attempt, outcome(80), T(3), PROD);
     const twice = finishRun(once, attempt, outcome(999), T(4), PROD);
@@ -165,8 +168,8 @@ describe('niveles', () => {
 
   it('dos dispositivos que juegan el mismo intento sin conexión cuentan una sola partida y un solo resultado', () => {
     const funded = attempts(base(), 2);
-    const a = startRun(funded, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
-    const b = startRun(funded, 'wanderer', 'withered_woods', 'normal', START, T(5), 0, PROD);
+    const a = startRun(funded, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
+    const b = startRun(funded, 'wanderer', 'withered_woods', NONE, START, T(5), 0, PROD);
     const doneA = finishRun(a.data, 1, won(100), T(2), PROD);
     const doneB = finishRun(b.data, 1, outcome(300), T(6), PROD);
     // El servidor se queda con lo que llegó primero (A); B lo recibe al sincronizar.
@@ -247,13 +250,13 @@ describe('mejoras y desbloqueos', () => {
     let d = attempts(base(), 2);
     expect(isUnlocked(economyOf(d, START, PROD), 'character:wanderer')).toBe(true);
     expect(() => unlock(d, 'character:warden', START, T(1), PROD)).toThrow(EconomyError);
-    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
     d = finishRun(run.data, 1, outcome(700), T(2), PROD);
     d = unlock(d, 'character:warden', START, T(3), PROD);
     const eco = economyOf(d, START, PROD);
     expect(isUnlocked(eco, 'character:warden')).toBe(true);
     expect(eco.gold).toBe(700 - CHARACTER_BY_ID.get('warden')!.price);
-    expect(() => startRun(d, 'mystic', 'withered_woods', 'normal', '2026-11-11', T(4), 0, PROD)).toThrow(EconomyError);
+    expect(() => startRun(d, 'mystic', 'withered_woods', NONE, '2026-11-11', T(4), 0, PROD)).toThrow(EconomyError);
   });
 
   it('el Pangolín Espejo y el Ojo del Oráculo intercambian su desbloqueo (precios y compras antiguas)', () => {
@@ -261,7 +264,7 @@ describe('mejoras y desbloqueos', () => {
     expect(CHARACTER_BY_ID.get('mirrorist')!.price).toBe(260_000);
     // Una compra anterior al cambio de 02/12/2026 cuenta para el otro personaje.
     let d = attempts(base(), 2);
-    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
     d = finishRun(run.data, 1, outcome(20_000), T(2), PROD);
     const at = '2026-11-20T10:00:00.000Z';
     const old: LedgerEntry = { id: 'unlock:s1:character:mirrorist', kind: 'unlock', points: 0, gold: -15_000, habitId: null, period: null, details: null, createdAt: at, updatedAt: at, deletedAt: null };
@@ -275,7 +278,7 @@ describe('mejoras y desbloqueos', () => {
     let d = attempts(base(), 2);
     const rolls = [0, 0.25, 0.5, 0.75, 0.99];
     expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods']));
-    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
     d = finishRun(run.data, 1, outcome(5000), T(2), PROD);
     d = unlock(d, 'stage:gloom_bog', START, T(3), PROD);
     expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods', 'gloom_bog']));
@@ -289,7 +292,7 @@ describe('modo de pruebas y temporadas', () => {
     const eco = economyOf(base(), START, TEST);
     expect([eco.available, eco.nextLevel]).toEqual([Infinity, 1]);
     expect(isUnlocked(eco, 'character:warden') && isUnlocked(eco, 'stage:ash_wastes')).toBe(true);
-    expect(() => startRun(base(), 'wanderer', 'withered_woods', 'normal', START, T(1), 0, TEST)).toThrow(EconomyError);
+    expect(() => startRun(base(), 'wanderer', 'withered_woods', NONE, START, T(1), 0, TEST)).toThrow(EconomyError);
     expect(finishRun(base(), 1, outcome(500), T(2), TEST).ledger).toHaveLength(0);
   });
 
@@ -300,7 +303,7 @@ describe('modo de pruebas y temporadas', () => {
 
   it('al pasar a producción se ignoran partidas, oro y desbloqueos de otra temporada, pero no los puntos', () => {
     let d = attempts(grant(base(), 50), 2);
-    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD);
+    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
     d = finishRun(run.data, 1, outcome(900), T(2), PROD);
     d = unlock(d, 'character:warden', START, T(3), PROD);
     const next: GameRelease = { testMode: false, season: 2, startsOn: '2026-12-01' };
@@ -313,7 +316,7 @@ describe('modo de pruebas y temporadas', () => {
   it('alternar entre pruebas y progresión normal no crea, duplica ni pierde nada', () => {
     let d = attempts(grant(base(), 5_000), 3);
     d = buyUpgrade(d, 'might', START, T(1));
-    const run = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(2), 0, PROD);
+    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(2), 0, PROD);
     d = finishRun(run.data, 1, outcome(5_000), T(3), PROD);
     d = unlock(d, 'character:warden', START, T(4), PROD);
     const before = d.ledger.length;

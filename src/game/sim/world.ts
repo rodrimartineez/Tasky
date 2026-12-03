@@ -149,7 +149,7 @@ function updateSpawns(w: World, dt: number) {
   if (w.config.cycleBoss && !w.cycleBoss && w.time >= (w.cycleBossAt ?? CYCLE_BOSS_WINDOW.from)) spawnCycleBoss(w);
 
   const loops = w.eventLoops ?? 0;
-  if (w.config.mode === 'infinite' && w.nextEvent >= stage.events.length && w.time >= (loops + 1) * RUN_SECONDS) {
+  if (w.config.infinite && w.nextEvent >= stage.events.length && w.time >= (loops + 1) * RUN_SECONDS) {
     w.eventLoops = loops + 1;
     w.nextEvent = 0;
     w.bossTimes = [...(w.bossTimes ?? []), ...bossSchedule(w.config.seed, loops + 1)];
@@ -523,7 +523,7 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   // Minuto 15: llega La Muerte (salvo en el modo infinito). La partida sigue hasta que alcanza al jugador. En los niveles
   // con jefe de nivel solo llega cuando ese jefe ha caído y se ha abierto su cofre (si no, la partida sigue sin ella).
   const reaperAllowed = !w.config.cycleBoss || w.levelChestOpened;
-  if (!w.completed && w.config.mode !== 'infinite' && w.time >= RUN_SECONDS && reaperAllowed) spawnReaper(w);
+  if (!w.completed && !w.config.infinite && w.time >= RUN_SECONDS && reaperAllowed) spawnReaper(w);
   if ((w.pendingForms?.length ?? 0) > 0 || w.pendingLevels > 0) continueLevelUps(w);
 }
 
@@ -644,21 +644,21 @@ export function purgeItems(w: World, weapons: number[], passives: number[]) {
   continueLevelUps(w);
 }
 
-/** ¿Ha llegado al minuto 15? En normal y reflejo llega La Muerte; en infinito la partida sigue. */
-export const reachedEnd = (w: World) => ((w.config.mode ?? 'normal') === 'infinite' ? w.time >= RUN_SECONDS : !!w.completed);
+/** ¿Ha llegado al minuto 15? Normalmente llega La Muerte; con el modo infinito la partida sigue. */
+export const reachedEnd = (w: World) => (w.config.infinite ? w.time >= RUN_SECONDS : !!w.completed);
 
 /**
- * ¿Supera el nivel? En normal y en infinito: llegar al minuto 15 y, en los niveles de jefe, haberlo vencido. En
- * infinito la partida sigue después y termina al morir o al salir. El reflejo nunca hace avanzar de nivel.
+ * ¿Supera el nivel? Llegar al minuto 15 y, en los niveles de jefe, haberlo vencido. Con el modo infinito la partida
+ * sigue después y termina al morir o al salir.
  */
-export const passed = (w: World) => (w.config.mode ?? 'normal') !== 'mirror' && reachedEnd(w) && (!w.config.cycleBoss || w.cycleBoss === 2);
+export const passed = (w: World) => reachedEnd(w) && (!w.config.cycleBoss || w.cycleBoss === 2);
 
 export function runResult(w: World): RunResult {
   const bonus = survivalBonus(w.config, w.time * TIMELINE, w.player.stats.greed);
   return {
     won: passed(w),
     completed: !!w.completed,
-    mode: w.config.mode ?? 'normal',
+    mods: { infinite: !!w.config.infinite, mirror: !!w.config.mirror },
     time: w.time,
     level: w.player.level,
     kills: w.kills,

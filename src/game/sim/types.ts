@@ -228,13 +228,16 @@ export type BossPattern =
   | 'embers';
 
 /**
- * Modalidad de la partida (HABITS_GUIDE §11):
- * - `normal`: 15 minutos y aparece La Muerte; superarla es llegar al minuto 15 (y vencer al jefe en los niveles de jefe).
+ * Modificadores de la partida (HABITS_GUIDE §11), independientes y combinables:
  * - `infinite`: sin La Muerte ni final; la dificultad sigue creciendo. Llegar al minuto 15 (y vencer al jefe en los
  *   niveles de jefe) supera el nivel; la partida acaba al morir o al salir.
- * - `mirror`: el nivel actual con dificultad doble (MIRROR_SCALE). No supera niveles.
+ * - `mirror`: enemigos con el doble de vida y de daño, que dan el doble de oro.
+ * Sin ninguno: 15 minutos y aparece La Muerte; superarla es llegar al minuto 15 (y vencer al jefe en los niveles de jefe).
  */
-export type RunMode = 'normal' | 'infinite' | 'mirror';
+export interface RunMods {
+  infinite: boolean;
+  mirror: boolean;
+}
 
 /** Aparición continua de un enemigo entre dos minutos, con ritmo (por segundo) interpolado. */
 export interface SpawnRule {
@@ -279,8 +282,9 @@ export interface RunConfig {
   bonusWeapons?: string[];
   /** Sprite base del personaje elegido (`<sprite>_0` y `<sprite>_1`). */
   sprite: string;
-  /** Modalidad (por defecto, normal). */
-  mode?: RunMode;
+  /** Modificadores de la partida (por defecto, ninguno). */
+  infinite?: boolean;
+  mirror?: boolean;
   /** Multiplicador de dificultad sobre la del nivel (arcanos y estudios de equilibrio; el reflejo va aparte). Por defecto 1. */
   difficultyScale?: number;
   /** Jefe de ciclo de esta partida (niveles múltiplos de 7) y vuelta de la rotación (0 = primera). */
@@ -321,7 +325,7 @@ export interface WeaponState {
   forms?: string[];
   /** Milagro: cronómetro de cada forma. */
   timers?: number[];
-  /** Reguero de Pólvora: granos esparcidos al caminar, en grupos de tres (x, y, segundo en que se dejó). */
+  /** Mecha Detonante: granos esparcidos al caminar, en grupos de tres (x, y, segundo en que se dejó). */
   trail?: number[];
   /** Gran Jackpot: caras de los dados de la tirada en curso. */
   rolls?: number[];
@@ -466,7 +470,7 @@ export type ProjKind =
   | 'ram'
   /** Dado del Destino: vuela en arco de (sx, sy) a (tx, ty) y, al caer, saca una cara (`orbitR`, 1–6). */
   | 'die'
-  /** Chispa del Reguero de Pólvora: recorre `path` (x, y, …) haciendo estallar cada grano. */
+  /** Chispa de la Mecha Detonante: recorre `path` (x, y, …) haciendo estallar cada grano. */
   | 'fuse'
   /** Espejo de la Égida: arco alrededor del jugador que refleja los proyectiles enemigos (`orbitR` = radio). */
   | 'mirror';
@@ -504,7 +508,7 @@ export interface Projectile {
   splash?: number;
   /** Disparo enemigo que los ataques del jugador pueden destruir (flechas y espinas de enemigos normales). */
   soft?: boolean;
-  /** Recorrido de la chispa del Reguero de Pólvora: pares (x, y). */
+  /** Recorrido de la chispa de la Mecha Detonante: pares (x, y). */
   path?: number[];
   dead: boolean;
 }
@@ -620,7 +624,7 @@ export interface World {
   bossesSpawned?: number;
   cycleBossAt?: number;
   bossAlive: boolean;
-  /** Se llegó al minuto 15 (en modo normal o reflejo): ha aparecido La Muerte. */
+  /** Se llegó al minuto 15 (sin modo infinito): ha aparecido La Muerte. */
   completed?: boolean;
   /** Jefe de ciclo: 0 = no ha aparecido, 1 = vivo, 2 = vencido. */
   cycleBoss?: number;
@@ -669,7 +673,7 @@ export interface RunResult {
   won: boolean;
   /** Llegó al minuto 15 (apareció La Muerte). */
   completed: boolean;
-  mode: RunMode;
+  mods: RunMods;
   time: number;
   level: number;
   kills: number;

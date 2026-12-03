@@ -3,7 +3,7 @@ import { ARCANA_BY_ID, MAX_ARCANA } from '../../game/content/arcana';
 import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
-import type { RunMode } from '../../game/sim/types';
+import type { RunMods } from '../../game/sim/types';
 import { periodStart } from './periods';
 import { achieved, recordsOf } from './records';
 import type { HabitsData, LedgerEntry } from './model';
@@ -28,7 +28,7 @@ export interface RunRecord {
   /** Número de intento (1, 2, 3…), en orden. */
   attempt: number;
   level: number;
-  mode: RunMode;
+  mods: RunMods;
   character: string;
   stage: string;
   /** Arcanas y darkanas de la partida (hasta dos). */
@@ -252,11 +252,12 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
           reject(e);
           break;
         }
-        const mode = e.details?.mode === 'infinite' || e.details?.mode === 'mirror' ? e.details.mode : 'normal';
+        // Las partidas antiguas guardaban una sola modalidad (`mode`); ahora son dos modificadores.
+        const legacy = e.details?.mode;
         const run: RunRecord = {
           attempt,
           level,
-          mode,
+          mods: { infinite: !!e.details?.infinite || legacy === 'infinite', mirror: !!e.details?.mirror || legacy === 'mirror' },
           character: String(e.details?.character ?? 'wanderer'),
           stage: String(e.details?.stage ?? 'withered_woods'),
           arcana: typeof e.details?.arcana === 'string' ? e.details.arcana.split(',').filter((id) => ARCANA_BY_ID.has(id)) : [],
@@ -277,8 +278,8 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
           break;
         }
         const d = e.details ?? {};
-        // Solo una partida normal o infinita del nivel actual puede superarlo (el reflejo, nunca).
-        const won = d.won === true && run.mode !== 'mirror' && run.level === eco.passedLevel + 1;
+        // Solo una partida del nivel actual puede superarlo.
+        const won = d.won === true && run.level === eco.passedLevel + 1;
         run.result = { gold: e.gold, time: Number(d.time ?? 0), kills: Number(d.kills ?? 0), won, xpLevel: Number(d.xpLevel ?? 0) };
         if (won) eco.passedLevel = run.level;
         eco.gold += e.gold;
@@ -347,9 +348,8 @@ export function unlock(data: HabitsData, key: string, today: LocalDate, now: Tim
   return append(data, entry(unlockId(key, release), 'unlock', now, { gold: -price }));
 }
 
-/** ¿Está disponible esa modalidad? */
-export const modeUnlocked = (eco: Economy, mode: RunMode) =>
-  mode === 'normal' || (mode === 'infinite' ? eco.unlocks.infinite : eco.unlocks.mirror);
+/** ¿Están disponibles esos modificadores? */
+export const modsUnlocked = (eco: Economy, mods: RunMods) => (!mods.infinite || eco.unlocks.infinite) && (!mods.mirror || eco.unlocks.mirror);
 
 /**
  * Escenario de una partida: uno al azar entre los desbloqueados (`roll` en [0, 1)). Los cinco tienen dificultades muy
@@ -366,7 +366,7 @@ export function startRun(
   data: HabitsData,
   character: string,
   stage: string,
-  mode: RunMode,
+  mods: RunMods,
   today: LocalDate,
   now: Timestamp,
   /** Ayuda de vuelta aplicada (0 = ninguna), para el historial. */
@@ -380,7 +380,7 @@ export function startRun(
   const eco = economyOf(data, today, release);
   if (eco.openRun) throw new EconomyError('Ya hay una partida en curso.');
   if (eco.available <= 0) throw new EconomyError('No te quedan intentos: cumple hábitos para conseguir más.');
-  if (!modeUnlocked(eco, mode)) throw new EconomyError('Esa modalidad aún está bloqueada.');
+  if (!modsUnlocked(eco, mods)) throw new EconomyError('Ese modificador aún está bloqueado.');
   if (!isUnlocked(eco, `character:${character}`) || !isUnlocked(eco, `stage:${stage}`))
     throw new EconomyError('Ese contenido aún está bloqueado.');
   if (arcana.length > MAX_ARCANA || new Set(arcana).size !== arcana.length) throw new EconomyError(`Como mucho ${MAX_ARCANA} cartas distintas por partida.`);
@@ -389,7 +389,9 @@ export function startRun(
     throw new EconomyError('Esa carta aún está bloqueada: se desbloquea con su logro de hábitos.');
   const attempt = eco.attemptsUsed + 1;
   const level = eco.nextLevel;
-  const details: Record<string, string | number> = { character, stage, level, mode };
+  const details: Record<string, string | number> = { character, stage, level };
+  if (mods.infinite) details.infinite = 1;
+  if (mods.mirror) details.mirror = 1;
   if (comeback > 0) details.comeback = Math.round(comeback * 100) / 100;
   if (arcana.length > 0) details.arcana = arcana.join(',');
   return { data: append(data, entry(runId(attempt, release), 'run_start', now, { details })), attempt, level };

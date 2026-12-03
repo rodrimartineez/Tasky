@@ -964,7 +964,7 @@ export class Renderer {
       const tier = overTier(overLevels(ember.id, ember.level));
       if (tier > 0) this.drawTierCrown(this.under, p.x, p.y, radius, tier);
     }
-    // Rastro del Reguero de Pólvora: granos en el suelo que la chispa irá prendiendo.
+    // Rastro de la Mecha Detonante: granos en el suelo que la chispa irá prendiendo.
     for (const ws of p.weapons) if (ws.trail?.length) this.drawPowder(ws.trail, ws.id === 'hellfire');
     // Zonas marcadas por los jefes: el relleno va en el suelo; bordes y rayos, en la capa de amenazas (sim/bosses.ts).
     this.threats.begin();
@@ -2154,7 +2154,7 @@ export class Renderer {
     }
   }
 
-  /** Reguero de Pólvora (y del Sendero Volcánico) que el jugador va dejando. */
+  /** Rastro de la Mecha Detonante (y del Sendero Volcánico) que el jugador va dejando. */
   private drawPowder(trail: number[], volcano: boolean) {
     if (!volcano) {
       this.drawPowderLine(this.under, trail, 0, 3);
@@ -2263,7 +2263,7 @@ export class Renderer {
     }
   }
 
-  /** Reguero de Pólvora: el rastro como una línea de pólvora negra con montoncitos que brillan. */
+  /** Mecha Detonante: el rastro como una línea de pólvora negra con montoncitos que brillan. */
   private drawPowderLine(pool: Pool, xs: number[], from: number, step: number) {
     let px = NaN;
     let py = NaN;

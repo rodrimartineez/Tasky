@@ -10,7 +10,7 @@ import type { RunConfig } from './types';
  *
  * Todo se expresa con un único factor de dureza H (vida de los enemigos ×H). El daño sube la mitad (1 + (H−1)/2) y la
  * densidad de aparición depende de H, no del número de nivel: así la frontera medida vale para cualquier nivel,
- * modalidad (reflejo = ×2) o estudio de equilibrio.
+ * modificador (reflejo = ×2) o estudio de equilibrio.
  */
 export const DIFFICULTY = {
   /** Dureza del nivel L: base·(1 + L/scale)^exp. */
@@ -25,8 +25,9 @@ export const DIFFICULTY = {
   goldExp: 0.8,
 };
 
-/** Modo reflejo: dificultad doble (vida ×2, daño ×1,5) y el doble de oro. */
-export const MIRROR_SCALE = 2;
+/** Modificador reflejo: vida ×2, daño ×2 y el doble de oro. */
+const MIRROR_SCALE = 2;
+const MIRROR_DAMAGE = 2;
 const MIRROR_GOLD = 2;
 
 /** Dureza de un nivel (sin modalidad). */
@@ -43,14 +44,15 @@ const densityFor = (hp: number) =>
   hp <= 1 ? 1 : Math.min(DIFFICULTY.densityMax, 1 + DIFFICULTY.densityA * Math.pow((hp - 1) / 0.012, 1 / 0.86));
 
 /** Multiplicador de la partida: el de la modalidad por el explícito (estudios de equilibrio). */
-const scaleOf = (config: RunConfig) => (config.difficultyScale ?? 1) * (config.mode === 'mirror' ? MIRROR_SCALE : 1);
+const scaleOf = (config: RunConfig) => (config.difficultyScale ?? 1) * (config.mirror ? MIRROR_SCALE : 1);
 
-/** Dureza, daño y densidad de los enemigos de una partida por su nivel y modalidad (sin la escalada por minutos). */
+/** Dureza, daño y densidad de los enemigos de una partida por su nivel y modificadores (sin la escalada por minutos). */
 export const runHp = (config: RunConfig) => levelHp(config.level) * scaleOf(config);
-export const runDamage = (config: RunConfig) => damageFor(runHp(config));
+export const runDamage = (config: RunConfig) =>
+  damageFor(levelHp(config.level) * (config.difficultyScale ?? 1)) * (config.mirror ? MIRROR_DAMAGE : 1);
 export const runDensity = (config: RunConfig) => densityFor(runHp(config));
-export const runGold = (config: Pick<RunConfig, 'level' | 'mode' | 'goldScale'>) =>
-  levelGold(config.level) * (config.mode === 'mirror' ? MIRROR_GOLD : 1) * (config.goldScale ?? 1);
+export const runGold = (config: Pick<RunConfig, 'level' | 'mirror' | 'goldScale'>) =>
+  levelGold(config.level) * (config.mirror ? MIRROR_GOLD : 1) * (config.goldScale ?? 1);
 
 /**
  * Bonificación de oro por supervivencia al acabar la partida (ANALISIS_ECONOMIA.md §10–11). Solo existe en niveles
@@ -59,8 +61,8 @@ export const runGold = (config: Pick<RunConfig, 'level' | 'mode' | 'goldScale'>)
  */
 export const SURVIVAL_BONUS = { perMinute: 5, fromMinute: 10, exp: 1.5 };
 
-export function survivalBonus(config: Pick<RunConfig, 'level' | 'mode' | 'goldScale'>, seconds: number, greed: number): number {
+export function survivalBonus(config: Pick<RunConfig, 'level' | 'mirror' | 'goldScale'>, seconds: number, greed: number): number {
   const minutes = Math.max(0, seconds / 60 - SURVIVAL_BONUS.fromMinute);
-  const mode = (config.mode === 'mirror' ? MIRROR_GOLD : 1) * (config.goldScale ?? 1);
-  return Math.floor((levelGold(config.level) - 1) * SURVIVAL_BONUS.perMinute * Math.pow(minutes, SURVIVAL_BONUS.exp) * greed * mode);
+  const gold = (config.mirror ? MIRROR_GOLD : 1) * (config.goldScale ?? 1);
+  return Math.floor((levelGold(config.level) - 1) * SURVIVAL_BONUS.perMinute * Math.pow(minutes, SURVIVAL_BONUS.exp) * greed * gold);
 }

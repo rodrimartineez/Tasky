@@ -443,7 +443,7 @@ describe('mecánicas propias de las armas', () => {
     expect(target.hp).toBeLessThan(target.maxHp);
   });
 
-  it('el Reguero de Pólvora prende el rastro que deja al andar; quieto, suelta un barril a sus pies', () => {
+  it('la Mecha Detonante prende el rastro que deja al andar; quieto, suelta un barril a sus pies', () => {
     const walk = createWorld(config('firewand', tough));
     const start = dummy(walk, walk.player.x + 4, walk.player.y + 5);
     run(walk, 3, 1, 0);
@@ -1022,7 +1022,7 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(mirrors('luckyblades', 3)).toBe(mirrors('luckyblades'));
   });
 
-  it('Reguero de Pólvora: las mejoras reparten daño, largo y área sin tocar la duración; la evolución iguala el largo máximo y conserva su área', () => {
+  it('Mecha Detonante: las mejoras reparten daño, largo y área sin tocar la duración; la evolución iguala el largo máximo y conserva su área', () => {
     const def = WEAPON_BY_ID.get('firewand')!;
     const evo = WEAPON_BY_ID.get('hellfire')!;
     const first = statsAt(def, 1);

@@ -135,7 +135,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     // Id histórico «firewand» (antes Varita Ígnea; rediseño completo el 01/12/2026). Sigue siendo un arma de fuego.
     id: 'firewand',
-    name: 'Reguero de Pólvora',
+    name: 'Mecha Detonante',
     description: 'Dejas un reguero de pólvora al caminar; una chispa lo recorre hasta ti y todo él estalla. Si estás quieto, suelta un barril.',
     attack: 'Explosiones a lo largo de tu camino',
     icon: 'w_powder',

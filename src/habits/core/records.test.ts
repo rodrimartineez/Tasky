@@ -37,7 +37,7 @@ function play(
   result: { gold: number; time: number; kills: number; won: boolean; xpLevel: number },
   arcana: string[] = [],
 ) {
-  const started = startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(at), 0, PROD, arcana);
+  const started = startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(at), 0, PROD, arcana);
   return finishRun(started.data, started.attempt, result, T(at + 1), PROD);
 }
 
@@ -99,8 +99,8 @@ describe('arcanas y darkanas', () => {
 
   it('solo se pueden llevar si se ha cumplido su logro y quedan registradas en la partida', () => {
     const d = withRewards(8); // racha de 8: logro «Racha de 7» (Caos en la noche oscura)
-    expect(() => startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD, ['waltz'])).toThrow(EconomyError);
-    expect(() => startRun(d, 'wanderer', 'withered_woods', 'normal', START, T(1), 0, PROD, ['chaos', 'chaos'])).toThrow(EconomyError);
+    expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['waltz'])).toThrow(EconomyError);
+    expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['chaos', 'chaos'])).toThrow(EconomyError);
     const e = play(d, 1, { gold: 10, time: 60, kills: 1, won: false, xpLevel: 1 }, ['chaos']);
     expect(economyOf(e, START, PROD).runs.at(-1)?.arcana).toEqual(['chaos']);
   });
