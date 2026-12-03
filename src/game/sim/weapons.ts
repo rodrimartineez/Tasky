@@ -604,16 +604,54 @@ const misspell: Fire = (w, ws, index, n) => {
 const PHASER_COLORS = [0xff5a4a, 0xf6c945, 0x6bc5ff, 0xff7ac3];
 const PHOTON_COLORS = [0xff5a4a, 0xff9f3a, 0xf6c945, 0x5ee08a, 0x6bc5ff, 0xb58cff];
 /**
+ * Tormenta de Fotones: cada disparo es una estrella de `lines` haces de colores (separados 180°/`lines`, y la estrella gira
+ * `turn` rad en cada disparo) que cruzan a un enemigo en todas las direcciones, `length` px a cada lado. Cada enemigo
+ * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con suerte, `luck` × 10 % de
+ * probabilidad de lanzar de 1 a 3 estrellas más.
+ */
+export const PHOTON = { lines: 6, length: 230, turn: 0.31, flash: 1.5, core: 24, luck: 0.1 };
+
+function photonStar(w: World, ws: WeaponState, index: number) {
+  const { player } = w;
+  const stars = 1 + (rand(w) < PHOTON.luck * player.stats.luck ? 1 + Math.floor(rand(w) * 3) : 0);
+  const half = ws.stats.area * player.stats.area;
+  for (let k = 0; k < stars; k++) {
+    const i = (ws.step = (ws.step ?? 0) + 1) - 1;
+    const targets = onScreen(w);
+    const t = pick(w, targets);
+    const cx = t ? t.x : player.x + (rand(w) - 0.5) * VIEW.hw;
+    const cy = t ? t.y : player.y + (rand(w) - 0.5) * VIEW.hh;
+    const hit = new Set<Enemy>();
+    for (let l = 0; l < PHOTON.lines; l++) {
+      const a = i * PHOTON.turn + (l / PHOTON.lines) * Math.PI;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const count = queryNear(cx, cy, PHOTON.length);
+      for (let j = 0; j < count; j++) {
+        const e = near[j];
+        const rx = e.x - cx;
+        const ry = e.y - cy;
+        if (Math.abs(rx * dy - ry * dx) < half + e.radius && Math.abs(rx * dx + ry * dy) < PHOTON.length) hit.add(e);
+      }
+      ray(w, index, cx - dx * PHOTON.length, cy - dy * PHOTON.length, cx + dx * PHOTON.length, cy + dy * PHOTON.length, half, PHOTON_COLORS[(l + i) % PHOTON_COLORS.length], 0.35);
+    }
+    for (const e of hit) damageEnemy(w, e, ws.stats.damage, index, 0, 0);
+    deferred.push(() => {
+      blast(w, cx, cy, PHOTON.core * Math.sqrt(player.stats.area), ws.stats.damage * PHOTON.flash, index, 0, 0xffffff, 0.5, true);
+      emit(w, { type: 'ring', x: cx, y: cy, radius: PHOTON.core * 1.6, color: PHOTON_COLORS[i % PHOTON_COLORS.length] });
+    });
+  }
+}
+/**
  * Fasor: cada proyectil es una secuencia de cuatro haces horizontales (rojo, amarillo, azul y magenta) centrados en un
- * enemigo; el primero de cada secuencia busca uno lejano y es más grueso. La Tormenta de Fotones, en todos los
- * colores, y la suerte puede multiplicar sus disparos.
+ * enemigo; el primero de cada secuencia busca uno lejano y es más grueso.
  */
 const phaser: Fire = (w, ws, index) => {
   const { player } = w;
   const photon = ws.id === 'photonstorm';
+  if (photon) return photonStar(w, ws, index);
   const beams = 4;
-  const sequence = (ws.step ?? 0) % beams === 0 && photon && rand(w) < 0.1 * player.stats.luck ? 1 + Math.floor(rand(w) * 4) : 1;
-  for (let k = 0; k < sequence; k++) {
+  for (let k = 0; k < 1; k++) {
     const i = (ws.step = (ws.step ?? 0) + 1) - 1;
     const first = i % beams === 0;
     const targets = onScreen(w);
@@ -627,8 +665,7 @@ const phaser: Fire = (w, ws, index) => {
       const e = near[j];
       if (Math.abs(e.y - y) < half + e.radius && Math.abs(e.x - player.x) < VIEW.hw) damageEnemy(w, e, ws.stats.damage, index, 0, 0);
     }
-    const colors = photon ? PHOTON_COLORS : PHASER_COLORS;
-    ray(w, index, player.x - VIEW.hw, y, player.x + VIEW.hw, y, half, colors[i % colors.length], first ? 0.3 : 0.2);
+    ray(w, index, player.x - VIEW.hw, y, player.x + VIEW.hw, y, half, PHASER_COLORS[i % PHASER_COLORS.length], first ? 0.3 : 0.2);
   }
 };
 

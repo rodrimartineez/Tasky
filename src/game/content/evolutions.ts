@@ -135,11 +135,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Diez prismas giran sin parar a tu alrededor, repelen con mucha fuerza a quien los toca (hasta a los élites), cortan sus embestidas y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Diez prismas giran sin parar a tu alrededor, apartan un poco a quien los toca (así los élites no entran en el círculo), cortan sus embestidas y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 130 },
+    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 10 },
   ),
   evolution(
     'storm',
@@ -197,8 +197,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'phaser',
     { passives: ['hourglass'], maxed: true },
-    { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Tormentas de haces de todos los colores; la suerte multiplica los disparos.', icon: 'w_photonstorm', interval: 0.06 },
-    { damage: 40, cooldown: 3.75, amount: 6, area: 7.5, knockback: 2 },
+    { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Cada disparo es una estrella de seis haces de colores que cruzan al enemigo elegido en todas las direcciones y estallan en un destello en su centro; la suerte puede multiplicar las estrellas.', icon: 'w_photonstorm', interval: 0.15 },
+    { damage: 36, cooldown: 3, amount: 4, area: 6, knockback: 2 },
   ),
   evolution(
     'wraith',

@@ -367,7 +367,7 @@ describe('mecánicas propias de las armas', () => {
     return { far, e };
   }
 
-  it('Égida Espejo: el empuje se nota, mejora con los niveles y la evolución repele a un élite con mucha más fuerza', () => {
+  it('Égida Espejo: el empuje se nota, mejora con los niveles y la evolución solo aparta un poco a un élite', () => {
     const at = (w: World) => ({ x: w.player.x + 28, y: w.player.y });
     const normal = (w: World) => spawnEnemy(w, slime(), at(w).x, at(w).y);
     const elite = (w: World) => spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, at(w).x, at(w).y, true);
@@ -378,7 +378,9 @@ describe('mecánicas propias de las armas', () => {
     expect(lvl1).toBeGreaterThan(20);
     expect(max).toBeGreaterThan(lvl1 * 1.4);
     expect(eliteBase).toBeGreaterThan(20);
-    expect(eliteEvo).toBeGreaterThan(eliteBase * 1.6);
+    // El Bastión solo aparta un poco (lo justo para que los élites no entren al círculo).
+    expect(eliteEvo).toBeGreaterThan(5);
+    expect(eliteEvo).toBeLessThan(20);
   });
 
   it('Égida Espejo: corta la embestida de un élite, lo repele y no mueve a los jefes', () => {
@@ -542,6 +544,21 @@ describe('mecánicas propias de las armas', () => {
     const before = e.hp;
     run(w, ws.stats.duration + 0.5);
     expect(before - e.hp).toBeGreaterThan(ws.stats.damage * 2);
+  });
+
+  it('la Tormenta de Fotones lanza una estrella de seis haces que golpea una vez y estalla en el centro', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'photonstorm').timer = 0;
+    const e = dummy(w, w.player.x + 60, w.player.y + 20);
+    let rays = 0;
+    for (let i = 0; i < 30; i++) {
+      step(w, 1 / 60, 0, 0);
+      rays = Math.max(rays, w.projectiles.filter((q) => q.kind === 'ray').length);
+    }
+    const ws = w.player.weapons[0];
+    expect(rays).toBeGreaterThanOrEqual(6);
+    expect(e.maxHp - e.hp).toBeGreaterThan(ws.stats.damage);
   });
 
   it('la Lluvia de Plomo divide las postas al rebotar en los bordes', () => {
