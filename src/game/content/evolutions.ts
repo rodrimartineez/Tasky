@@ -156,7 +156,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'mana',
     'skull',
-    { id: 'cataract', name: 'Réquiem de Maná', description: 'Una columna enorme que arrastra hacia su centro a lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona y castiga con fuerza a todo lo que ha quedado atrapado.', icon: 'w_cataract', proj: 'x_cataract' },
+    { id: 'cataract', name: 'Himno Estelar', description: 'Una columna enorme que arrastra hacia su centro a lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona y castiga con fuerza a todo lo que ha quedado atrapado.', icon: 'w_cataract', proj: 'x_cataract' },
     { damage: 100, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
@@ -191,7 +191,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Pira Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones a tu alrededor, de corto alcance. Prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene cerca.', icon: 'w_muspell', proj: 'x_ashflame' },
+    { id: 'muspell', name: 'Anillo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones a tu alrededor, de corto alcance. Prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene cerca.', icon: 'w_muspell', proj: 'x_ashflame' },
     { damage: 60, cooldown: 1.3, amount: 14, area: 14, speed: 90, duration: 0.55, knockback: 2 },
   ),
   evolution(

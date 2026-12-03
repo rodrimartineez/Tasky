@@ -330,10 +330,10 @@ const songOfMana: Fire = (w, ws, index) => {
 };
 
 /**
- * Réquiem de Maná: la columna atrae hacia su centro (`pull` px/s; la mitad a los élites; los jefes no se mueven) lo que
+ * Himno Estelar: la columna atrae hacia su centro (`pull` px/s; la mitad a los élites; los jefes no se mueven) lo que
  * hay a menos de `reach` × su anchura, y al apagarse implosiona: todo lo que queda dentro recibe `implode` × su daño.
  */
-export const REQUIEM = { pull: 70, reach: 2.4, implode: 2.5 };
+export const HYMN = { pull: 70, reach: 2.4, implode: 2.5 };
 
 /**
  * Reloj de Escarcha: `sweep` s por vuelta; lo ya congelado recibe `shatter` veces el daño. Fin de los Tiempos: cada
@@ -517,7 +517,7 @@ const soleSolution: Fire = (w, ws, index) => {
 };
 
 /**
- * Pira Infernal: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
+ * Anillo Infernal: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
  * llama). Un enemigo en llamas prende a los que tiene a `spread` px y, si muere ardiendo, estalla en una erupción
  * (radio `eruption`, daño × `blow` el de la llama) que prende a todo lo de alrededor: la reacción en cadena.
  */
@@ -548,21 +548,21 @@ function updateBurning(w: World, dt: number) {
   }
 }
 
-/** Réquiem de Maná: arrastra a los enemigos hacia el centro de la columna y, al apagarse, la hace implosionar. */
-function requiem(w: World, p: Projectile, dt: number) {
-  const reach = p.radius * REQUIEM.reach;
+/** Himno Estelar: arrastra a los enemigos hacia el centro de la columna y, al apagarse, la hace implosionar. */
+function hymn(w: World, p: Projectile, dt: number) {
+  const reach = p.radius * HYMN.reach;
   const count = queryNear(p.x, p.y, COLUMN_HALF);
   for (let i = 0; i < count; i++) {
     const e = near[i];
     const dx = p.x - e.x;
     if (Math.abs(dx) > reach || Math.abs(dx) < 1) continue;
-    shove(e, Math.sign(dx) * Math.min(Math.abs(dx), REQUIEM.pull * dt * (e.elite ? 0.5 : 1)), 0);
+    shove(e, Math.sign(dx) * Math.min(Math.abs(dx), HYMN.pull * dt * (e.elite ? 0.5 : 1)), 0);
   }
   if (p.life > 0 || p.sy === 1) return;
   p.sy = 1;
   for (let i = 0; i < count; i++) {
     const e = near[i];
-    if (!e.dead && Math.abs(e.x - p.x) <= p.radius + e.radius) damageEnemy(w, e, p.damage * REQUIEM.implode, p.weapon, 0, 0);
+    if (!e.dead && Math.abs(e.x - p.x) <= p.radius + e.radius) damageEnemy(w, e, p.damage * HYMN.implode, p.weapon, 0, 0);
   }
   emit(w, { type: 'ring', x: p.x, y: p.y, radius: p.radius * 1.4, color: 0xd8b8ff });
   emit(w, { type: 'ring', x: p.x, y: p.y - 60, radius: p.radius, color: 0xffffff });
@@ -586,9 +586,9 @@ HOOKS.burnt = (w, e) => {
   });
 };
 
-/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; la Pira Infernal sale en todas direcciones y prende a lo que alcanza. */
+/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; el Anillo Infernal sale en todas direcciones y prende a lo que alcanza. */
 const misspell: Fire = (w, ws, index, n) => {
-  // Pira Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
+  // Anillo Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
   const ring = ws.id === 'muspell';
   ws.step = (ws.step ?? 0) + 1;
   for (let i = 0; i < n; i++) {
@@ -1802,7 +1802,7 @@ export function updateProjectiles(w: World, dt: number) {
       case 'column': {
         p.x = player.x;
         p.y = player.y;
-        if (weaponOf(w, p) === 'cataract') requiem(w, p, dt);
+        if (weaponOf(w, p) === 'cataract') hymn(w, p, dt);
         p.total -= dt;
         if (p.total > 0) break;
         p.total += COLUMN_TICK;

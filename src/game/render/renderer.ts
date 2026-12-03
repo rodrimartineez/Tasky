@@ -2502,16 +2502,16 @@ export class Renderer {
   }
 
   /**
-   * Canción de Maná / Réquiem de Maná: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
+   * Canción de Maná / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
    * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {
     const evolved = shot.sprite !== 'x_mana';
     const fade = Math.min(1, shot.life * 4);
-    const color = evolved ? 0xc89bff : 0x8fb8ff;
+    const color = evolved ? 0xffc86b : 0x8fb8ff;
     const slices = 18;
     const sliceHalf = COLUMN_HALF / slices;
-    const spread = evolved ? 1.15 : 1;
+    const spread = evolved ? 1.05 : 1;
     for (let i = 0; i < slices; i++) {
       const t = (i + 0.5) / slices;
       const taper = Math.pow(Math.sin(Math.PI * t), 0.45);
@@ -2533,8 +2533,27 @@ export class Renderer {
       for (const side of [-1, 1]) strip(0.9, 0xffffff, 0.45, side * half);
       if (evolved) {
         // Dos hebras de energía que se trenzan a lo largo del haz.
-        for (const side of [-1, 1]) strip(1.4, 0xffd9ff, 0.7, Math.sin(this.clock * 6 + i * 0.55) * half * 0.7 * side);
+        for (const side of [-1, 1]) strip(1.4, 0xfff0c0, 0.7, Math.sin(this.clock * 6 + i * 0.55) * half * 0.7 * side);
       }
+    }
+    if (evolved) {
+      // Himno Estelar: polvo dorado que fluye hacia el centro (la atracción) y un halo que late a los pies de la columna.
+      for (let i = 0; i < 14; i++) {
+        const phase = (this.clock * 0.9 + i / 14) % 1;
+        const side = i % 2 ? 1 : -1;
+        const dust = pool.next(this.tex('px'));
+        dust.position.set(shot.x + side * shot.radius * 2.4 * (1 - phase), shot.y + Math.sin(i * 12.9) * COLUMN_HALF * 0.8);
+        dust.scale.set(3 + phase * 2, 1);
+        dust.tint = 0xffe08a;
+        dust.alpha = fade * Math.sin(Math.PI * phase) * 0.9;
+        dust.blendMode = 'add';
+      }
+      const halo = pool.next(this.tex('ring'));
+      halo.position.set(shot.x, shot.y + 4);
+      halo.scale.set((shot.radius * (2 + Math.sin(this.clock * 5) * 0.25)) / CIRCLE_RADIUS, (shot.radius * 0.7) / CIRCLE_RADIUS);
+      halo.tint = 0xffd27a;
+      halo.alpha = fade * 0.7;
+      halo.blendMode = 'add';
     }
     // Notas que suben por el haz.
     for (let i = 0; i < (evolved ? 7 : 4); i++) {

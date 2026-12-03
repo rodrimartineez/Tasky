@@ -503,7 +503,7 @@ describe('mecánicas propias de las armas', () => {
     expect(bullet.damage).toBeGreaterThan(damage);
   });
 
-  it('la Pira Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
+  it('el Anillo Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'muspell').timer = 0;
@@ -525,7 +525,7 @@ describe('mecánicas propias de las armas', () => {
     expect(next.maxHp - next.hp).toBeGreaterThan(0);
   });
 
-  it('el Réquiem de Maná arrastra a los enemigos hacia su centro y al apagarse implosiona', () => {
+  it('el Himno Estelar arrastra a los enemigos hacia su centro y al apagarse implosiona', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     const ws = put(w, 'cataract');
@@ -644,7 +644,7 @@ describe('mecánicas propias de las armas', () => {
     expect(e.hp).toBeLessThan(e.maxHp);
   });
 
-  it('el Réquiem de Maná ralentiza para siempre (hasta un 20 %)', () => {
+  it('el Himno Estelar ralentiza para siempre (hasta un 20 %)', () => {
     const w = createWorld(config('spark', tough));
     put(w, 'cataract').timer = 0;
     const e = dummy(w, 5, 0);
