@@ -185,8 +185,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   // Modo «Descartar»: el siguiente clic en una opción la quita para siempre.
   const [banishing, setBanishing] = useState(false);
   const hudRef = useRef<Hud | null>(null);
-  // Infinito pasado el minuto 15: el nivel ya está superado y salir termina la partida.
-  const pastEnd = !!config.infinite && (hud?.time ?? 0) >= RUN_SECONDS;
+  // Pasado el minuto 15 (con o sin infinito): «Salir» termina la partida, por si La Muerte no llegara a matar.
+  const pastEnd = (hud?.time ?? 0) >= RUN_SECONDS;
   // Mayor número de repeticiones/descartes visto: los botones solo aparecen si el jugador tiene esas mejoras.
   const [tools, setTools] = useState({ rerolls: 0, banishes: 0 });
   const [result, setResult] = useState<RunResult | null>(null);
