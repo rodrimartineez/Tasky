@@ -179,13 +179,21 @@ const whip: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Rebotes de cada proyectil de la Varita Sagrada (de enemigo en enemigo, sin gastar perforación). */
-export const HOLY_WAND_BOUNCES = 2;
-/** Varita: cada proyectil, al enemigo más cercano. Varita Sagrada: además rebotan al siguiente enemigo. */
+/**
+ * Varita Mágica: el orbe rebota de enemigo en enemigo (tantas veces como la `pierce` del arma) y gana `ramp` de daño en
+ * cada rebote; si no queda nadie nuevo cerca, vuelve a por el más cercano de los ya golpeados (`reach` px).
+ * Varita Sagrada: cada rebote traza una línea de constelación y estalla en estrella (`star`: radio y daño × el del orbe);
+ * el último rebote lo remata una supernova (`nova`: radio y daño × el del orbe).
+ */
+export const WAND = { ramp: 0.2, reach: 220, star: { radius: 16, damage: 0.4 }, nova: { radius: 46, damage: 1.5 } };
+const WAND_IDS = new Set(['spark', 'constellation']);
+/** Varita: orbes lentos que rebotan al enemigo más cercano que no hayan golpeado y se hacen más fuertes con cada rebote. */
 const wand: Fire = (w, ws, index, n) => {
   for (let i = 0; i < n; i++) {
     const p = shot(w, ws, index, 'bolt', 'x_spark', aimAngle(w) + (rand(w) - 0.5) * 0.08);
-    if (ws.id === 'constellation') p.bounces = (p.bounces ?? 0) + HOLY_WAND_BOUNCES;
+    p.pierce = 1 + (hasArcana(w, 'ironblue') ? 2 : 0); // el arma usa `pierce` como número de rebotes
+    p.bounces = (p.bounces ?? 0) + ws.stats.pierce;
+    p.color = ws.id === 'constellation' ? 0xfff0a0 : 0x9fd8ff;
   }
 };
 
@@ -319,7 +327,45 @@ const songOfMana: Fire = (w, ws, index) => {
   p.damage = ws.stats.damage;
   p.life = ws.stats.duration * player.stats.duration;
   p.total = 0;
+  if (ws.id !== 'cataract') return;
+  // Coro: dos columnas eco nacen a los lados y se lanzan solas hacia los grupos de enemigos más densos.
+  for (let k = 0; k < ECHO.count; k++) {
+    const q = spawnProjectile(w, 'column', look(ws, 'x_mana'), index, player.x + (k ? 1 : -1) * ECHO.spawn, player.y);
+    q.radius = p.radius * ECHO.size;
+    q.damage = p.damage * ECHO.damage;
+    q.life = p.life;
+    q.total = 0;
+    q.sx = 1; // eco
+    q.sy = 0; // segundos hasta elegir destino
+    q.orbitR = k; // eco 0 o 1: cada uno busca un grupo distinto
+    q.tx = q.x;
+    q.ty = q.y;
+  }
 };
+
+/**
+ * Partitura de Maná: columnas eco (cuántas, anchura y daño × los de la principal, separación inicial, velocidad y cada
+ * cuánto reeligen destino) y radio con el que cuentan los enemigos que rodean a cada candidato.
+ */
+export const ECHO = { count: 2, size: 0.55, damage: 0.6, spawn: 40, speed: 120, retarget: 0.6, cluster: 45 };
+
+/** Puntos con más enemigos alrededor (los `n` mejores, sin repetir zona) entre los que hay en pantalla. */
+function densest(w: World, n: number): { x: number; y: number }[] {
+  const scored: { x: number; y: number; score: number }[] = [];
+  const targets = onScreen(w);
+  const step = Math.max(1, Math.floor(targets.length / 16));
+  for (let i = 0; i < targets.length; i += step) {
+    const e = targets[i];
+    scored.push({ x: e.x, y: e.y, score: queryNear(e.x, e.y, ECHO.cluster) + (e.elite ? 3 : 0) });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const out: { x: number; y: number }[] = [];
+  for (const c of scored) {
+    if (out.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > ECHO.cluster * 1.5)) out.push(c);
+    if (out.length >= n) break;
+  }
+  return out;
+}
 
 /**
  * Reloj de Escarcha: `sweep` s por vuelta; lo ya congelado recibe `shatter` veces el daño. Fin de los Tiempos: cada
@@ -502,14 +548,60 @@ const soleSolution: Fire = (w, ws, index) => {
   emit(w, { type: 'shake', power: 8 });
 };
 
-/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; las Cenizas, también hacia atrás. */
+/**
+ * Pira de Exizografía: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
+ * llama). Un enemigo en llamas prende a los que tiene a `spread` px y, si muere ardiendo, estalla en una erupción
+ * (radio `eruption`, daño × `blow` el de la llama) que prende a todo lo de alrededor: la reacción en cadena.
+ */
+export const PYRE = { duration: 4, tick: 0.5, dot: 0.3, spread: 32, eruption: 58, blow: 1.2 };
+
+/** Prende (o reaviva) a un enemigo: `damage` es el de la llama que lo prende. */
+function ignite(e: Enemy, weapon: number, damage: number) {
+  if (e.dead || e.def.ai === 'reaper') return;
+  if (!(e.burn && e.burn > 0)) e.burnT = 0.15;
+  e.burn = PYRE.duration;
+  e.burnW = weapon;
+  e.burnD = Math.max(e.burnD ?? 0, damage * PYRE.dot);
+}
+
+/** Quemaduras en curso: daño periódico, contagio a los vecinos y chispas. Se llama una vez por fotograma. */
+function updateBurning(w: World, dt: number) {
+  for (const e of w.enemies) {
+    if (e.dead || !e.burn || e.burn <= 0) continue;
+    e.burn -= dt;
+    e.burnT = (e.burnT ?? 0) - dt;
+    if (e.burnT > 0) continue;
+    e.burnT += PYRE.tick;
+    const { burnW = 0, burnD = 0 } = e;
+    if (rand(w) < 0.6) emit(w, { type: 'puff', x: e.x, y: e.y - e.radius * 0.5, color: rand(w) < 0.5 ? 0xff7a1a : 0xffd24a, count: 2 });
+    const count = queryNear(e.x, e.y, PYRE.spread);
+    for (let i = 0; i < count; i++) if (near[i] !== e) ignite(near[i], burnW, burnD / PYRE.dot);
+    damageEnemy(w, e, burnD, burnW, 0, 0, true);
+  }
+}
+
+/** Un enemigo en llamas muere: erupción que daña y prende a su alrededor. */
+HOOKS.burnt = (w, e) => {
+  const { x, y, burnW = 0, burnD = 0 } = e;
+  const ws = w.player.weapons[burnW];
+  if (!ws) return;
+  const radius = PYRE.eruption * Math.sqrt(w.player.stats.area);
+  deferred.push(() => {
+    blast(w, x, y, radius, (burnD / PYRE.dot) * PYRE.blow, burnW, 80, 0xff7a1a, 0.5, true);
+    const count = queryNear(x, y, radius);
+    for (let i = 0; i < count; i++) ignite(near[i], burnW, burnD / PYRE.dot);
+    emit(w, { type: 'ring', x, y, radius, color: 0xffd24a });
+    emit(w, { type: 'ring', x, y, radius: radius * 0.55, color: 0xff5a1f });
+    emit(w, { type: 'puff', x, y, color: 0xff7a1a, count: 10 });
+  });
+};
+
+/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; la Pira, además, prende a lo que alcanzan. */
 const misspell: Fire = (w, ws, index, n) => {
   for (let i = 0; i < n; i++) {
-    ws.step = (ws.step ?? 0) + 1;
-    const back = ws.id === 'muspell' && ws.step % 2 === 0;
-    const angle = facing(w) + (back ? Math.PI : 0) + (rand(w) - 0.5) * 0.9;
+    const angle = facing(w) + (rand(w) - 0.5) * 0.9;
     const p = shot(w, ws, index, 'flare', 'x_flare', angle, ws.stats.speed * projSpeed(w) * 2); // alcance ×2
-    p.damage = ws.stats.damage + (ws.id === 'muspell' ? killBonus(w) : 0);
+    p.damage = ws.stats.damage;
     p.orbitR = p.radius; // radio final de la llamarada
     p.total = p.life;
     p.pierce = 999;
@@ -737,21 +829,16 @@ function raise(w: World, p: Projectile) {
   });
 }
 
-/** Munición: balas al más cercano (por delante si puede); sin nadie a tiro, las guarda y luego las suelta de golpe. */
-const AMMO = { range: 150, stock: 60 };
+/**
+ * Munición Espantosa: escopetazo hacia donde camina. Las balas rebotan en los bordes de la pantalla (también las pistolas
+ * de la Pistolastrofe) y ganan `ramp` de daño en cada rebote; `fan` = apertura máxima del abanico (rad).
+ */
+export const AMMO = { fan: 1.1, ramp: 0.25 };
 const ammo: Fire = (w, ws, index, n) => {
-  const { player } = w;
-  const t = nearestEnemy(w, player.x, player.y, AMMO.range);
-  if (!t) {
-    ws.step = Math.min(AMMO.stock, (ws.step ?? 0) + n);
-    return;
-  }
-  if (ws.step) {
-    ws.burst = (ws.burst ?? 0) + ws.step;
-    ws.step = 0;
-  }
+  const centre = facing(w);
   for (let i = 0; i < n; i++) {
-    const p = shot(w, ws, index, 'bolt', 'x_bullet', Math.atan2(t.y - player.y, t.x - player.x) + (rand(w) - 0.5) * 0.12);
+    const spread = n > 1 ? (i / (n - 1) - 0.5) * Math.min(AMMO.fan, 0.2 * (n - 1)) : 0;
+    const p = shot(w, ws, index, 'bounce', 'x_bullet', centre + spread + (rand(w) - 0.5) * 0.06);
     p.radius = Math.max(2, p.radius);
   }
 };
@@ -976,15 +1063,16 @@ const singularity: Fire = (w, ws, index, n) => {
 // ── Armas rediseñadas (01/12/2026; conservan los ids históricos) ────────────────────────────────
 
 /**
- * Aguijones de Ámbar: aguijones clavados para que estalle (`stack`), multiplicador del estallido, segundos que tardan
+ * Aguijones de Ámbar: se siembran alrededor (`sow`: segundos de vuelo mínimo y máximo, y tope de aguijones sembrados) y
+ * esperan clavados; aguijones clavados para que estalle (`stack`), multiplicador del estallido, segundos que tardan
  * en caerse, esquirlas de la Colmena por estallido y tope de aguijones vivos (para que las cadenas no se disparen). La
  * Colmena sale en `directions` direcciones, vuela recta `straight` s y luego gira (`homing` rad/s) hacia el enemigo más
  * cercano dentro de `seek` px.
  */
-export const STING = { stack: 3, evolvedStack: 2, burst: 2.2, decay: 3, shards: 4, shardDamage: 0.5, shardCap: 140, homing: 7, directions: 8, straight: 0.15, seek: 260 };
+export const STING = { sow: { min: 0.1, max: 0.24, cap: 36 }, stack: 3, evolvedStack: 2, burst: 2.2, decay: 3, shards: 4, shardDamage: 0.5, shardCap: 140, homing: 7, directions: 8, straight: 0.15, seek: 260 };
 
 /** Aguijón: recto al enemigo más cercano; se clava en el primero que no atraviesa. `orbitR` = radio del estallido. */
-function sting(w: World, ws: WeaponState, index: number, x: number, y: number, angle: number, shard = false) {
+function sting(w: World, ws: WeaponState, index: number, x: number, y: number, angle: number, shard = false, planted = false) {
   const { player } = w;
   const p = spawnProjectile(w, 'sting', look(ws, 'x_stinger'), index, x, y);
   const speed = ws.stats.speed * projSpeed(w);
@@ -998,8 +1086,10 @@ function sting(w: World, ws: WeaponState, index: number, x: number, y: number, a
   p.pierce = shard ? 1 : ws.stats.pierce;
   p.knockback = ws.stats.knockback;
   // `total` = 1 aguijón normal, 0 esquirla (no se clava ni encadena estallidos); `tx` = segundo en que sale.
-  p.total = shard ? 0 : 1;
+  p.total = shard ? 0 : planted ? 2 : 1;
   p.tx = w.time;
+  // Sembrado: vuela un instante y se clava en el suelo (`ty` = segundo en que se detiene).
+  p.ty = w.time + STING.sow.min + rand(w) * (STING.sow.max - STING.sow.min);
   p.color = tint(ws, 0xffb02e);
 }
 
@@ -1014,7 +1104,13 @@ const stinger: Fire = (w, ws, index, n) => {
     }
     return;
   }
-  for (let i = 0; i < n; i++) sting(w, ws, index, player.x, player.y - 2, aimAngle(w, 170) + (rand(w) - 0.5) * 0.18);
+  // Aguijones de Ámbar: se siembran alrededor del jugador (en espiral áurea, así se reparten) y esperan clavados.
+  let live = 0;
+  for (const q of w.projectiles) if (q.kind === 'sting' && q.total === 2 && !q.dead) live++;
+  for (let i = 0; i < n && live < STING.sow.cap; i++, live++) {
+    ws.step = (ws.step ?? 0) + 1;
+    sting(w, ws, index, player.x, player.y - 2, ws.step * 2.399963 + rand(w) * 0.5, false, true);
+  }
 };
 
 /** Clava un aguijón; al llegar al tope el enemigo estalla en ámbar (y, en la Colmena, suelta esquirlas). */
@@ -1267,10 +1363,17 @@ const powder: Fire = (w, ws, index, n) => {
 /**
  * Égida Espejo: arco del espejo (rad), daño del reflejo (× el suyo), velocidad del reflejo, haces del prisma, giro del Bastión
  * y su recarga: tras reflejar, cada prisma del Bastión tarda `prismRecharge` s en volver a reflejar (así una ráfaga densa
- * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s. Un enemigo
- * recibe el empujón del espejo una sola vez al tocarlo y, durante `pass` s, puede cruzarlo sin que lo vuelva a empujar.
+ * pasa en parte y quedarse quieto deja de ser invulnerable) y golpea a los enemigos cada `bastionBash` s.
+ * Empuje: el retroceso es una velocidad que decae a `exp(-9 t)`, así que desplaza `velocidad / 9` px; por eso el empuje
+ * del espejo se define en píxeles de desplazamiento (`push` px por punto de empuje del arma). Un enemigo recibe el
+ * empujón al tocar el espejo y, durante `pass` s (`bastionPass` en el Bastión), puede cruzarlo sin que lo vuelva a empujar.
+ * La embestida de un enemigo (normal o élite) se corta al chocar con un espejo y lo repele `dashBoost` veces más fuerte,
+ * esté o no en su `pass`; tras el choque tarda `dashStun` s en volver a embestir.
  */
-export const MIRROR = { arc: 0.75, bastionArc: 0.46, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8, pass: 1.2 };
+export const MIRROR = {
+  arc: 0.75, bastionArc: 0.46, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8,
+  pass: 1.4, bastionPass: 1.0, push: 0.8, dashBoost: 1.5, dashStun: 2,
+};
 
 const mirror: Fire = (w, ws, index, n) => {
   const { player } = w;
@@ -1390,6 +1493,7 @@ function amountOf(w: World, ws: WeaponState): number {
 
 export function updateWeapons(w: World, dt: number) {
   const weapons = w.player.weapons;
+  updateBurning(w, dt);
   for (let i = 0; i < weapons.length; i++) {
     const ws = weapons[i];
     if (ws.id === 'miracle') {
@@ -1448,6 +1552,7 @@ function hitLine(w: World, p: Projectile) {
     const speed = Math.hypot(p.vx, p.vy) || 1;
     damageEnemy(w, e, p.damage, p.weapon, (p.vx / speed) * p.knockback, (p.vy / speed) * p.knockback);
     hitFx(w, p, e.x, e.y);
+    if (weaponOf(w, p) === 'muspell') ignite(e, p.weapon, p.damage);
     if (p.splash) {
       // Atún Exprés: estalla en burbujas al primer golpe.
       const { x, y, splash, damage, weapon, total } = p;
@@ -1455,14 +1560,45 @@ function hitLine(w: World, p: Projectile) {
       p.splash = undefined;
     }
     if (p.bounces && bounceToNext(w, p)) p.pierce += 1; // el rebote no gasta la perforación
-    if (p.hit.length >= p.pierce) p.dead = true;
+    if (p.hit.length >= p.pierce) {
+      p.dead = true;
+      if (weaponOf(w, p) === 'constellation') nova(w, p, e.x, e.y);
+    }
   }
+}
+
+/** Supernova de la Varita Sagrada: remata el último rebote de cada estrella con un estallido grande. */
+function nova(w: World, p: Projectile, x: number, y: number) {
+  const { damage, weapon, color } = p;
+  const radius = WAND.nova.radius * Math.sqrt(w.player.stats.area);
+  deferred.push(() => {
+    blast(w, x, y, radius, damage * WAND.nova.damage, weapon, 30, color ?? 0xfff0a0, 0.6, true);
+    emit(w, { type: 'ring', x, y, radius, color: 0xffffff });
+    emit(w, { type: 'ring', x, y, radius: radius * 0.6, color: color ?? 0xfff0a0 });
+    emit(w, { type: 'puff', x, y, color: color ?? 0xfff0a0, count: 8 });
+  });
 }
 
 /** Desvía el proyectil hacia el enemigo más cercano que aún no ha golpeado. Devuelve si ha rebotado. */
 function bounceToNext(w: World, p: Projectile): boolean {
-  const prey = nearestEnemy(w, p.x, p.y, 220, p.hit);
+  const wandLike = WAND_IDS.has(weaponOf(w, p) ?? '');
+  let prey = nearestEnemy(w, p.x, p.y, WAND.reach, p.hit);
+  if (!prey && wandLike) {
+    // La varita no se queda sin objetivos: olvida a los golpeados salvo al último y busca otro.
+    const last = p.hit.slice(-1);
+    prey = nearestEnemy(w, p.x, p.y, WAND.reach, last);
+    if (prey) p.hit = last;
+  }
   if (!prey) return false;
+  if (wandLike) {
+    const { x, y } = p;
+    if (weaponOf(w, p) === 'constellation') {
+      ray(w, p.weapon, x, y, prey.x, prey.y, 2.2, p.color ?? 0xfff0a0, 0.5);
+      const { radius, damage, weapon, color } = p;
+      deferred.push(() => blast(w, x, y, WAND.star.radius * (1 + radius * 0.03), damage * WAND.star.damage, weapon, 0, color ?? 0xfff0a0, 0, true));
+    }
+    p.damage *= 1 + WAND.ramp;
+  }
   const speed = Math.hypot(p.vx, p.vy) || 1;
   const angle = Math.atan2(prey.y - p.y, prey.x - p.x);
   p.vx = Math.cos(angle) * speed;
@@ -1574,9 +1710,14 @@ export function updateProjectiles(w: World, dt: number) {
       case 'bounce': {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.angle += dt * 12;
-        // Al rebotar puede volver a golpear a los mismos.
-        if (bounceEdges(w, p)) p.hit.length = 0;
+        const bullet = weaponOf(w, p) === 'ammo';
+        if (!bullet) p.angle += dt * 12;
+        // Al rebotar puede volver a golpear a los mismos y gana daño (Munición y Pistolastrofe).
+        if (bounceEdges(w, p)) {
+          p.hit.length = 0;
+          p.damage *= 1 + AMMO.ramp;
+          if (bullet) p.angle = Math.atan2(p.vy, p.vx);
+        }
         hitLine(w, p);
         break;
       }
@@ -1635,8 +1776,26 @@ export function updateProjectiles(w: World, dt: number) {
         break;
       }
       case 'column': {
-        p.x = player.x;
-        p.y = player.y;
+        if (p.sx === 1) {
+          // Eco: se dirige al grupo de enemigos más denso (si no hay enemigos, se queda junto al jugador).
+          p.sy -= dt;
+          if (p.sy <= 0) {
+            p.sy = ECHO.retarget;
+            const spots = densest(w, ECHO.count);
+            const spot = spots[Math.min(p.orbitR, spots.length - 1)] ?? player;
+            p.tx = spot.x;
+            p.ty = spot.y;
+          }
+          const d = Math.hypot(p.tx - p.x, p.ty - p.y);
+          const step = Math.min(d, ECHO.speed * dt);
+          if (d > 0.01) {
+            p.x += ((p.tx - p.x) / d) * step;
+            p.y += ((p.ty - p.y) / d) * step;
+          }
+        } else {
+          p.x = player.x;
+          p.y = player.y;
+        }
         p.total -= dt;
         if (p.total > 0) break;
         p.total += COLUMN_TICK;
@@ -1786,6 +1945,8 @@ export function updateProjectiles(w: World, dt: number) {
             p.vy = Math.sin(p.angle) * speed;
           }
         }
+        // Aguijón sembrado: tras su vuelo corto se queda clavado, esperando a quien pase.
+        if (p.total === 2 && w.time >= p.ty) p.vx = p.vy = 0;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const count = queryNear(p.x, p.y, p.radius);
@@ -1798,7 +1959,7 @@ export function updateProjectiles(w: World, dt: number) {
           hitFx(w, p, e.x, e.y);
           if (p.hit.length >= p.pierce) {
             p.dead = true;
-            if (p.total === 1 && !e.dead) stick(w, p, e);
+            if (p.total >= 1 && !e.dead) stick(w, p, e);
           }
         }
         break;
@@ -1924,18 +2085,29 @@ export function updateProjectiles(w: World, dt: number) {
         p.angle = (bastion ? 0 : facing(w)) + p.sx;
         p.x = player.x + Math.cos(p.angle) * p.orbitR;
         p.y = player.y + Math.sin(p.angle) * p.orbitR;
-        // Golpea lo que toca el espejo y lo empuja una sola vez; después el enemigo puede cruzarlo.
+        // Golpea lo que toca el espejo y lo empuja al contacto (una vez por `pass`); después el enemigo puede cruzarlo.
+        // Una embestida enemiga se corta siempre al chocar con él y recibe un empujón más fuerte.
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count; i++) {
           const e = near[i];
-          const pushed = (e.shoveT ?? 0) > w.time;
-          const kb = pushed ? 0 : p.knockback;
-          if (!pushed) e.shoveT = w.time + MIRROR.pass;
-          if (e.contactCd > 0) {
-            if (!pushed) {
-              e.kx += Math.cos(p.angle) * kb * (1 - e.def.knockResist);
-              e.ky += Math.sin(p.angle) * kb * (1 - e.def.knockResist);
+          const dashing = e.def.ai === 'charger' && e.state === 2;
+          const push = dashing || (e.shoveT ?? 0) <= w.time;
+          let kb = 0;
+          if (push) {
+            e.shoveT = w.time + (bastion ? MIRROR.bastionPass : MIRROR.pass);
+            kb = p.knockback * MIRROR.push * 9 * (dashing ? MIRROR.dashBoost : 1);
+            if (dashing) {
+              e.state = 0;
+              e.t2 = MIRROR.dashStun;
+              e.vx = e.vy = 0;
+              e.flash = 0.1;
             }
+            if (e.def.ai !== 'boss') emit(w, { type: 'puff', x: e.x, y: e.y, color: p.color ?? 0xbfe8ff, count: dashing ? 8 : 4 });
+          }
+          if (e.contactCd > 0) {
+            // `damageEnemy` ya aplica la resistencia al empuje; aquí hay que hacerlo a mano.
+            e.kx += Math.cos(p.angle) * kb * (1 - e.def.knockResist);
+            e.ky += Math.sin(p.angle) * kb * (1 - e.def.knockResist);
             continue;
           }
           e.contactCd = bastion ? MIRROR.bastionBash : 0.5;

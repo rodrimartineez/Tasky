@@ -312,7 +312,7 @@ export interface WeaponState {
   timer: number;
   /** Daño total causado en la partida (resumen final). */
   dealt: number;
-  /** Contador propio de algunas armas (Reloj de Escarcha: vueltas hasta la campanada; Espada: tajos del combo; Munición: balas guardadas). */
+  /** Contador propio de algunas armas (Reloj de Escarcha: vueltas hasta la campanada; Espada: tajos del combo; Aguijones: aguijones sembrados). */
   step?: number;
   /** Ráfaga en curso: proyectiles que faltan y segundos hasta el siguiente. */
   burst?: number;
@@ -410,6 +410,11 @@ export interface Enemy {
   contactCd: number;
   /** Égida Espejo: hasta qué segundo no vuelve a recibir su empujón (así puede cruzarla). */
   shoveT?: number;
+  /** Pira de Exizografía: segundos que le quedan ardiendo, hasta el próximo daño, arma que lo prendió y daño por tick. */
+  burn?: number;
+  burnT?: number;
+  burnW?: number;
+  burnD?: number;
   /** Aguijones de Ámbar clavados (al llegar al tope estalla) y segundos hasta que se caen. */
   stings?: number;
   stingT?: number;

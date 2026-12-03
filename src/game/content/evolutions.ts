@@ -54,8 +54,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'spark',
     'hourglass',
-    { id: 'constellation', name: 'Varita Sagrada', description: 'Dispara sin pausa y cada proyectil rebota de enemigo en enemigo.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.1 },
-    { damage: 60, cooldown: 0.15, pierce: 2, area: 5, speed: 230, duration: 1.6, knockback: 25 },
+    { id: 'constellation', name: 'Varita Sagrada', description: 'Lanza tres estrellas que rebotan seis veces, cada vez más fuertes: cada rebote traza una línea de constelación y deja un destello, y el último estalla en una supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
+    { damage: 30, cooldown: 1.6, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 25 },
   ),
   evolution(
     'lance',
@@ -135,11 +135,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Diez prismas giran sin parar a tu alrededor y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Diez prismas giran sin parar a tu alrededor, repelen con mucha fuerza a quien los toca (hasta a los élites), cortan sus embestidas y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 30 },
+    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 130 },
   ),
   evolution(
     'storm',
@@ -156,7 +156,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'mana',
     'skull',
-    { id: 'cataract', name: 'Partitura de Maná', description: 'Una columna enorme que ralentiza para siempre a quien golpea.', icon: 'w_cataract', proj: 'x_cataract' },
+    { id: 'cataract', name: 'Partitura de Maná', description: 'Una columna enorme que ralentiza para siempre a quien golpea y convoca dos columnas eco que se lanzan solas hacia los grupos de enemigos más densos.', icon: 'w_cataract', proj: 'x_cataract' },
     { damage: 100, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
@@ -191,8 +191,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Cenizas de Exizografía', description: 'Llamas negras hacia delante y hacia atrás; su daño crece con cada 5000 muertes.', icon: 'w_muspell', proj: 'x_ashflame', interval: 0.04 },
-    { damage: 80, cooldown: 1.5, amount: 12, area: 14, speed: 195, duration: 0.4, knockback: 2 },
+    { id: 'muspell', name: 'Pira de Exizografía', description: 'Sus llamas prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene alrededor. Una chispa basta para incendiar la pantalla.', icon: 'w_muspell', proj: 'x_ashflame', interval: 0.04 },
+    { damage: 60, cooldown: 1.5, amount: 12, area: 14, speed: 195, duration: 0.4, knockback: 2 },
   ),
   evolution(
     'phaser',

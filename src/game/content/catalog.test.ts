@@ -19,9 +19,9 @@ describe('catálogo', () => {
   it('muestra los valores reales del arma en el nivel 1 y en el máximo', () => {
     const spark = weaponEntries().find((w) => w.def.id === 'spark')!;
     expect(spark.maxLevel).toBe(8);
-    expect(spark.first.damage).toBe('16');
-    // 16 + 16 + 16 de los niveles 5 y 8.
-    expect(spark.last.damage).toBe('48');
+    expect(spark.first.damage).toBe('14');
+    // 14 + 10 + 10 de los niveles 5 y 8.
+    expect(spark.last.damage).toBe('34');
     expect(spark.levels).toHaveLength(7);
     expect(weaponEntries().find((w) => w.def.id === 'whip')!.first.pierce).toBe('Todos');
     expect(weaponEntries().find((w) => w.def.id === 'victory')!.maxLevel).toBe(8);

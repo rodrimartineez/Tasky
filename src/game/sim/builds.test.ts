@@ -346,6 +346,64 @@ describe('mecánicas propias de las armas', () => {
     expect(closest).toBeLessThan(20); // llegó hasta el jugador: no queda atrapado
   });
 
+  /** Mide cuánto retrocede un enemigo parado contra el espejo al primer contacto. */
+  function pushDistance(weapon: string, level: number, make: (w: World) => ReturnType<typeof spawnEnemy>) {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    const ws = put(w, weapon, level);
+    ws.timer = 0;
+    w.player.dirX = 1;
+    w.player.dirY = 0;
+    const e = make(w);
+    e.speed = 0;
+    e.hp = e.maxHp = 1e6;
+    let start = -1;
+    let far = 0;
+    for (let i = 0; i < 90; i++) {
+      step(w, 1 / 60, 0, 0);
+      if (start < 0 && e.shoveT) start = Math.hypot(e.x - w.player.x, e.y - w.player.y);
+      if (start >= 0) far = Math.max(far, Math.hypot(e.x - w.player.x, e.y - w.player.y) - start);
+    }
+    return { far, e };
+  }
+
+  it('Égida Espejo: el empuje se nota, mejora con los niveles y la evolución repele a un élite con mucha más fuerza', () => {
+    const at = (w: World) => ({ x: w.player.x + 28, y: w.player.y });
+    const normal = (w: World) => spawnEnemy(w, slime(), at(w).x, at(w).y);
+    const elite = (w: World) => spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, at(w).x, at(w).y, true);
+    const lvl1 = pushDistance('ricochet', 1, normal).far;
+    const max = pushDistance('ricochet', maxLevelOf('ricochet'), normal).far;
+    const eliteBase = pushDistance('ricochet', maxLevelOf('ricochet'), elite).far;
+    const eliteEvo = pushDistance('luckyblades', 1, elite).far;
+    expect(lvl1).toBeGreaterThan(20);
+    expect(max).toBeGreaterThan(lvl1 * 1.4);
+    expect(eliteBase).toBeGreaterThan(20);
+    expect(eliteEvo).toBeGreaterThan(eliteBase * 1.6);
+  });
+
+  it('Égida Espejo: corta la embestida de un élite, lo repele y no mueve a los jefes', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'ricochet').timer = 0;
+    w.player.dirX = 1;
+    w.player.dirY = 0;
+    const charger = spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, w.player.x + 30, w.player.y, true);
+    charger.hp = charger.maxHp = 1e6;
+    charger.state = 2;
+    charger.t1 = 5;
+    charger.vx = -90;
+    charger.vy = 0;
+    const boss = spawnEnemy(w, slime(), w.player.x + 30, w.player.y + 4);
+    boss.def = { ...boss.def, ai: 'boss', knockResist: 1 };
+    boss.hp = boss.maxHp = 1e6;
+    boss.speed = 0;
+    const [bx, by] = [boss.x, boss.y];
+    run(w, 0.3);
+    expect(charger.state).not.toBe(2);
+    expect(charger.x - w.player.x).toBeGreaterThan(30);
+    expect([boss.x, boss.y]).toEqual([bx, by]);
+  });
+
   it('Égida Espejo: el daño es el del nivel máximo desde el nivel 1 y las mejoras dan espejos (4), empuje y tamaño', () => {
     const def = WEAPON_BY_ID.get('ricochet')!;
     const [first, last] = [statsAt(def, 1), statsAt(def, maxLevelOf('ricochet'))];
@@ -391,13 +449,93 @@ describe('mecánicas propias de las armas', () => {
     expect(hard.dead).toBe(false);
   });
 
-  it('los Aguijones de Ámbar se clavan y, al acumularse, el enemigo estalla y daña a los de al lado', () => {
+  it('los Aguijones de Ámbar se siembran alrededor, se quedan clavados y estallan al tercer pinchazo', () => {
     const w = createWorld(config('lance', tough));
     w.player.weapons[0].timer = 0;
-    dummy(w, w.player.x + 50, w.player.y);
-    const side = dummy(w, w.player.x + 50, w.player.y + 24);
     run(w, 3);
-    expect(side.hp).toBeLessThan(side.maxHp);
+    const planted = w.projectiles.filter((q) => q.kind === 'sting' && q.total === 2 && !q.dead);
+    expect(planted.length).toBeGreaterThan(2);
+    expect(planted.every((q) => q.vx === 0 && q.vy === 0)).toBe(true);
+    // Un grupo que camina hacia el jugador acaba pinchado y, al acumularse, estalla sobre los vecinos.
+    const walkers = Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2;
+      const e = spawnEnemy(w, slime(), w.player.x + Math.cos(a) * 60, w.player.y + Math.sin(a) * 60);
+      e.hp = e.maxHp = 1e6;
+      return e;
+    });
+    run(w, 8);
+    expect(walkers.filter((e) => e.hp < e.maxHp).length).toBeGreaterThan(3);
+  });
+
+  it('la Varita Mágica rebota entre enemigos y gana daño con cada rebote', () => {
+    const w = createWorld(config('spark', tough));
+    const targets = [60, 100, 140].map((dx) => dummy(w, w.player.x + dx, w.player.y + (dx % 3)));
+    w.player.weapons[0].timer = 0;
+    run(w, 2.5);
+    const dealt = targets.map((e) => e.maxHp - e.hp);
+    expect(dealt.every((d) => d > 0)).toBe(true);
+    expect(dealt[2]).toBeGreaterThan(dealt[0]);
+  });
+
+  it('la Varita Sagrada traza constelaciones y remata con una supernova', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'constellation').timer = 0;
+    const targets = Array.from({ length: 6 }, (_, i) => dummy(w, w.player.x + 50 + i * 28, w.player.y + (i % 2) * 14));
+    let rays = 0;
+    for (let i = 0; i < 60 * 3; i++) {
+      step(w, 1 / 60, 0, 0);
+      rays = Math.max(rays, w.projectiles.filter((q) => q.kind === 'ray').length);
+    }
+    expect(rays).toBeGreaterThan(0);
+    expect(targets.filter((e) => e.hp < e.maxHp).length).toBe(6);
+  });
+
+  it('Munición Espantosa: las balas rebotan en los bordes de la pantalla y ganan daño', () => {
+    const w = createWorld(config('ammo', tough));
+    w.player.dirX = 1;
+    w.player.dirY = 0;
+    w.player.weapons[0].timer = 0;
+    run(w, 0.05);
+    const bullet = w.projectiles.find((q) => q.kind === 'bounce')!;
+    const damage = bullet.damage;
+    for (let i = 0; i < 60 * 2 && !bullet.dead; i++) step(w, 1 / 60, 0, 0);
+    expect(bullet.damage).toBeGreaterThan(damage);
+  });
+
+  it('la Pira de Exizografía prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'muspell').timer = 0;
+    w.player.dirX = 1;
+    w.player.dirY = 0;
+    const front = spawnEnemy(w, slime(), w.player.x + 40, w.player.y);
+    front.hp = front.maxHp = 1e6;
+    front.speed = 0;
+    const next = spawnEnemy(w, slime(), w.player.x + 60, w.player.y);
+    next.hp = next.maxHp = 1e6;
+    next.speed = 0;
+    // Un tercero débil junto a los otros: arde por contagio y su muerte desata la erupción.
+    const weak = spawnEnemy(w, slime(), w.player.x + 50, w.player.y + 10);
+    weak.hp = weak.maxHp = 20;
+    weak.speed = 0;
+    run(w, 3);
+    expect(front.burn).toBeGreaterThan(0);
+    expect(weak.dead).toBe(true);
+    expect(next.maxHp - next.hp).toBeGreaterThan(0);
+  });
+
+  it('la Partitura de Maná convoca columnas eco que se dirigen al grupo más denso', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'cataract').timer = 0;
+    for (let i = 0; i < 10; i++) dummy(w, w.player.x + 120 + (i % 3) * 8, w.player.y + 40 + Math.floor(i / 3) * 8);
+    run(w, 0.05);
+    const echoes = w.projectiles.filter((q) => q.kind === 'column' && q.sx === 1);
+    expect(echoes).toHaveLength(2);
+    const start = echoes.map((q) => q.x);
+    run(w, 1.2);
+    expect(echoes.some((q, i) => q.x - start[i] > 30)).toBe(true);
   });
 
   it('el Ariete Rúnico embiste hacia el enemigo más cercano (aunque esté a la espalda), lo daña y lo aparta', () => {
@@ -496,10 +634,7 @@ describe('mecánicas propias de las armas', () => {
     expect(e.sap).toBeGreaterThanOrEqual(0.2);
   });
 
-  it('la Munición guarda las balas sin enemigos y el Fasor dispara cuatro haces por proyectil', () => {
-    const w = createWorld(config('ammo', tough));
-    run(w, 3);
-    expect(w.player.weapons[0].step).toBeGreaterThan(0);
+  it('el Fasor dispara cuatro haces por proyectil', () => {
     const v = createWorld(config('phaser', tough));
     dummy(v, 60, 0);
     v.player.weapons[0].timer = 0;

@@ -241,6 +241,7 @@ export function dropPickup(w: World, kind: PickupKind, x: number, y: number, val
 export function killEnemy(w: World, e: Enemy) {
   e.dead = true;
   w.kills += 1;
+  if (e.burn && e.burn > 0) HOOKS.burnt?.(w, e);
   const luck = w.player.stats.luck;
   const boss = e.def.ai === 'boss';
   // En niveles con más densidad salen más enemigos: cada uno da menos experiencia para que el ritmo de subida sea parecido.
@@ -330,6 +331,8 @@ export const HOOKS: {
   hurt?: (w: World, amount: number) => void;
   /** Un arma (índice en `player.weapons`) abate a un enemigo. */
   kill?: (w: World, weapon: number) => void;
+  /** Muere un enemigo en llamas (Pira de Exizografía). */
+  burnt?: (w: World, e: Enemy) => void;
   /** Probabilidad de crítico extra del arma en su estado actual. */
   crit?: (w: World, weapon: number) => number;
 } = {};
