@@ -380,7 +380,7 @@ describe('mecánicas propias de las armas', () => {
     expect(eliteBase).toBeGreaterThan(20);
     // El Bastión solo aparta un poco (lo justo para que los élites no entren al círculo).
     expect(eliteEvo).toBeGreaterThan(5);
-    expect(eliteEvo).toBeLessThan(20);
+    expect(eliteEvo).toBeLessThan(32);
   });
 
   it('Égida Espejo: corta la embestida de un élite, lo repele y no mueve a los jefes', () => {

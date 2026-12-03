@@ -139,7 +139,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 10 },
+    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
   ),
   evolution(
     'storm',
