@@ -404,13 +404,13 @@ export interface Enemy {
   chill?: number;
   /** Segundos aterrado por un ánima: huye del jugador (los jefes y los huevos no). */
   fear?: number;
-  /** Multiplicador permanente de velocidad (Partitura de Maná: −5 % por golpe, hasta 0,2). */
+  /** Multiplicador permanente de velocidad (Réquiem de Maná: −5 % por golpe, hasta 0,2). */
   sap?: number;
   /** Segundos hasta que un arma de contacto continuo (orbes, aura) puede volver a golpearlo. */
   contactCd: number;
   /** Égida Espejo: hasta qué segundo no vuelve a recibir su empujón (así puede cruzarla). */
   shoveT?: number;
-  /** Pira de Exizografía: segundos que le quedan ardiendo, hasta el próximo daño, arma que lo prendió y daño por tick. */
+  /** Pira Infernal: segundos que le quedan ardiendo, hasta el próximo daño, arma que lo prendió y daño por tick. */
   burn?: number;
   burnT?: number;
   burnW?: number;

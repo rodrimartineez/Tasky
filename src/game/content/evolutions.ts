@@ -156,7 +156,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'mana',
     'skull',
-    { id: 'cataract', name: 'Partitura de Maná', description: 'Una columna enorme que ralentiza para siempre a quien golpea y convoca dos columnas eco que se lanzan solas hacia los grupos de enemigos más densos.', icon: 'w_cataract', proj: 'x_cataract' },
+    { id: 'cataract', name: 'Réquiem de Maná', description: 'Una columna enorme que arrastra hacia su centro a lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona y castiga con fuerza a todo lo que ha quedado atrapado.', icon: 'w_cataract', proj: 'x_cataract' },
     { damage: 100, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
@@ -191,8 +191,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Pira de Exizografía', description: 'Sus llamas prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene alrededor. Una chispa basta para incendiar la pantalla.', icon: 'w_muspell', proj: 'x_ashflame', interval: 0.04 },
-    { damage: 60, cooldown: 1.5, amount: 12, area: 14, speed: 195, duration: 0.4, knockback: 2 },
+    { id: 'muspell', name: 'Pira Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones a tu alrededor, de corto alcance. Prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene cerca.', icon: 'w_muspell', proj: 'x_ashflame' },
+    { damage: 60, cooldown: 1.3, amount: 14, area: 14, speed: 90, duration: 0.55, knockback: 2 },
   ),
   evolution(
     'phaser',
@@ -216,8 +216,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ammo',
     { passives: ['feather'], maxed: true },
-    { id: 'gunastrophe', name: 'Pistolastrofe', description: 'Oleadas de pistolas que entran por la esquina y rebotan por toda la pantalla.', icon: 'w_gunastrophe', proj: 'x_gun', interval: 0.2 },
-    { damage: 10, cooldown: 4.5, amount: 2, area: 6, speed: 150, duration: 3, knockback: 5 },
+    { id: 'gunastrophe', name: 'Lluvia de Plomo', description: 'Una descarga de diez postas rebota por la pantalla: cada rebote contra un borde las divide en dos y las hace más fuertes, hasta llenarlo todo de plomo.', icon: 'w_gunastrophe', proj: 'x_slug' },
+    { damage: 24, cooldown: 1.8, amount: 1, pierce: 3, area: 6, speed: 200, duration: 3.2, knockback: 5 },
   ),
   evolution(
     'chain',

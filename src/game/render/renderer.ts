@@ -2502,7 +2502,7 @@ export class Renderer {
   }
 
   /**
-   * Canción de Maná / Partitura de Maná: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
+   * Canción de Maná / Réquiem de Maná: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
    * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {

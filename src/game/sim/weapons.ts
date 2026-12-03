@@ -327,45 +327,13 @@ const songOfMana: Fire = (w, ws, index) => {
   p.damage = ws.stats.damage;
   p.life = ws.stats.duration * player.stats.duration;
   p.total = 0;
-  if (ws.id !== 'cataract') return;
-  // Coro: dos columnas eco nacen a los lados y se lanzan solas hacia los grupos de enemigos más densos.
-  for (let k = 0; k < ECHO.count; k++) {
-    const q = spawnProjectile(w, 'column', look(ws, 'x_mana'), index, player.x + (k ? 1 : -1) * ECHO.spawn, player.y);
-    q.radius = p.radius * ECHO.size;
-    q.damage = p.damage * ECHO.damage;
-    q.life = p.life;
-    q.total = 0;
-    q.sx = 1; // eco
-    q.sy = 0; // segundos hasta elegir destino
-    q.orbitR = k; // eco 0 o 1: cada uno busca un grupo distinto
-    q.tx = q.x;
-    q.ty = q.y;
-  }
 };
 
 /**
- * Partitura de Maná: columnas eco (cuántas, anchura y daño × los de la principal, separación inicial, velocidad y cada
- * cuánto reeligen destino) y radio con el que cuentan los enemigos que rodean a cada candidato.
+ * Réquiem de Maná: la columna atrae hacia su centro (`pull` px/s; la mitad a los élites; los jefes no se mueven) lo que
+ * hay a menos de `reach` × su anchura, y al apagarse implosiona: todo lo que queda dentro recibe `implode` × su daño.
  */
-export const ECHO = { count: 2, size: 0.55, damage: 0.6, spawn: 40, speed: 120, retarget: 0.6, cluster: 45 };
-
-/** Puntos con más enemigos alrededor (los `n` mejores, sin repetir zona) entre los que hay en pantalla. */
-function densest(w: World, n: number): { x: number; y: number }[] {
-  const scored: { x: number; y: number; score: number }[] = [];
-  const targets = onScreen(w);
-  const step = Math.max(1, Math.floor(targets.length / 16));
-  for (let i = 0; i < targets.length; i += step) {
-    const e = targets[i];
-    scored.push({ x: e.x, y: e.y, score: queryNear(e.x, e.y, ECHO.cluster) + (e.elite ? 3 : 0) });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  const out: { x: number; y: number }[] = [];
-  for (const c of scored) {
-    if (out.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > ECHO.cluster * 1.5)) out.push(c);
-    if (out.length >= n) break;
-  }
-  return out;
-}
+export const REQUIEM = { pull: 70, reach: 2.4, implode: 2.5 };
 
 /**
  * Reloj de Escarcha: `sweep` s por vuelta; lo ya congelado recibe `shatter` veces el daño. Fin de los Tiempos: cada
@@ -549,7 +517,7 @@ const soleSolution: Fire = (w, ws, index) => {
 };
 
 /**
- * Pira de Exizografía: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
+ * Pira Infernal: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
  * llama). Un enemigo en llamas prende a los que tiene a `spread` px y, si muere ardiendo, estalla en una erupción
  * (radio `eruption`, daño × `blow` el de la llama) que prende a todo lo de alrededor: la reacción en cadena.
  */
@@ -580,6 +548,28 @@ function updateBurning(w: World, dt: number) {
   }
 }
 
+/** Réquiem de Maná: arrastra a los enemigos hacia el centro de la columna y, al apagarse, la hace implosionar. */
+function requiem(w: World, p: Projectile, dt: number) {
+  const reach = p.radius * REQUIEM.reach;
+  const count = queryNear(p.x, p.y, COLUMN_HALF);
+  for (let i = 0; i < count; i++) {
+    const e = near[i];
+    const dx = p.x - e.x;
+    if (Math.abs(dx) > reach || Math.abs(dx) < 1) continue;
+    shove(e, Math.sign(dx) * Math.min(Math.abs(dx), REQUIEM.pull * dt * (e.elite ? 0.5 : 1)), 0);
+  }
+  if (p.life > 0 || p.sy === 1) return;
+  p.sy = 1;
+  for (let i = 0; i < count; i++) {
+    const e = near[i];
+    if (!e.dead && Math.abs(e.x - p.x) <= p.radius + e.radius) damageEnemy(w, e, p.damage * REQUIEM.implode, p.weapon, 0, 0);
+  }
+  emit(w, { type: 'ring', x: p.x, y: p.y, radius: p.radius * 1.4, color: 0xd8b8ff });
+  emit(w, { type: 'ring', x: p.x, y: p.y - 60, radius: p.radius, color: 0xffffff });
+  emit(w, { type: 'ring', x: p.x, y: p.y + 60, radius: p.radius, color: 0xffffff });
+  emit(w, { type: 'shake', power: 3 });
+}
+
 /** Un enemigo en llamas muere: erupción que daña y prende a su alrededor. */
 HOOKS.burnt = (w, e) => {
   const { x, y, burnW = 0, burnD = 0 } = e;
@@ -596,10 +586,13 @@ HOOKS.burnt = (w, e) => {
   });
 };
 
-/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; la Pira, además, prende a lo que alcanzan. */
+/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; la Pira Infernal sale en todas direcciones y prende a lo que alcanza. */
 const misspell: Fire = (w, ws, index, n) => {
+  // Pira Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
+  const ring = ws.id === 'muspell';
+  ws.step = (ws.step ?? 0) + 1;
   for (let i = 0; i < n; i++) {
-    const angle = facing(w) + (rand(w) - 0.5) * 0.9;
+    const angle = ring ? (i / n + (ws.step % 2) / (2 * n)) * Math.PI * 2 : facing(w) + (rand(w) - 0.5) * 0.9;
     const p = shot(w, ws, index, 'flare', 'x_flare', angle, ws.stats.speed * projSpeed(w) * 2); // alcance ×2
     p.damage = ws.stats.damage;
     p.orbitR = p.radius; // radio final de la llamarada
@@ -830,8 +823,8 @@ function raise(w: World, p: Projectile) {
 }
 
 /**
- * Munición Espantosa: escopetazo hacia donde camina. Las balas rebotan en los bordes de la pantalla (también las pistolas
- * de la Pistolastrofe) y ganan `ramp` de daño en cada rebote; `fan` = apertura máxima del abanico (rad).
+ * Munición Espantosa: escopetazo hacia donde camina. Las balas rebotan en los bordes de la pantalla (también las postas
+ * de la Lluvia de Plomo) y ganan `ramp` de daño en cada rebote; `fan` = apertura máxima del abanico (rad).
  */
 export const AMMO = { fan: 1.1, ramp: 0.25 };
 const ammo: Fire = (w, ws, index, n) => {
@@ -843,21 +836,50 @@ const ammo: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Pistolastrofe: oleadas de pistolas desde la esquina superior hacia la que mira; rebotan por la pantalla. */
-const GUNS_PER_BURST = 8;
+/**
+ * Lluvia de Plomo: una descarga de `volley` postas en abanico (`spread` rad) hacia donde camina. Cada rebote en un borde
+ * divide la posta en `split` hijas (`angle` rad de separación, `child` × su daño) hasta `generations` generaciones, sin
+ * pasar de `cap` postas vivas.
+ */
+export const LEAD = { volley: 10, spread: 1.3, split: 2, angle: 0.4, generations: 2, child: 0.7, cap: 160 };
 const gunastrophe: Fire = (w, ws, index, n) => {
-  const { player } = w;
-  const sx = side(w);
+  const centre = facing(w);
   for (let b = 0; b < n; b++)
-    for (let i = 0; i < GUNS_PER_BURST; i++) {
-      const angle = Math.atan2(1, -sx) + (rand(w) - 0.5) * 1.1;
-      const p = shot(w, ws, index, 'bounce', 'x_gun', angle);
-      p.x = player.x + sx * (VIEW.hw - 10);
-      p.y = player.y - VIEW.hh + 10;
-      p.pierce = 999;
-      p.radius = 6;
+    for (let i = 0; i < LEAD.volley; i++) {
+      const angle = centre + (i / (LEAD.volley - 1) - 0.5) * LEAD.spread + (rand(w) - 0.5) * 0.08;
+      const p = shot(w, ws, index, 'bounce', 'x_slug', angle);
+      p.radius = Math.max(3, p.radius);
+      p.total = 0; // generación
     }
 };
+
+/** Rebote de la Lluvia de Plomo: la posta se divide en dos hijas, más débiles. */
+function splitSlug(w: World, p: Projectile) {
+  if (p.total >= LEAD.generations) return;
+  let live = 0;
+  for (const q of w.projectiles) if (q.kind === 'bounce' && !q.dead) live++;
+  if (live + LEAD.split > LEAD.cap) return;
+  const speed = Math.hypot(p.vx, p.vy);
+  const base = Math.atan2(p.vy, p.vx);
+  const { x, y, sprite, weapon, damage, radius, life, pierce, knockback, color } = p;
+  const generation = p.total + 1;
+  deferred.push(() => {
+    for (let k = 0; k < LEAD.split; k++) {
+      const a = base + (k - (LEAD.split - 1) / 2) * LEAD.angle * 2;
+      const c = spawnProjectile(w, 'bounce', sprite, weapon, x, y);
+      c.vx = Math.cos(a) * speed;
+      c.vy = Math.sin(a) * speed;
+      c.angle = a;
+      c.damage = damage * LEAD.child;
+      c.radius = radius;
+      c.life = life;
+      c.pierce = pierce;
+      c.knockback = knockback;
+      c.color = color;
+      c.total = generation;
+    }
+  });
+}
 
 // ── Atún Cambiante ──────────────────────────────────────────────────────────────────────────────
 
@@ -1710,13 +1732,15 @@ export function updateProjectiles(w: World, dt: number) {
       case 'bounce': {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        const bullet = weaponOf(w, p) === 'ammo';
+        const id = weaponOf(w, p);
+        const bullet = id === 'ammo' || id === 'gunastrophe';
         if (!bullet) p.angle += dt * 12;
-        // Al rebotar puede volver a golpear a los mismos y gana daño (Munición y Pistolastrofe).
+        // Al rebotar puede volver a golpear a los mismos y gana daño (Munición y Lluvia de Plomo).
         if (bounceEdges(w, p)) {
           p.hit.length = 0;
           p.damage *= 1 + AMMO.ramp;
           if (bullet) p.angle = Math.atan2(p.vy, p.vx);
+          if (id === 'gunastrophe') splitSlug(w, p);
         }
         hitLine(w, p);
         break;
@@ -1776,26 +1800,9 @@ export function updateProjectiles(w: World, dt: number) {
         break;
       }
       case 'column': {
-        if (p.sx === 1) {
-          // Eco: se dirige al grupo de enemigos más denso (si no hay enemigos, se queda junto al jugador).
-          p.sy -= dt;
-          if (p.sy <= 0) {
-            p.sy = ECHO.retarget;
-            const spots = densest(w, ECHO.count);
-            const spot = spots[Math.min(p.orbitR, spots.length - 1)] ?? player;
-            p.tx = spot.x;
-            p.ty = spot.y;
-          }
-          const d = Math.hypot(p.tx - p.x, p.ty - p.y);
-          const step = Math.min(d, ECHO.speed * dt);
-          if (d > 0.01) {
-            p.x += ((p.tx - p.x) / d) * step;
-            p.y += ((p.ty - p.y) / d) * step;
-          }
-        } else {
-          p.x = player.x;
-          p.y = player.y;
-        }
+        p.x = player.x;
+        p.y = player.y;
+        if (weaponOf(w, p) === 'cataract') requiem(w, p, dt);
         p.total -= dt;
         if (p.total > 0) break;
         p.total += COLUMN_TICK;

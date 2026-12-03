@@ -139,7 +139,7 @@ describe('catálogo cerrado', () => {
       ...EVOLUTIONS.flatMap((e) => [e.def.icon, e.def.proj ?? e.def.icon]),
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'bullet', 'gun', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
+      ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'bullet', 'slug', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
       ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
@@ -503,7 +503,7 @@ describe('mecánicas propias de las armas', () => {
     expect(bullet.damage).toBeGreaterThan(damage);
   });
 
-  it('la Pira de Exizografía prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
+  it('la Pira Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'muspell').timer = 0;
@@ -525,17 +525,36 @@ describe('mecánicas propias de las armas', () => {
     expect(next.maxHp - next.hp).toBeGreaterThan(0);
   });
 
-  it('la Partitura de Maná convoca columnas eco que se dirigen al grupo más denso', () => {
+  it('el Réquiem de Maná arrastra a los enemigos hacia su centro y al apagarse implosiona', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
-    put(w, 'cataract').timer = 0;
-    for (let i = 0; i < 10; i++) dummy(w, w.player.x + 120 + (i % 3) * 8, w.player.y + 40 + Math.floor(i / 3) * 8);
+    const ws = put(w, 'cataract');
+    ws.timer = 0;
+    const e = dummy(w, w.player.x + 70, w.player.y + 20);
+    const boss = dummy(w, w.player.x - 70, w.player.y + 20);
+    boss.def = { ...boss.def, ai: 'boss', knockResist: 1 };
+    run(w, 1.5);
+    expect(Math.abs(e.x - w.player.x)).toBeLessThan(60);
+    expect(Math.abs(boss.x - w.player.x)).toBeCloseTo(70, 0);
+    const column = w.projectiles.find((q) => q.kind === 'column')!;
+    expect(column).toBeDefined();
+    e.x = w.player.x;
+    const before = e.hp;
+    run(w, ws.stats.duration + 0.5);
+    expect(before - e.hp).toBeGreaterThan(ws.stats.damage * 2);
+  });
+
+  it('la Lluvia de Plomo divide las postas al rebotar en los bordes', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    put(w, 'gunastrophe').timer = 0;
+    w.player.dirX = 1;
+    w.player.dirY = 0;
     run(w, 0.05);
-    const echoes = w.projectiles.filter((q) => q.kind === 'column' && q.sx === 1);
-    expect(echoes).toHaveLength(2);
-    const start = echoes.map((q) => q.x);
-    run(w, 1.2);
-    expect(echoes.some((q, i) => q.x - start[i] > 30)).toBe(true);
+    const start = w.projectiles.filter((q) => q.kind === 'bounce').length;
+    expect(start).toBe(10);
+    run(w, 1.8);
+    expect(w.projectiles.filter((q) => q.kind === 'bounce' && q.total > 0).length).toBeGreaterThan(0);
   });
 
   it('el Ariete Rúnico embiste hacia el enemigo más cercano (aunque esté a la espalda), lo daña y lo aparta', () => {
@@ -625,7 +644,7 @@ describe('mecánicas propias de las armas', () => {
     expect(e.hp).toBeLessThan(e.maxHp);
   });
 
-  it('la Partitura de Maná ralentiza para siempre (hasta un 20 %)', () => {
+  it('el Réquiem de Maná ralentiza para siempre (hasta un 20 %)', () => {
     const w = createWorld(config('spark', tough));
     put(w, 'cataract').timer = 0;
     const e = dummy(w, 5, 0);
