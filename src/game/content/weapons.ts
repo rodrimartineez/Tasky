@@ -58,7 +58,7 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «lance» (antes Cuchillo; rediseño completo el 01/12/2026): así las partidas y personajes la conservan.
     id: 'lance',
     name: 'Aguijones de Ámbar',
-    description: 'Siembra aguijones alrededor de ti que se quedan clavados en el suelo; al tercer pinchazo, el enemigo estalla en ámbar.',
+    description: 'Siembra aguijones que se quedan clavados en el suelo; al tercer pinchazo, el enemigo estalla en ámbar.',
     attack: 'Aguijones sembrados que estallan',
     icon: 'w_stinger',
     color: 0xffb02e,
@@ -100,7 +100,7 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «boomerang» (antes Cruz; rediseño completo el 01/12/2026).
     id: 'boomerang',
     name: 'Dados del Destino',
-    description: 'Lanza dados sobre los enemigos: cuanto más alta la cara, mayor el estallido; un 5 rebota a otro enemigo y un 6 arrasa. La suerte mejora las tiradas.',
+    description: 'Lanza dados sobre los enemigos: cuanto más alta la cara, mayor el estallido; un 5 rebota y un 6 arrasa. La suerte mejora las tiradas.',
     attack: 'Estallidos al azar según la cara',
     icon: 'w_dice',
     color: 0xfff0c8,
@@ -119,7 +119,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'orbs',
     name: 'Biblia del Rey',
-    description: 'Libros que giran a tu alrededor un tiempo y golpean lo que tocan.',
+    description: 'Libros que giran a tu alrededor durante unos segundos, golpeando y apartando lo que tocan.',
     attack: 'Órbita',
     icon: 'w_orb',
     base: s({ damage: 16, cooldown: 3, area: 34, speed: 3.4, duration: 3, knockback: 50 }),
@@ -159,7 +159,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'ember',
     name: 'Ajo',
-    description: 'Daña sin parar a los enemigos que se te acercan y los aparta.',
+    description: 'Un aura que daña sin parar a los enemigos que se te acercan y los aparta.',
     attack: 'Aura',
     icon: 'w_ember',
     base: s({ damage: 10, cooldown: 1, area: 38, knockback: 12 }),
@@ -196,7 +196,7 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «ricochet» (antes Runa Trazadora; rediseño completo el 01/12/2026).
     id: 'ricochet',
     name: 'Égida Espejo',
-    description: 'Un espejo siempre alzado hacia donde caminas: empuja al contacto y golpea a quien lo toca, corta las embestidas y devuelve, más fuertes, los proyectiles enemigos.',
+    description: 'Espejos que empujan y golpean al contacto, cortan las embestidas y devuelven más fuertes los proyectiles enemigos.',
     attack: 'Escudo que refleja proyectiles',
     icon: 'w_aegis',
     color: 0xbfe8ff,
@@ -218,7 +218,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'storm',
     name: 'Anillo Relámpago',
-    description: 'Rayos que caen sobre enemigos al azar y dañan a su alrededor.',
+    description: 'Rayos que caen sobre enemigos al azar y dañan a todo el que haya alrededor.',
     attack: 'Rayo del cielo',
     icon: 'w_storm',
     base: s({ damage: 24, cooldown: 3.4, amount: 2, area: 14 }),
@@ -270,37 +270,39 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'clock',
-    // Antes «Lanceta Temporal» (un haz sin daño que solo congelaba); rediseñada del todo el 27/11/2026.
+    // Antes «Lanceta Temporal»; rediseño completo el 27/11/2026 (manecilla que barría) y de nuevo el 03/12/2026 (tiempo detenido con eco).
     name: 'Reloj de Escarcha',
-    description: 'Una manecilla de hielo da la vuelta a tu alrededor: daña y congela lo que barre, y lo ya congelado se hace añicos.',
-    attack: 'Barrido circular congelante',
+    description: 'Detiene el tiempo en una esfera: congela a quien entra y, al reanudarse, le devuelve como eco parte del daño que recibió.',
+    attack: 'Tiempo detenido con eco',
     icon: 'w_clock',
-    // `amount` = manecillas; `area` = largo de la manecilla; `duration` = segundos de congelación.
-    base: s({ damage: 24, cooldown: 2.5, amount: 1, area: 64, duration: 1.2 }),
+    // `amount` = relojes (el primero sobre ti, los demás sobre enemigos); `area` = radio de la esfera; `duration` = segundos de
+    // tiempo detenido; `damage` = golpe de hielo a quien entra; `speed` = % del daño recibido dentro que vuelve como eco.
+    base: s({ damage: 18, cooldown: 5, amount: 1, area: 62, speed: 40, duration: 1.6 }),
     levels: [
-      L('+15 % de largo', { area: 10 }),
-      L('+12 de daño y congela 0,3 s más', { damage: 12, duration: 0.3 }),
-      L('Una manecilla más', { amount: 1 }),
-      L('Gira más a menudo', { cooldown: -0.5 }),
-      L('+15 % de largo y +12 de daño', { area: 10, damage: 12 }),
-      L('+12 de daño y congela 0,3 s más', { damage: 12, duration: 0.3 }),
+      L('+15 % de radio', { area: 9 }),
+      L('+10 de daño y el eco devuelve un 15 % más', { damage: 10, speed: 15 }),
+      L('Un reloj más', { amount: 1 }),
+      L('Se activa 1 s antes', { cooldown: -1 }),
+      L('+15 % de radio y detiene el tiempo 0,3 s más', { area: 9, duration: 0.3 }),
+      L('+10 de daño y el eco devuelve un 20 % más', { damage: 10, speed: 20 }),
     ],
   },
   {
     id: 'laurel',
     name: 'Laurel',
-    description: 'Un escudo que absorbe golpes enteros y se recarga con el tiempo.',
-    attack: 'Escudo',
+    description: 'Cargas que absorben golpes enteros; al romperse, un pulso aparta y aturde a los enemigos. Las recuperan el tiempo y las bajas.',
+    attack: 'Escudo con pulso',
     icon: 'w_laurel',
-    // `amount` = cargas del escudo; `duration` = invulnerabilidad extra tras gastar una; `cooldown` = recarga.
-    base: s({ cooldown: 6, amount: 1, pierce: 0 }),
+    // `amount` = cargas; `cooldown` = segundos por carga recuperada; `speed` = bajas por carga recuperada; `duration` =
+    // invulnerabilidad extra tras gastar una; `area` y `knockback` = radio y empuje del pulso al romperse una.
+    base: s({ cooldown: 7, amount: 1, pierce: 0, area: 52, speed: 24, knockback: 130 }),
     levels: [
-      L('Se recarga antes y protege 0,25 s más', { cooldown: -0.5, duration: 0.25 }),
-      L('Se recarga antes y protege 0,25 s más', { cooldown: -0.5, duration: 0.25 }),
+      L('Recupera una carga 1 s antes y protege 0,25 s más', { cooldown: -1, duration: 0.25 }),
+      L('Una carga cada 4 bajas menos', { speed: -4 }),
       L('Una carga más', { amount: 1 }),
-      L('Se recarga antes y protege 0,25 s más', { cooldown: -0.5, duration: 0.25 }),
-      L('Se recarga antes y protege 0,25 s más', { cooldown: -0.5, duration: 0.25 }),
-      L('Una carga más', { amount: 1 }),
+      L('+15 % de radio y de empuje del pulso', { area: 8, knockback: 20 }),
+      L('Recupera una carga 1 s antes y una cada 4 bajas menos', { cooldown: -1, speed: -4 }),
+      L('Una carga más y protege 0,25 s más', { amount: 1, duration: 0.25 }),
     ],
   },
   {
@@ -343,7 +345,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'misspell',
     name: 'Llamas de Hechizografía',
-    description: 'Una ráfaga de llamaradas en abanico hacia donde caminas.',
+    description: 'Una ráfaga de llamaradas en abanico hacia donde caminas; cada llama quema a varios enemigos.',
     attack: 'Cono de llamas',
     icon: 'w_misspell',
     interval: 0.04,
@@ -361,7 +363,7 @@ export const WEAPONS: WeaponDef[] = [
   {
     id: 'phaser',
     name: 'Fasor',
-    description: 'Secuencias de haces horizontales de colores centrados en los enemigos.',
+    description: 'Secuencias de cuatro haces horizontales de colores que cruzan la pantalla centrados en un enemigo.',
     attack: 'Haz horizontal',
     icon: 'w_phaser',
     interval: 0.1,

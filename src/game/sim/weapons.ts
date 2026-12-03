@@ -1,5 +1,5 @@
 import { behaviourOf, hitFxOf, PENTAGRAM_COOLDOWN_MIN, WEAPON_BY_ID } from '../content/weapons';
-import { damageEnemy, emit, hasArcana, heal, healPlayer, HOOKS, hurtPlayer, killEnemy, near, nearestEnemy, ON_HIT, queryNear, rand } from './core';
+import { damageEnemy, emit, hasArcana, heal, healPlayer, HOOKS, hurtPlayer, killEnemy, near, nearestEnemy, ON_HIT, queryNear, rand, weaponBoost } from './core';
 import { statsAt } from './upgrades';
 import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
 
@@ -197,7 +197,33 @@ const wand: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Biblia: libros que orbitan un tiempo; luego descansan. Ritos Impíos: no se acaban nunca. */
+/**
+ * Ritos Impíos: cada `every` s los libros se lanzan hacia fuera (`reach` × su radio, girando más rápido) durante `span` s; en
+ * el punto más lejano cada libro estalla (`blast` px, `damage` × su daño) y deja un charco de fuego sagrado que arde `fire` s.
+ * Campos del libro: `tx` = cuánto está lanzado (0–1, para el dibujo) y `total` = último rito del que ya ha estallado.
+ */
+export const RITE = { every: 6, span: 1.4, reach: 1.9, spin: 1.8, blast: 30, damage: 1.2, fire: 2.5, fireDamage: 0.3 };
+
+/** Avanza el rito de un libro de Ritos Impíos y devuelve cuánto está lanzado (0–1). */
+function riteStep(w: World, p: Projectile): number {
+  const t = w.time % RITE.every;
+  const k = t < RITE.span ? Math.sin((Math.PI * t) / RITE.span) : 0;
+  p.tx = k;
+  const rite = Math.floor(w.time / RITE.every) + 2;
+  if (t >= RITE.span / 2 && t < RITE.span && p.total !== rite) {
+    p.total = rite;
+    const { x, y, damage, weapon } = p;
+    deferred.push(() => {
+      const radius = RITE.blast * Math.sqrt(w.player.stats.area);
+      blast(w, x, y, radius, damage * RITE.damage, weapon, 60, 0xb58cff, 0.6, true);
+      emit(w, { type: 'ring', x, y, radius: radius * 1.5, color: 0xffffff });
+      pool(w, weapon, 'x_cloud', x, y, radius * 0.9, damage * RITE.fireDamage, RITE.fire * w.player.stats.duration, 0.5, 0xb58cff);
+    });
+  }
+  return k;
+}
+
+/** Biblia: libros que orbitan un tiempo; luego descansan. Ritos Impíos: no se acaban nunca y celebran un rito. */
 const bible: Fire = (w, ws, index, n) => {
   const { player } = w;
   const forever = ws.id === 'eclipse';
@@ -336,64 +362,164 @@ const songOfMana: Fire = (w, ws, index) => {
 export const HYMN = { pull: 70, reach: 2.4, implode: 2.5 };
 
 /**
- * Reloj de Escarcha: `sweep` s por vuelta; lo ya congelado recibe `shatter` veces el daño. Fin de los Tiempos: cada
- * `chimeEvery` vueltas da la campanada (todo lo congelado en pantalla recibe `chime` veces el daño) y cura `heal`.
+ * Reloj de Escarcha: esfera de tiempo detenido. Quien entra recibe un golpe de hielo y se congela (élites y jefes, solo un
+ * instante); todo el daño que recibe desde entonces se acumula y, al reanudarse el tiempo, vuelve como eco (`speed` % del
+ * arma). Fin de los Tiempos: eco mayor y, al reanudarse, los `shards` congelados con más eco estallan (`shatter` × su eco, en
+ * `shatterRadius` px) y curan `heal` cada uno (hasta `healCap`).
+ * Campos del proyectil: `hit` = uids que han entrado, `knockback` = % de eco y `orbitR` = 1 si es Fin de los Tiempos.
  */
-export const CLOCK = { sweep: 0.75, shatter: 1.5, chimeEvery: 3, chime: 2.5, heal: 3 };
+export const CLOCK = { shatter: 0.5, shatterRadius: 34, shards: 12, heal: 0.6, healCap: 6 };
 
-/** Reloj de Escarcha: manecillas de hielo que dan una vuelta a tu alrededor, dañando y congelando lo que barren. */
+/** Reloj de Escarcha: el primer reloj se activa sobre ti y los demás sobre enemigos en pantalla. */
 const frostClock: Fire = (w, ws, index, n) => {
   const { player } = w;
   const evolved = ws.id === 'eternal';
-  ws.step = ((ws.step ?? 0) + 1) % CLOCK.chimeEvery;
-  const start = rand(w) * Math.PI * 2;
+  const targets = onScreen(w);
   for (let i = 0; i < n; i++) {
-    const p = spawnProjectile(w, 'hand', 'px', index, player.x, player.y);
-    p.angle = start + (i / n) * Math.PI * 2;
-    // En la evolución, la segunda manecilla (la de las horas) gira al revés.
-    p.vx = ((Math.PI * 2) / CLOCK.sweep) * (evolved && i % 2 === 1 ? -1 : 1);
-    p.radius = ws.stats.area * player.stats.area * (evolved && i % 2 === 1 ? 0.7 : 1);
+    const t = i === 0 ? null : pick(w, targets);
+    const x = t ? t.x : player.x + (i === 0 ? 0 : (rand(w) - 0.5) * 80);
+    const y = t ? t.y : player.y + (i === 0 ? 0 : (rand(w) - 0.5) * 60);
+    const p = spawnProjectile(w, 'dial', 'px', index, x, y);
+    p.radius = ws.stats.area * player.stats.area;
     p.damage = ws.stats.damage;
-    p.life = CLOCK.sweep;
-    p.total = CLOCK.sweep;
+    p.life = p.total = ws.stats.duration * player.stats.duration;
+    p.knockback = ws.stats.speed;
+    p.orbitR = evolved ? 1 : 0;
     p.color = evolved ? 0xc9a2ff : 0x8fe3ff;
-    // La primera manecilla de la vuelta de la campanada la anuncia al terminar.
-    p.tx = evolved && ws.step === 0 && i === 0 ? 1 : 0;
+    emit(w, { type: 'ring', x, y, radius: p.radius, color: p.color });
+    emit(w, { type: 'flash', color: p.color, power: 0.15 });
   }
 };
 
-/** Golpe de una manecilla: más daño a lo que ya está congelado (se hace añicos) y congela. */
-function handHit(w: World, p: Projectile, e: Enemy) {
-  const ws = w.player.weapons[p.weapon];
-  const frozen = (e.freeze ?? 0) > 0;
-  damageEnemy(w, e, p.damage * (frozen ? CLOCK.shatter : 1), p.weapon, 0, 0);
-  if (frozen) emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xd8f6ff, count: 4 });
-  if (ws) freezeFor(e, ws.stats.duration * w.player.stats.duration);
+/** Quien entra en la esfera: golpe de hielo, congelación hasta que se acabe y empieza a acumular eco. */
+function dialEnter(w: World, p: Projectile, e: Enemy) {
+  p.hit.push(e.uid);
+  damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+  e.echo ??= 0;
+  freezeFor(e, p.life);
+  emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xd8f6ff, count: 3 });
 }
 
-/** Campanada de Fin de los Tiempos: todo lo congelado en pantalla se hace añicos y el jugador recupera un poco de vida. */
-function chime(w: World, p: Projectile) {
-  const { player } = w;
-  for (const e of onScreen(w)) if ((e.freeze ?? 0) > 0) damageEnemy(w, e, p.damage * CLOCK.chime, p.weapon, 0, 0, true);
-  heal(w, CLOCK.heal);
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius: VIEW.hw, color: 0xc9a2ff });
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius: VIEW.hw * 0.6, color: 0xf6c945 });
-  emit(w, { type: 'flash', color: 0xc9a2ff, power: 0.35 });
-  emit(w, { type: 'shake', power: 3 });
+/** El tiempo se reanuda: cada enemigo de la esfera recibe su eco; en Fin de los Tiempos, además, estalla y cura. */
+function thaw(w: World, p: Projectile) {
+  const evolved = p.orbitR === 1;
+  const ratio = p.knockback / 100;
+  const color = p.color ?? 0x8fe3ff;
+  emit(w, { type: 'ring', x: p.x, y: p.y, radius: p.radius * 1.15, color });
+  emit(w, { type: 'ring', x: p.x, y: p.y, radius: p.radius * 0.6, color: evolved ? 0xf6c945 : 0xeafcff });
+  emit(w, { type: 'flash', color, power: evolved ? 0.35 : 0.2 });
+  emit(w, { type: 'shake', power: evolved ? 3 : 1.5 });
+  const echoes: { e: Enemy; echo: number }[] = [];
+  for (const uid of p.hit) {
+    const e = enemyByUid(w, uid);
+    if (!e || e.dead || !e.echo) continue;
+    echoes.push({ e, echo: e.echo });
+    e.echo = undefined;
+  }
+  echoes.sort((a, b) => b.echo - a.echo);
+  const scale = 1 / (w.player.stats.might * weaponBoost(w));
+  let healed = 0;
+  echoes.forEach(({ e, echo }, i) => {
+    const damage = Math.max(1, echo * ratio * scale);
+    const { x, y } = e;
+    damageEnemy(w, e, damage, p.weapon, 0, 0, true);
+    if (i >= CLOCK.shards) return;
+    emit(w, { type: 'puff', x, y, color: 0xd8f6ff, count: 5 });
+    if (!evolved) return;
+    blast(w, x, y, CLOCK.shatterRadius * Math.sqrt(w.player.stats.area), damage * CLOCK.shatter, p.weapon, 25, 0xc9a2ff, 0, true);
+    healed = Math.min(CLOCK.healCap, healed + CLOCK.heal);
+  });
+  if (healed > 0) heal(w, healed);
 }
 
-/** Laurel y Sudario: recarga las cargas del escudo (sim/core.ts hurtPlayer las gasta). */
-const laurel: Fire = (w, ws) => {
+/** Laurel y Sudario: recuperan una carga con el tiempo (sim/core.ts hurtPlayer las gasta) y otra cada `speed` bajas. */
+function gainCharge(w: World, ws: WeaponState) {
   const { player } = w;
-  if ((player.shield ?? 0) >= ws.stats.amount) return;
-  player.shield = ws.stats.amount;
+  player.shield = Math.min(ws.stats.amount, (player.shield ?? 0) + 1);
   emit(w, { type: 'ring', x: player.x, y: player.y, radius: 18, color: tint(ws, 0x9fe8a0) });
+}
+const laurel: Fire = (w, ws) => {
+  if ((w.player.shield ?? 0) < ws.stats.amount) gainCharge(w, ws);
+};
+function laurelKills(w: World, ws: WeaponState) {
+  const seen = ws.seen ?? w.kills;
+  ws.seen = w.kills;
+  if ((w.player.shield ?? 0) >= ws.stats.amount) {
+    ws.step = 0;
+    return;
+  }
+  ws.step = (ws.step ?? 0) + w.kills - seen;
+  const need = Math.max(1, ws.stats.speed);
+  while (ws.step >= need && (w.player.shield ?? 0) < ws.stats.amount) {
+    ws.step -= need;
+    gainCharge(w, ws);
+  }
+}
+
+/**
+ * Pulso al romperse una carga: el Laurel aparta a los enemigos (`knockback`, en `area` px) y ambos los aturden
+ * (`stun` s; élites y jefes, menos). El Sudario ya los empuja con su represalia.
+ */
+export const PULSE = { laurel: 0.8, thornmail: 1.2 };
+HOOKS.shieldBreak = (w, index) => {
+  const { player } = w;
+  const ws = player.weapons[index];
+  if (!ws) return;
+  const shroud = ws.id === 'thornmail';
+  const radius = ws.stats.area * player.stats.area;
+  const stun = (shroud ? PULSE.thornmail : PULSE.laurel) * player.stats.duration;
+  const count = queryNear(player.x, player.y, radius);
+  const targets = near.slice(0, count);
+  for (const e of targets) {
+    freezeFor(e, stun);
+    if (shroud) continue;
+    const d = Math.hypot(e.x - player.x, e.y - player.y) || 1;
+    const resist = 1 - e.def.knockResist;
+    e.kx += ((e.x - player.x) / d) * ws.stats.knockback * resist;
+    e.ky += ((e.y - player.y) / d) * ws.stats.knockback * resist;
+  }
+  if (shroud) return;
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: 0x9fe8a0 });
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 0.6, color: 0xeaffd8 });
+  emit(w, { type: 'puff', x: player.x, y: player.y, color: 0x9fe8a0, count: 10 });
+  emit(w, { type: 'shake', power: 1.5 });
 };
 
 /** Daño extra de Viento Sacro por caminar sin parar: +8 por segundo, hasta 8 por nivel. */
 const ventoBonus = (w: World, ws: WeaponState) => Math.min(8 * Math.min(ws.level, 8), (w.player.moveTime ?? 0) * 8);
 
-/** Viento Sacro: tajos horizontales delante; el Vendaval añade un círculo de cortes alrededor. */
+/**
+ * Vendaval Carmesí: cada `every` tajos, un ciclón carmesí: `damage` × el daño del tajo a todo lo que hay a `reach` × su
+ * alcance, con empuje hacia fuera; `cuts` tajos que se suceden en espiral lo dibujan y cura `heal`.
+ */
+export const GALE = { every: 16, cuts: 12, reach: 1.25, damage: 2.5, knockback: 70, heal: 4 };
+
+function cyclone(w: World, ws: WeaponState, index: number, damage: number, reach: number) {
+  const { player } = w;
+  const radius = reach * GALE.reach;
+  const count = queryNear(player.x, player.y, radius);
+  for (let j = 0; j < count; j++) {
+    const e = near[j];
+    const d = Math.hypot(e.x - player.x, e.y - player.y) || 1;
+    damageEnemy(w, e, damage * GALE.damage, index, ((e.x - player.x) / d) * GALE.knockback, ((e.y - player.y) / d) * GALE.knockback);
+  }
+  const spin = ws.step! * 0.37;
+  for (let k = 0; k < GALE.cuts; k++) {
+    const a = spin + (k / GALE.cuts) * Math.PI * 2;
+    const p = spawnProjectile(w, 'slash', look(ws, 'x_vento'), index, player.x + Math.cos(a) * reach * 0.55, player.y + Math.sin(a) * reach * 0.55);
+    p.angle = a + 1.1;
+    p.radius = reach * 0.8;
+    p.life = p.total = 0.16 + k * 0.025;
+  }
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: 0xff2d6e });
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 0.6, color: 0xffd0e4 });
+  emit(w, { type: 'puff', x: player.x, y: player.y, color: 0xff4f9a, count: 10 });
+  emit(w, { type: 'flash', color: 0xff2d6e, power: 0.25 });
+  emit(w, { type: 'shake', power: 2.5 });
+  healPlayer(w, GALE.heal);
+}
+
+/** Viento Sacro: tajos horizontales delante; el Vendaval añade cortes alrededor y, de vez en cuando, un ciclón. */
 const vento: Fire = (w, ws, index, n) => {
   const { player } = w;
   const reach = ws.stats.area * player.stats.area;
@@ -401,6 +527,10 @@ const vento: Fire = (w, ws, index, n) => {
   const damage = ws.stats.damage + ventoBonus(w, ws);
   for (let i = 0; i < n; i++) {
     ws.step = (ws.step ?? 0) + 1;
+    if (ws.id === 'galedance' && ws.step % GALE.every === 0) {
+      cyclone(w, ws, index, damage, reach);
+      continue;
+    }
     const around = ws.id === 'galedance' && ws.step % 2 === 0;
     const angle = around ? (ws.step / 2) * 0.9 : dir > 0 ? 0 : Math.PI;
     const cx = player.x + Math.cos(angle) * reach * 0.45;
@@ -606,14 +736,14 @@ const PHOTON_COLORS = [0xff5a4a, 0xff9f3a, 0xf6c945, 0x5ee08a, 0x6bc5ff, 0xb58cf
 /**
  * Tormenta de Fotones: cada disparo es una estrella de `lines` haces de colores (separados 180°/`lines`, y la estrella gira
  * `turn` rad en cada disparo) que cruzan a un enemigo en todas las direcciones, `length` px a cada lado. Cada enemigo
- * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con suerte, `luck` × 10 % de
- * probabilidad de lanzar de 1 a 3 estrellas más.
+ * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con probabilidad `extra` lanza de
+ * 1 a 3 estrellas más.
  */
-export const PHOTON = { lines: 6, length: 230, turn: 0.31, flash: 1.5, core: 24, luck: 0.1 };
+export const PHOTON = { lines: 6, length: 230, turn: 0.31, flash: 1.5, core: 24, extra: 0.15 };
 
 function photonStar(w: World, ws: WeaponState, index: number) {
   const { player } = w;
-  const stars = 1 + (rand(w) < PHOTON.luck * player.stats.luck ? 1 + Math.floor(rand(w) * 3) : 0);
+  const stars = 1 + (rand(w) < PHOTON.extra ? 1 + Math.floor(rand(w) * 3) : 0);
   const half = ws.stats.area * player.stats.area;
   for (let k = 0; k < stars; k++) {
     const i = (ws.step = (ws.step ?? 0) + 1) - 1;
@@ -1498,7 +1628,7 @@ ON_HIT.galedance = (w, e, dmg, weapon, crit) => {
   if (!crit) return;
   healPlayer(w, LIFESTEAL);
   const { x, y } = e;
-  deferred.push(() => blast(w, x, y, 16 * w.player.stats.area, dmg, weapon, 10, 0xff4f9a, 0, true));
+  deferred.push(() => blast(w, x, y, 24 * w.player.stats.area, dmg, weapon, 10, 0xff4f9a, 0, true));
 };
 ON_HIT.pyre = (w) => healPlayer(w, 0.4);
 ON_HIT.cataract = (_w, e) => void (e.sap = Math.max(0.2, (e.sap ?? 1) * 0.95));
@@ -1563,6 +1693,7 @@ export function updateWeapons(w: World, dt: number) {
     const fire = FIRE[ws.id] ?? FIRE[behaviourOf(ws.id)];
     if (!def || !fire) continue;
     if (fire === powder) layPowder(w, ws);
+    if (fire === laurel) laurelKills(w, ws);
     // Ráfaga en curso: un proyectil cada `interval` segundos.
     if (ws.burst && def.interval) {
       ws.burstT = (ws.burstT ?? 0) - dt;
@@ -1702,9 +1833,11 @@ export function updateProjectiles(w: World, dt: number) {
         hitLine(w, p);
         break;
       case 'orbit': {
-        p.angle += p.vx * dt;
-        p.x = player.x + Math.cos(p.angle) * p.orbitR;
-        p.y = player.y + Math.sin(p.angle) * p.orbitR;
+        const rite = weaponOf(w, p) === 'eclipse' ? riteStep(w, p) : 0;
+        p.angle += p.vx * dt * (1 + RITE.spin * rite);
+        const r = p.orbitR * (1 + (RITE.reach - 1) * rite);
+        p.x = player.x + Math.cos(p.angle) * r;
+        p.y = player.y + Math.sin(p.angle) * r;
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count; i++) {
           const e = near[i];
@@ -1782,33 +1915,10 @@ export function updateProjectiles(w: World, dt: number) {
         hitLine(w, p);
         break;
       }
-      case 'hand': {
-        // Sigue al jugador y barre el arco recorrido en este paso.
-        p.x = player.x;
-        p.y = player.y;
-        const from = p.angle;
-        const turn = p.vx * dt;
-        p.angle += turn;
-        const count = queryNear(p.x, p.y, p.radius + 8);
-        for (let i = 0; i < count; i++) {
-          const e = near[i];
-          if (p.hit.includes(e.uid)) continue;
-          const dx = e.x - p.x;
-          const dy = e.y - p.y;
-          const d = Math.hypot(dx, dy);
-          if (d > p.radius + e.radius) continue;
-          const tol = (e.radius + 4) / Math.max(d, 8);
-          const tau = Math.PI * 2;
-          const ahead = turn > 0 ? Math.atan2(dy, dx) - from : from - Math.atan2(dy, dx);
-          const diff = ((ahead % tau) + tau) % tau;
-          if (diff > Math.abs(turn) + tol && diff < tau - tol) continue;
-          p.hit.push(e.uid);
-          handHit(w, p, e);
-        }
-        if (p.life <= 0 && p.tx === 1) {
-          p.tx = 0;
-          deferred.push(() => chime(w, p));
-        }
+      case 'dial': {
+        const count = queryNear(p.x, p.y, p.radius);
+        for (let i = 0; i < count; i++) if (!p.hit.includes(near[i].uid)) dialEnter(w, p, near[i]);
+        if (p.life <= 0) deferred.push(() => thaw(w, p));
         break;
       }
       case 'critter': {

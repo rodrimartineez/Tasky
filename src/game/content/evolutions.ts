@@ -48,13 +48,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'whip',
     'oakheart',
-    { id: 'galewhip', name: 'Látigo de Sangre', description: 'Latigazos de sangre con críticos que te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
+    { id: 'galewhip', name: 'Látigo de Sangre', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
     { damage: 80, cooldown: 0.9, amount: 2, area: 100, duration: 0.25, knockback: 50 },
   ),
   evolution(
     'spark',
     'hourglass',
-    { id: 'constellation', name: 'Varita Sagrada', description: 'Lanza tres estrellas que rebotan seis veces, cada vez más fuertes: cada rebote traza una línea de constelación y deja un destello, y el último estalla en una supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
+    { id: 'constellation', name: 'Varita Sagrada', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
     { damage: 30, cooldown: 1.6, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 25 },
   ),
   evolution(
@@ -63,7 +63,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'dawnlance',
       name: 'Colmena Estallante',
-      description: 'Un enjambre de aguijones que sale en ocho direcciones y luego persigue a los enemigos más cercanos; basta con dos para que el enemigo estalle, y cada estallido suelta aguijones nuevos en cadena.',
+      description: 'Un enjambre de aguijones sale en ocho direcciones y persigue enemigos; con dos pinchazos estallan y sueltan más aguijones.',
       icon: 'w_hive',
       proj: 'x_hivesting',
       color: 0xffd24a,
@@ -77,7 +77,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'deathspiral',
       name: 'Prensa de Runas',
-      description: 'Dos bloques de runas se lanzan desde lados opuestos y arrastran a los enemigos hasta juntarse sobre ellos: los aplastan en un punto, con un daño mucho mayor, y los dejan amontonados.',
+      description: 'Dos bloques de runas arrastran a los enemigos desde lados opuestos y los aplastan en un punto con un daño muy superior.',
       icon: 'w_press',
       proj: 'x_press',
       color: 0x8afff0,
@@ -90,7 +90,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'scythe',
       name: 'Gran Jackpot',
-      description: 'Dados de oro que se reparten por toda la pantalla, pegan más y hacen críticos; si en una tirada salen tres caras iguales o dos seises, llueven monedas sobre toda la pantalla.',
+      description: 'Dados de oro por toda la pantalla, con más daño y críticos; con tres caras iguales o dos seises llueven monedas.',
       icon: 'w_jackpot',
       proj: 'x_golddie',
       color: 0xffd75e,
@@ -101,7 +101,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'orbs',
     'candle',
-    { id: 'eclipse', name: 'Ritos Impíos', description: 'Los libros ya no dejan de girar nunca.', icon: 'w_eclipse', proj: 'x_eclipse' },
+    { id: 'eclipse', name: 'Ritos Impíos', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
     { damage: 48, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
   ),
   evolution(
@@ -110,7 +110,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'hellfire',
       name: 'Sendero Volcánico',
-      description: 'La chispa corre más, recorre el reguero tres veces y deja tras de sí ríos de lava que siguen quemando un rato.',
+      description: 'La chispa corre más, recorre el reguero tres veces y deja ríos de lava que siguen quemando un rato.',
       icon: 'w_volcano',
       color: 0xff5a1f,
     },
@@ -120,13 +120,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ember',
     'herb',
-    { id: 'pyre', name: 'Engullealmas', description: 'Un aura enorme que te cura con cada golpe.', icon: 'w_pyre', color: 0x9b5cff },
+    { id: 'pyre', name: 'Engullealmas', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
     { damage: 36, cooldown: 0.7, area: 90, knockback: 18 },
   ),
   evolution(
     'cloud',
     'lodestone',
-    { id: 'plague', name: 'Brebaje Santo', description: 'Charcos que crecen y te siguen allá donde vas.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
+    { id: 'plague', name: 'Brebaje Santo', description: 'Grandes charcos que crecen y te siguen allá donde vas, con un daño muy superior al del agua bendita.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
     { damage: 256, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
   ),
   evolution(
@@ -135,7 +135,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'luckyblades',
       name: 'Bastión Prismático',
-      description: 'Diez prismas giran sin parar a tu alrededor, apartan un poco a quien los toca (así los élites no entran en el círculo), cortan sus embestidas y parten en tres cada proyectil que reflejan (luego necesitan un instante para recargarse); cada poco, sueltan un pulso de luz.',
+      description: 'Diez prismas giran a tu alrededor: apartan, cortan embestidas, parten en tres cada proyectil reflejado y sueltan pulsos de luz.',
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
@@ -144,19 +144,19 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'storm',
     'horn',
-    { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces y luego salta a los dos enemigos más cercanos.', icon: 'w_tempest', color: 0xe3b8ff },
+    { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces y después salta a los dos enemigos más cercanos, con más área y daño.', icon: 'w_tempest', color: 0xe3b8ff },
     { damage: 195, cooldown: 2.6, amount: 5, area: 80 },
   ),
   evolution(
     'pentagram',
     'tome',
-    { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes, y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
+    { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
     { damage: 700, cooldown: 40, area: 260 },
   ),
   evolution(
     'mana',
     'skull',
-    { id: 'cataract', name: 'Himno Estelar', description: 'Una columna enorme que arrastra hacia su centro a lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona y castiga con fuerza a todo lo que ha quedado atrapado.', icon: 'w_cataract', proj: 'x_cataract' },
+    { id: 'cataract', name: 'Himno Estelar', description: 'Columna enorme que atrae lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona con gran daño.', icon: 'w_cataract', proj: 'x_cataract' },
     { damage: 100, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
@@ -165,22 +165,22 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'eternal',
       name: 'Fin de los Tiempos',
-      description: 'Dos manecillas enormes, una en cada sentido, barren y congelan; cada tercera vuelta da la campanada: todo lo congelado en pantalla se hace añicos y recuperas un poco de vida.',
+      description: 'Relojes gigantes que detienen el tiempo: el eco devuelve todo el daño recibido, los congelados se hacen añicos al reanudarse y te curan.',
       icon: 'w_eternal',
     },
-    { damage: 70, cooldown: 1.6, amount: 2, area: 110, duration: 2 },
+    { damage: 45, cooldown: 4, amount: 2, area: 120, speed: 110, duration: 2.4 },
   ),
   evolution(
     'laurel',
     { passives: ['medalleft', 'medalright'], maxed: true },
-    { id: 'thornmail', name: 'Sudario Carmesí', description: 'Cuatro cargas que se recargan rápido; ningún golpe te quita más de 8 de vida y cada carga gastada estalla devolviendo el daño.', icon: 'w_thornmail', color: 0xff5a6a },
-    { cooldown: 4.5, amount: 4, area: 55, knockback: 30 },
+    { id: 'thornmail', name: 'Sudario Carmesí', description: 'Cuatro cargas que se recuperan rápido; ningún golpe pasa de 8 de vida, cada carga gastada devuelve el daño y cada una activa da +8 % de daño.', icon: 'w_thornmail', color: 0xff5a6a },
+    { cooldown: 3.5, amount: 4, area: 70, speed: 6, knockback: 30 },
   ),
   evolution(
     'vento',
     { union: 'galewhip' },
-    { id: 'galedance', name: 'Vendaval Carmesí', description: 'Tajos delante y un círculo de cortes a tu alrededor; sus críticos curan y estallan.', icon: 'w_galedance', proj: 'x_galedance', interval: 0.05, crit: 0.05 },
-    { damage: 32, cooldown: 1.5, amount: 8, area: 110, duration: 0.4, knockback: 5 },
+    { id: 'galedance', name: 'Vendaval Carmesí', description: 'Tajos delante y, cada pocos, un ciclón carmesí que arrasa a tu alrededor; los críticos te curan y estallan.', icon: 'w_galedance', proj: 'x_galedance', interval: 0.05, crit: 0.12 },
+    { damage: 40, cooldown: 1.5, amount: 8, area: 110, duration: 0.4, knockback: 5 },
   ),
   evolution(
     'victory',
@@ -191,13 +191,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Anillo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones a tu alrededor, de corto alcance. Prenden a los enemigos: el fuego salta de uno a otro y cada enemigo que muere ardiendo estalla en una erupción que prende a todo lo que tiene cerca.', icon: 'w_muspell', proj: 'x_ashflame' },
+    { id: 'muspell', name: 'Anillo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones: prenden a los enemigos, el fuego salta de uno a otro y los que mueren ardiendo estallan.', icon: 'w_muspell', proj: 'x_ashflame' },
     { damage: 60, cooldown: 1.3, amount: 14, area: 14, speed: 90, duration: 0.55, knockback: 2 },
   ),
   evolution(
     'phaser',
     { passives: ['hourglass'], maxed: true },
-    { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Cada disparo es una estrella de seis haces de colores que cruzan al enemigo elegido en todas las direcciones y estallan en un destello en su centro; la suerte puede multiplicar las estrellas.', icon: 'w_photonstorm', interval: 0.15 },
+    { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Una estrella de seis haces de colores cruza a un enemigo en todas las direcciones y estalla en su centro; a veces lanza estrellas extra.', icon: 'w_photonstorm', interval: 0.15 },
     { damage: 36, cooldown: 3, amount: 4, area: 6, knockback: 2 },
   ),
   evolution(
@@ -206,7 +206,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'legion',
       name: 'Legión de Ánimas',
-      description: 'Más ánimas, que poseen más tiempo y saltan más lejos; cada poseído que cae se alza como un espectro aliado que persigue y aterra enemigos.',
+      description: 'Más ánimas que poseen más tiempo y saltan más lejos; cada poseído que cae se alza como un espectro aliado.',
       icon: 'w_legion',
       color: 0xc9a0ff,
       interval: 0.1,
@@ -216,13 +216,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ammo',
     { passives: ['feather'], maxed: true },
-    { id: 'gunastrophe', name: 'Lluvia de Plomo', description: 'Una descarga de diez postas rebota por la pantalla: cada rebote contra un borde las divide en dos y las hace más fuertes, hasta llenarlo todo de plomo.', icon: 'w_gunastrophe', proj: 'x_slug' },
+    { id: 'gunastrophe', name: 'Lluvia de Plomo', description: 'Diez postas rebotan por la pantalla; cada rebote contra un borde las divide en dos y las hace más fuertes.', icon: 'w_gunastrophe', proj: 'x_slug' },
     { damage: 24, cooldown: 1.8, amount: 1, pierce: 3, area: 6, speed: 200, duration: 3.2, knockback: 5 },
   ),
   evolution(
     'chain',
     'horn',
-    { id: 'judgement', name: 'Juicio en Cadena', description: 'Cada salto del rayo se bifurca en dos y sus golpes son a menudo críticos.', icon: 'w_judgement', color: 0xfff0a0, crit: 0.1 },
+    { id: 'judgement', name: 'Juicio en Cadena', description: 'Cada salto del rayo se bifurca en dos y sus golpes suelen ser críticos.', icon: 'w_judgement', color: 0xfff0a0, crit: 0.1 },
     { damage: 34, cooldown: 1, amount: 2, pierce: 12, area: 80, knockback: 6 },
   ),
   evolution(
@@ -234,7 +234,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'vortex',
     'lodestone',
-    { id: 'eventhorizon', name: 'Horizonte de Sucesos', description: 'Vórtices que lo engullen todo, también la experiencia, y acaban en una implosión devastadora.', icon: 'w_eventhorizon', color: 0xff7ac3 },
+    { id: 'eventhorizon', name: 'Horizonte de Sucesos', description: 'Vórtices que engullen todo, incluida la experiencia, y acaban en una implosión devastadora.', icon: 'w_eventhorizon', color: 0xff7ac3 },
     { damage: 24, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
   ),
 ];

@@ -312,13 +312,15 @@ export interface WeaponState {
   timer: number;
   /** Daño total causado en la partida (resumen final). */
   dealt: number;
-  /** Contador propio de algunas armas (Reloj de Escarcha: vueltas hasta la campanada; Espada: tajos del combo; Aguijones: aguijones sembrados). */
+  /** Contador propio de algunas armas (Laurel: bajas hacia la próxima carga; Espada: tajos del combo; Aguijones: aguijones sembrados). */
   step?: number;
   /** Ráfaga en curso: proyectiles que faltan y segundos hasta el siguiente. */
   burst?: number;
   burstT?: number;
   /** Espada de la Victoria: segundo del último contraataque. */
   comboT?: number;
+  /** Laurel: bajas ya contadas para recuperar cargas (`step` = las acumuladas desde la última carga). */
+  seen?: number;
   /** Atún Cambiante: mejoras de nivel heredadas de las formas anteriores, evoluciones hechas y formas usadas. */
   carry?: Partial<WeaponStats>;
   evos?: number;
@@ -402,6 +404,8 @@ export interface Enemy {
   freeze?: number;
   /** Segundos ralentizado (mitad de velocidad). */
   chill?: number;
+  /** Reloj de Escarcha: daño recibido dentro del tiempo detenido, que se le devuelve al reanudarse. */
+  echo?: number;
   /** Segundos aterrado por un ánima: huye del jugador (los jefes y los huevos no). */
   fear?: number;
   /** Multiplicador permanente de velocidad (Himno Estelar: −5 % por golpe, hasta 0,2). */
@@ -467,8 +471,8 @@ export type ProjKind =
   | 'wave'
   /** Esfera que viaja a (tx, ty) y se abre en un vórtice de radio `orbitR` que atrae y daña (Singularidad). */
   | 'vortex'
-  /** Manecilla que barre una vuelta entera alrededor del jugador (Reloj de Escarcha): `vx` = giro (rad/s), `radius` = largo. */
-  | 'hand'
+  /** Esfera de tiempo detenido (Reloj de Escarcha): congela lo que entra en `radius` y `life` s después le devuelve el eco del daño recibido. */
+  | 'dial'
   /** Aguijón de Ámbar: recto (o buscando presa en la Colmena) y se clava en el primer enemigo que toca. */
   | 'sting'
   /** Ariete Rúnico: embiste en línea recta apartando a los enemigos; en la Prensa de Runas, dos bloques los juntan (`sx` = 1: el que aplasta). */

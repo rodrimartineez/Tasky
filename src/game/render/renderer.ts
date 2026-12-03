@@ -582,59 +582,129 @@ export class Renderer {
   }
 
   /**
-   * Reloj de Escarcha / Fin de los Tiempos: esfera helada con sus doce marcas alrededor del héroe y una manecilla que da
-   * la vuelta dejando una estela en abanico; la evolución, violeta con detalles dorados.
+   * Reloj de Escarcha / Fin de los Tiempos: esfera de tiempo detenido que se abre, con sus doce marcas (se encienden al pasar
+   * la manecilla), un segundo aro, copos que flotan y un destello al romperse; Fin de los Tiempos, violeta y dorada, con una
+   * segunda manecilla al revés y un aro de engranajes.
    */
-  private drawClockHand(pool: Pool, shot: Projectile) {
+  private drawTimeDial(pool: Pool, shot: Projectile) {
     const t = 1 - Math.max(0, shot.life) / shot.total;
-    const fade = Math.min(1, t * 8, (1 - t) * 6);
-    const eternal = this.weaponIds[shot.weapon] === 'eternal';
+    const open = Math.min(1, t * 6);
+    const fade = Math.min(open, (1 - t) * 5);
+    const eternal = shot.orbitR === 1;
     const color = shot.color ?? 0x8fe3ff;
     const accent = eternal ? 0xf6c945 : 0xeafcff;
-    const { x, y, radius: r } = shot;
+    const { x, y } = shot;
+    const r = shot.radius * (0.6 + 0.4 * open);
+    const tau = Math.PI * 2;
     const wash = pool.next(this.tex('disc'));
     wash.position.set(x, y);
     wash.scale.set(r / CIRCLE_RADIUS);
     wash.tint = color;
-    wash.alpha = 0.07 * fade;
+    wash.alpha = 0.1 * fade;
     wash.blendMode = 'add';
-    // Borde fino de la esfera (con la textura de anillo saldría grueso al ampliarla).
-    const rim = 40;
-    for (let k = 0; k < rim; k++) {
-      const a1 = (k / rim) * Math.PI * 2;
-      const a2 = ((k + 1) / rim) * Math.PI * 2;
-      this.segment(pool, x + Math.cos(a1) * r, y + Math.sin(a1) * r, x + Math.cos(a2) * r, y + Math.sin(a2) * r, 1.5, color, 0.6 * fade, true);
-    }
+    const circle = (radius: number, width: number, alpha: number, tint: number, segments = 40) => {
+      for (let k = 0; k < segments; k++) {
+        const a1 = (k / segments) * tau;
+        const a2 = ((k + 1) / segments) * tau;
+        this.segment(pool, x + Math.cos(a1) * radius, y + Math.sin(a1) * radius, x + Math.cos(a2) * radius, y + Math.sin(a2) * radius, width, tint, alpha * fade, true);
+      }
+    };
+    circle(r, 1.6, 0.7, color);
+    circle(r * 0.82, 1, 0.3, color, 28);
     for (let k = 0; k < 12; k++) {
-      const a = (k * Math.PI) / 6;
+      const a = (k * Math.PI) / 6 - Math.PI / 2;
       const major = k % 3 === 0;
-      const inner = r - (major ? 9 : 5);
-      const c = Math.cos(a);
-      const sn = Math.sin(a);
-      this.segment(pool, x + c * inner, y + sn * inner, x + c * (r - 1), y + sn * (r - 1), major ? 1.6 : 1, major ? accent : color, 0.75 * fade, true);
+      const passed = (a + Math.PI / 2 + tau * 4) % tau < t * tau;
+      const inner = r - (major ? 10 : 6);
+      this.segment(pool, x + Math.cos(a) * inner, y + Math.sin(a) * inner, x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), major ? 1.8 : 1.1, major || passed ? accent : color, (passed ? 0.95 : 0.45) * fade, true);
     }
-    // Estela en abanico detrás de la manecilla.
-    const back = -Math.sign(shot.vx || 1);
-    for (let i = 8; i >= 1; i--) {
-      const a = shot.angle + back * i * 0.1;
-      this.segment(pool, x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, 3, color, 0.3 * (1 - i / 9) * fade, true);
-    }
-    const tx = x + Math.cos(shot.angle) * r;
-    const ty = y + Math.sin(shot.angle) * r;
-    this.segment(pool, x, y, tx, ty, 6, color, 0.35 * fade, true);
-    this.segment(pool, x, y, tx, ty, 2, accent, fade);
-    for (const [px, py, size] of [
-      [tx, ty, 3.2],
-      [x, y, 3],
-    ]) {
+    const hand = (angle: number, length: number, width: number, tint: number, dir: number) => {
+      const tx = x + Math.cos(angle) * length;
+      const ty = y + Math.sin(angle) * length;
+      for (let i = 6; i >= 1; i--) {
+        const a = angle - dir * i * 0.09;
+        this.segment(pool, x, y, x + Math.cos(a) * length, y + Math.sin(a) * length, width * 1.6, tint, 0.22 * (1 - i / 7) * fade, true);
+      }
+      this.segment(pool, x, y, tx, ty, width * 2.4, tint, 0.3 * fade, true);
+      this.segment(pool, x, y, tx, ty, width, 0xffffff, fade, true);
       const dot = pool.next(this.tex('disc'));
-      dot.position.set(px, py);
-      dot.scale.set(size / CIRCLE_RADIUS);
-      dot.tint = accent;
+      dot.position.set(tx, ty);
+      dot.scale.set(3 / CIRCLE_RADIUS);
+      dot.tint = tint;
       dot.alpha = fade;
       dot.blendMode = 'add';
+    };
+    hand(-Math.PI / 2 + t * tau * (eternal ? 2 : 1), r * 0.92, 1.4, accent, 1);
+    if (eternal) {
+      hand(-Math.PI / 2 - t * tau, r * 0.62, 1.8, color, -1);
+      circle(r * 1.06, 1, 0.45, accent, 36);
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * tau + this.clock * 0.8;
+        const cog = pool.next(this.tex('disc'));
+        cog.position.set(x + Math.cos(a) * r * 1.06, y + Math.sin(a) * r * 1.06);
+        cog.scale.set(2 / CIRCLE_RADIUS);
+        cog.tint = accent;
+        cog.alpha = 0.8 * fade;
+        cog.blendMode = 'add';
+      }
     }
-    if (Math.random() < 0.3) this.spark(tx, ty, Math.cos(shot.angle) * 20, Math.sin(shot.angle) * 20, 0.35, 0xd8f6ff, { size: 1.2, drag: 3 });
+    const hub = pool.next(this.tex('disc'));
+    hub.position.set(x, y);
+    hub.scale.set(3.4 / CIRCLE_RADIUS);
+    hub.tint = accent;
+    hub.alpha = fade;
+    hub.blendMode = 'add';
+    // Copos que flotan dentro de la esfera.
+    for (let k = 0; k < 10; k++) {
+      const a = k * 2.4 + shot.x;
+      const d = (0.25 + 0.7 * ((k * 0.37) % 1)) * r * 0.85;
+      const flake = pool.next(this.tex('disc'));
+      flake.position.set(x + Math.cos(a + this.clock * 0.3) * d, y + Math.sin(a + this.clock * 0.3) * d * 0.9 - ((this.clock * 5 + k * 7) % 14));
+      flake.scale.set(1.1 / CIRCLE_RADIUS);
+      flake.tint = 0xffffff;
+      flake.alpha = 0.7 * fade;
+      flake.blendMode = 'add';
+    }
+    // Al reanudarse el tiempo: onda que se rompe hacia fuera.
+    if (t > 0.85) {
+      const k = (t - 0.85) / 0.15;
+      circle(r * (1 + k * 0.25), 2.2, 1.2 * (1 - k), accent, 48);
+    }
+  }
+
+  /**
+   * Libro de Ritos Impíos: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
+   * suelo por el que se lanzan y chispas sagradas.
+   */
+  private drawRiteBook(pool: Pool, shot: Projectile) {
+    const k = shot.tx;
+    const { x: hx, y: hy } = this.heroAt;
+    const r = Math.hypot(shot.x - hx, shot.y - hy);
+    const a = Math.atan2(shot.y - hy, shot.x - hx);
+    const glow = pool.next(this.tex('disc'));
+    glow.position.set(shot.x, shot.y);
+    glow.scale.set((9 + 14 * k) / CIRCLE_RADIUS);
+    glow.tint = 0xb58cff;
+    glow.alpha = 0.25 + 0.4 * k;
+    glow.blendMode = 'add';
+    for (let j = 1; j <= 6; j++) {
+      const ghost = pool.next(this.tex(shot.sprite));
+      const back = a - j * 0.13 * (0.7 + k);
+      ghost.position.set(hx + Math.cos(back) * r, hy + Math.sin(back) * r);
+      ghost.scale.set(1 - j * 0.08);
+      ghost.tint = 0xb58cff;
+      ghost.alpha = (0.4 - j * 0.055) * (0.5 + k);
+      ghost.blendMode = 'add';
+    }
+    if (k > 0.02) {
+      const ring = pool.next(this.tex('ring'));
+      ring.position.set(hx, hy);
+      ring.scale.set(r / CIRCLE_RADIUS);
+      ring.tint = 0xb58cff;
+      ring.alpha = 0.3 * k;
+      ring.blendMode = 'add';
+    }
+    if (Math.random() < 0.25 + 0.5 * k) this.spark(shot.x, shot.y, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.4, Math.random() < 0.5 ? 0xb58cff : 0xffe9a8, { size: 1.2, drag: 3 });
   }
 
   /**
@@ -1119,6 +1189,15 @@ export class Renderer {
         s.tint = 0x9fd8ff;
         s.scale.set(p.x < e.x ? -size : size, size);
       } else if ((e.chill ?? 0) > 0 && e.flash <= 0) s.tint = 0xc8b8ff;
+      // Reloj de Escarcha: aro que late mientras guarda el eco del daño recibido.
+      if ((e.echo ?? 0) > 0) {
+        const mark = this.enemies.next(this.tex('ring'));
+        mark.position.set(e.x, e.y);
+        mark.scale.set((e.radius + 4 + Math.sin(this.clock * 10 + e.uid)) / CIRCLE_RADIUS);
+        mark.tint = 0xcfeeff;
+        mark.alpha = 0.75;
+        mark.blendMode = 'add';
+      }
       if (e.trait) this.drawTrait(e, p.x, p.y);
     }
     // Jefes en su propia capa (encima de charcos, vórtices y efectos de las armas), mucho más grandes que el jugador y con
@@ -1236,20 +1315,39 @@ export class Renderer {
       hero.scale.set(hero.scale.x * (1 + 0.25 * Math.sin(t * Math.PI)), 1 + 0.25 * Math.sin(t * Math.PI));
       hero.tint = Math.floor(this.clock * 24) % 2 === 0 ? 0xffffff : 0xffe08a;
     }
-    // Escudo del Laurel: burbuja verde mientras le quede alguna carga (roja con el Sudario Carmesí).
+    // Escudo del Laurel: una hoja por carga que orbita (las vacías, tenues; la próxima brilla al acercarse a recuperarse) y una burbuja
+    // mientras quede alguna; con el Sudario Carmesí, espinas rojas.
     const shield = p.shield ?? 0;
-    const shroud = p.weapons.some((x) => x.id === 'thornmail');
-    if (shield >= 1 && dying === null) {
-      const bubble = this.actors.next(this.tex('ring'));
-      bubble.position.set(p.x, p.y - 2);
-      bubble.scale.set((14 + Math.sin(this.clock * 6)) / CIRCLE_RADIUS);
-      bubble.tint = shroud ? 0xff5a6a : 0x9fe8a0;
-      bubble.alpha = 0.5 + 0.15 * Math.min(3, shield);
-      const glow = this.actors.next(this.tex('disc'));
-      glow.position.copyFrom(bubble.position);
-      glow.scale.copyFrom(bubble.scale);
-      glow.tint = bubble.tint;
-      glow.alpha = 0.15;
+    const shieldWeapon = p.weapons.find((x) => x.id === 'thornmail' || x.id === 'laurel');
+    if (shieldWeapon && dying === null) {
+      const shroud = shieldWeapon.id === 'thornmail';
+      const tint = shroud ? 0xff5a6a : 0x9fe8a0;
+      const slots = Math.max(shield, shieldWeapon.stats.amount);
+      const next = Math.min(1, (shieldWeapon.step ?? 0) / Math.max(1, shieldWeapon.stats.speed));
+      for (let i = 0; i < slots; i++) {
+        const a = this.clock * 1.8 + (i / slots) * Math.PI * 2;
+        const alpha = i < shield ? 1 : i === Math.floor(shield) ? 0.15 + 0.5 * next : 0.12;
+        const leaf = this.actors.next(this.tex(shroud ? 'px' : 'disc'));
+        leaf.position.set(p.x + Math.cos(a) * 14, p.y - 2 + Math.sin(a) * 11);
+        leaf.rotation = shroud ? a : a + Math.PI / 2;
+        if (shroud) leaf.scale.set(4, 1.2);
+        else leaf.scale.set(4.2 / CIRCLE_RADIUS, 1.8 / CIRCLE_RADIUS);
+        leaf.tint = tint;
+        leaf.alpha = alpha;
+        const glow = this.actors.next(this.tex('disc'));
+        glow.position.copyFrom(leaf.position);
+        glow.scale.set(5 / CIRCLE_RADIUS);
+        glow.tint = tint;
+        glow.alpha = 0.3 * alpha;
+        glow.blendMode = 'add';
+      }
+      if (shield >= 1) {
+        const bubble = this.actors.next(this.tex('ring'));
+        bubble.position.set(p.x, p.y - 2);
+        bubble.scale.set((18 + Math.sin(this.clock * 6)) / CIRCLE_RADIUS);
+        bubble.tint = tint;
+        bubble.alpha = 0.3 + 0.1 * Math.min(3, shield);
+      }
     }
     if (dying !== null) {
       const fade = Math.max(0, 1 - dying * 1.15);
@@ -1825,8 +1923,8 @@ export class Renderer {
         }
         return;
       }
-      case 'hand':
-        this.drawClockHand(pool, shot);
+      case 'dial':
+        this.drawTimeDial(pool, shot);
         return;
       case 'sting': {
         this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, 5);
@@ -2093,6 +2191,7 @@ export class Renderer {
       default: {
         if (shot.kind === 'bolt' || shot.kind === 'lance')
           this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, shot.kind === 'bolt' ? 4 : 8);
+        if (shot.kind === 'orbit' && this.weaponIds[shot.weapon] === 'eclipse') this.drawRiteBook(pool, shot);
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         if (shot.kind !== 'orbit') s.rotation = shot.angle;

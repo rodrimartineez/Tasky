@@ -7,7 +7,7 @@ import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
-import { hurtPlayer, rebuildGrid, spawnEnemy, weaponBoost } from './core';
+import { damageEnemy, hurtPlayer, rebuildGrid, spawnEnemy } from './core';
 import { levelHp } from './difficulty';
 import { BASE_STATS, MAX_WEAPONS, type Stats, type World } from './types';
 import {
@@ -25,7 +25,7 @@ import {
   statsAt,
   WEAPON_LEVEL_CAP,
 } from './upgrades';
-import { CLOCK, enemyShot, updateWeapons } from './weapons';
+import { enemyShot, GALE, RITE, updateWeapons } from './weapons';
 import { chooseUpgrade, createWorld, migrateWorld, purgeItems, skipUpgrade, step, UPGRADE_GRACE } from './world';
 
 const config = (weapon = 'spark', stats: Stats = BASE_STATS, seed = 1) => ({
@@ -285,37 +285,76 @@ describe('mecánicas propias de las armas', () => {
     expect(above.hp).toBe(above.maxHp);
   });
 
-  it('el Reloj de Escarcha barre una vuelta: daña y congela, y lo ya congelado recibe más daño', () => {
+  it('el Reloj de Escarcha detiene el tiempo en una esfera: congela y el daño recibido vuelve como eco al reanudarse', () => {
     const w = createWorld(config('clock', tough));
     const ws = w.player.weapons[0];
     ws.timer = 0;
-    const a = dummy(w, 0, -40);
-    const b = dummy(w, 40, 0);
-    b.freeze = 5;
-    for (let i = 0; i < 60; i++) step(w, 1 / 60, 0, 0);
-    expect(a.freeze).toBeGreaterThan(0);
-    expect(a.maxHp - a.hp).toBeGreaterThan(0);
-    expect(Math.abs(b.maxHp - b.hp - (a.maxHp - a.hp) * CLOCK.shatter)).toBeLessThanOrEqual(1);
-    // Fuera del alcance de la manecilla, nada.
-    const far = dummy(w, 150, 0);
-    ws.timer = 0;
-    for (let i = 0; i < 60; i++) step(w, 1 / 60, 0, 0);
-    expect(far.hp).toBe(far.maxHp);
+    const inside = dummy(w, 30, 0);
+    const outside = dummy(w, 200, 0);
+    run(w, 0.2);
+    expect(inside.freeze).toBeGreaterThan(0);
+    expect(inside.echo).toBeDefined();
+    expect(outside.hp).toBe(outside.maxHp);
+    expect(outside.echo).toBeUndefined();
+    // Daño de otra fuente durante la parada: al terminar, el eco devuelve parte de él.
+    const before = inside.hp;
+    damageEnemy(w, inside, 100, -1, 0, 0, true);
+    const dealt = before - inside.hp;
+    const stopped = inside.hp;
+    run(w, ws.stats.duration + 0.3);
+    expect(inside.echo).toBeUndefined();
+    expect(stopped - inside.hp).toBeGreaterThan(dealt * 0.3);
+    expect(stopped - inside.hp).toBeLessThan(dealt);
   });
 
-  it('Fin de los Tiempos da la campanada cada tres vueltas: lo congelado en pantalla se rompe y cura un poco', () => {
+  it('Fin de los Tiempos devuelve más eco, hace estallar a los congelados y cura', () => {
     const v = createWorld(config('spark', tough));
     v.player.weapons = [];
     const end = put(v, 'eternal');
-    const far = dummy(v, 180, 60);
-    far.freeze = 99;
+    end.timer = 0;
+    const target = dummy(v, 40, 0);
+    const neighbour = dummy(v, 60, 0);
     v.player.hp = 10;
-    for (let k = 0; k < CLOCK.chimeEvery; k++) {
-      end.timer = 0;
-      for (let i = 0; i < 60; i++) step(v, 1 / 60, 0, 0);
-    }
-    expect(far.maxHp - far.hp).toBeCloseTo(end.stats.damage * CLOCK.chime * weaponBoost(v), -1);
+    run(v, 0.2);
+    expect(target.echo).toBeDefined();
+    const entry = neighbour.maxHp - neighbour.hp;
+    damageEnemy(v, target, 100, -1, 0, 0, true);
+    run(v, end.stats.duration + 0.4);
+    // El vecino recibe el golpe de hielo al entrar y, al reanudarse, el estallido del eco del primero.
+    expect(neighbour.maxHp - neighbour.hp).toBeGreaterThan(entry + 20);
     expect(v.player.hp).toBeGreaterThan(10);
+  });
+
+  it('Ritos Impíos lanza los libros hacia fuera cada pocos segundos: estallan y dejan fuego sagrado', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    const ws = put(w, 'eclipse');
+    ws.timer = 0;
+    run(w, 0.1);
+    const books = () => w.projectiles.filter((q) => q.kind === 'orbit');
+    expect(books().length).toBe(ws.stats.amount);
+    const base = books()[0].orbitR;
+    w.time = RITE.every * 2;
+    let far = 0;
+    for (let i = 0; i < 90; i++) {
+      step(w, 1 / 60, 0, 0);
+      for (const b of books()) far = Math.max(far, Math.hypot(b.x - w.player.x, b.y - w.player.y));
+    }
+    expect(far).toBeGreaterThan(base * 1.7);
+    expect(w.projectiles.some((q) => q.kind === 'cloud')).toBe(true);
+    expect(books().length).toBe(ws.stats.amount);
+  });
+
+  it('el Vendaval Carmesí suelta un ciclón cada cierto número de tajos que golpea a todo lo que hay alrededor', () => {
+    const w = createWorld(config('spark', tough));
+    w.player.weapons = [];
+    const ws = put(w, 'galedance');
+    ws.step = GALE.every - 1;
+    ws.timer = 0;
+    const e = dummy(w, 0, 90);
+    step(w, 1 / 60, 0, 0);
+    expect(e.maxHp - e.hp).toBeGreaterThanOrEqual(ws.stats.damage * GALE.damage);
+    expect(w.projectiles.filter((q) => q.kind === 'slash').length).toBeGreaterThanOrEqual(GALE.cuts);
   });
 
   it('la Égida Espejo devuelve los disparos enemigos convertidos en disparos propios', () => {
@@ -650,6 +689,25 @@ describe('mecánicas propias de las armas', () => {
     v.player.hurtTimer = 0;
     hurt(v, 50);
     expect(e.hp).toBeLessThan(e.maxHp);
+  });
+
+  it('al romperse una carga, el Laurel aparta y aturde a los enemigos, y recupera cargas con las bajas', () => {
+    const w = createWorld(config('laurel'));
+    const ws = w.player.weapons[0];
+    ws.timer = 999;
+    w.player.shield = 1;
+    const e = dummy(w, w.player.x + 20, w.player.y);
+    e.def = { ...e.def, knockResist: 0 };
+    rebuildGrid(w);
+    hurtPlayer(w, 10);
+    expect(w.player.shield).toBe(0);
+    expect(e.freeze).toBeGreaterThan(0);
+    expect(e.kx).toBeGreaterThan(0);
+    expect(e.hp).toBe(e.maxHp);
+    step(w, 1 / 60, 0, 0);
+    w.kills += ws.stats.speed;
+    step(w, 1 / 60, 0, 0);
+    expect(w.player.shield).toBe(1);
   });
 
   it('la Espada de la Victoria contraataca al recibir un golpe', () => {

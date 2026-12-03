@@ -333,6 +333,8 @@ export const HOOKS: {
   kill?: (w: World, weapon: number) => void;
   /** Muere un enemigo en llamas (Anillo Infernal). */
   burnt?: (w: World, e: Enemy) => void;
+  /** Se rompe una carga del escudo del arma de ese índice (Laurel, Sudario). */
+  shieldBreak?: (w: World, weapon: number) => void;
   /** Probabilidad de crítico extra del arma en su estado actual. */
   crit?: (w: World, weapon: number) => number;
 } = {};
@@ -376,6 +378,9 @@ export function heal(w: World, amount: number) {
 export const WEAPON_BOOST = { base: 0.04, early: 0.08, until: 600 };
 export const weaponBoost = (w: World) => 1 + WEAPON_BOOST.base + WEAPON_BOOST.early * Math.max(0, 1 - w.time / WEAPON_BOOST.until);
 
+/** Sudario Carmesí: cada carga activa da `SHROUD.might` más de daño. */
+const shroudMight = (w: World) => ((w.player.shield ?? 0) > 0 && w.player.weapons.some((x) => x.id === 'thornmail') ? 1 + SHROUD.might * (w.player.shield ?? 0) : 1);
+
 /**
  * Daño de un arma a un enemigo: aplica poder y críticos, retroceso y, si muere, el botín.
  * (kx, ky) es la dirección del retroceso multiplicada por su fuerza. `secondary`: daño derivado (explosiones de un
@@ -392,8 +397,9 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;
   const front = e.trait === 'armored' && kx * (p.x - e.x) + ky * (p.y - e.y) < 0;
-  const dmg = Math.max(1, Math.round(base * (weapon < 0 ? 1 : weaponBoost(w)) * stats.might * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
+  const dmg = Math.max(1, Math.round(base * (weapon < 0 ? 1 : weaponBoost(w)) * stats.might * shroudMight(w) * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
   e.hp -= dmg;
+  if (e.echo !== undefined) e.echo += dmg; // Reloj de Escarcha: lo recibido en el tiempo detenido vuelve como eco
   e.flash = 0.1;
   if (stats.leech > 0) {
     const leeched = Math.min(dmg * stats.leech, w.player.leechPool ?? 0);
@@ -420,7 +426,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
 export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback: 90 };
 
 /** Sudario Carmesí: tope de daño por golpe y represalia (daño recibido, con tope, +10 % por nivel de Coraza). */
-const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1 };
+const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1, might: 0.08 };
 
 /**
  * Golpe al jugador. El Laurel (y el Sudario) gastan una carga en vez de recibir el daño; el Sudario además limita el
@@ -437,6 +443,7 @@ export function hurtPlayer(w: World, amount: number) {
     p.shield = (p.shield ?? 1) - 1;
     p.hurtTimer = 0.5 + ws.stats.duration * p.stats.duration;
     emit(w, { type: 'ring', x: p.x, y: p.y, radius: 16, color: shroud >= 0 ? 0xff5a6a : 0x9fe8a0 });
+    HOOKS.shieldBreak?.(w, laurel);
     if (shroud >= 0) {
       const armor = p.passives.find((x) => x.id === 'scales')?.level ?? 0;
       const dmg = Math.min(SHROUD.retaliationCap, amount) * (1 + SHROUD.armorBonus * armor) * (p.stats.curse ?? 1);
