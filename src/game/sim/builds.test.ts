@@ -952,6 +952,17 @@ describe('purga', () => {
     expect(share).toBeLessThan(0.24);
   });
 
+  it('si se salta la subida de nivel con la Purga, no vuelve a salir', () => {
+    const w = createWorld(config('spark'));
+    w.purgeAt = 1;
+    levelUp(w);
+    expect(w.choices.some((c) => c.kind === 'purge')).toBe(true);
+    skipUpgrade(w);
+    expect(w.purgeAt).toBeUndefined();
+    levelUp(w);
+    expect(w.choices.some((c) => c.kind === 'purge')).toBe(false);
+  });
+
   it('quita las armas y pasivas elegidas, deja sus huecos libres y no protege de quedarse sin armas', () => {
     const w = createWorld(config('spark'));
     w.player.weapons.push(newWeapon('lance'));

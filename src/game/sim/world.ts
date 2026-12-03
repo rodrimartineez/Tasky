@@ -600,6 +600,8 @@ export function chooseUpgrade(w: World, index: number) {
 /** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del atún). */
 export function skipUpgrade(w: World) {
   if (w.phase !== 'levelup' || w.choices.some((c) => c.kind === 'form')) return;
+  // La Purga se ofrece una sola vez: si se salta, no vuelve a salir.
+  if (w.choices.some((c) => c.kind === 'purge')) w.purgeAt = undefined;
   w.pendingLevels -= 1;
   graceAfterChoice(w);
   continueLevelUps(w);

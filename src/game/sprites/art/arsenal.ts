@@ -708,6 +708,7 @@ export const ART: Record<string, string[]> = {
   ],
   // Bastión Prismático: un anillo de espejos alrededor de un prisma que reparte la luz en colores.
   w_bastion: [
+    '................',
     '......kkkk......',
     '....kkLuuLkk....',
     '..kkLuukkuuLkk..',
@@ -722,7 +723,6 @@ export const ART: Record<string, string[]> = {
     '..kkLuukkuuLkk..',
     '....kkLuuLkk....',
     '......kkkk......',
-    '.m..y..c..g..b..',
     '................',
   ],
   x_stinger: ['.kk.....', 'kOYyyhwk', '.kk.....'],
