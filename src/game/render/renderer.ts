@@ -16,6 +16,7 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawPentacle } from '../fx/pentacle';
@@ -216,7 +217,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), seal: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), seal: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -2234,13 +2235,16 @@ export class Renderer {
     halo.tint = color;
     halo.alpha = (0.35 + face * 0.04) * fade;
     halo.blendMode = 'add';
-    if (elapsed < 0.2) {
-      const wave = pool.next(this.tex('ring'));
-      wave.position.set(shot.x, shot.y);
-      wave.scale.set((shot.radius * (0.4 + elapsed * 4)) / CIRCLE_RADIUS);
-      wave.tint = color;
-      wave.alpha = 1 - elapsed / 0.2;
-      wave.blendMode = 'add';
+    if (elapsed < 0.25) {
+      // Golpe al caer (pixelfx): onda y un rayo por punto de la cara; cada fotograma se precalcula una vez.
+      const radius = Math.max(8, Math.round(shot.radius / 2) * 2);
+      const half = radius + 10;
+      const frame = Math.min(5, Math.floor((elapsed / 0.25) * 6));
+      const face = shot.orbitR;
+      const painted = this.pixelfx.dice.bake(`die:${radius}:${color}:${face}:${frame}`, half * 2, half * 2, half, half, (p) => drawDiceImpact(p, (frame + 0.5) / 6, { radius, color, face }));
+      const hit = pool.next(painted.texture);
+      hit.anchor.set(painted.anchorX, painted.anchorY);
+      hit.position.set(shot.x, shot.y);
     }
     // Sombra bajo el dado y la cara que ha salido (con sus puntos pintados).
     const base = pool.next(this.tex('disc'));
