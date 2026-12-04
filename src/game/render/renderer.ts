@@ -10,8 +10,12 @@ import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
 import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
+import { drawBlackHole } from '../fx/blackHole';
+import { drawLashSlash } from '../fx/lashSlash';
+import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
-import { PixelfxCanvas } from './pixelfxCanvas';
+import { PixelfxCanvas, type Painted } from './pixelfxCanvas';
+import type { Painter } from '../fx/pixelfx/painter.js';
 
 /**
  * Dibuja el estado de la simulación con PixiJS. No contiene reglas del juego: solo lee el mundo
@@ -186,8 +190,8 @@ export class Renderer {
   private enemies: Pool;
   private actors: Pool;
   private shots: Pool;
-  /** Lienzos donde se pintan los efectos de pixelfx (onda del Martillo Sísmico). */
-  private pixelfx = new PixelfxCanvas();
+  /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas() };
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
@@ -530,59 +534,6 @@ export class Renderer {
     seg.tint = tint;
     seg.alpha = alpha;
     if (add) seg.blendMode = 'add';
-  }
-
-  /**
-   * Látigo: una cuerda continua de cuero que sale del héroe arqueada por encima, se estira de golpe ondulando y restalla
-   * en la punta (estallido y chispas); se afina hacia la punta, al rojo, y deja un halo de brasas. El Látigo de Sangre
-   * la tiñe de rojo sangre.
-   */
-  private drawLash(pool: Pool, shot: Projectile, s: Sprite, t: number, blood: boolean) {
-    const [body, hot, tip] = blood ? [0x7a0c20, 0xff2f4a, 0xffc0c8] : [0x6e2c12, 0xff7a24, 0xffe08a];
-    s.visible = false;
-    const sweep = 1 - (1 - Math.min(1, t * 2.8)) ** 3;
-    const fade = Math.min(1, (1 - t) * 2.2) * (shot.radius > 60 ? 0.8 : 1);
-    const dir = Math.cos(shot.angle) < 0 ? -1 : 1;
-    const x0 = shot.x - (dir * shot.radius) / 2;
-    const length = shot.radius * sweep;
-    const lift = (1 - sweep) * 12;
-    const points = 22;
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (let i = 0; i < points; i++) {
-      const u = i / (points - 1);
-      xs.push(x0 + dir * u * length);
-      ys.push(shot.y - lift * Math.sin(Math.PI * u) + Math.sin(u * Math.PI * 2.5 - t * 18) * 5 * u * (1 - t));
-    }
-    // Halo de brasas y, encima, la cuerda: gruesa en el mango y fina en la punta.
-    for (let i = 1; i < points; i++) {
-      const u = i / (points - 1);
-      this.segment(pool, xs[i - 1], ys[i - 1], xs[i], ys[i], 6 - 3 * u, hot, fade * 0.2, true);
-    }
-    for (let i = 1; i < points; i++) {
-      const u = i / (points - 1);
-      this.segment(pool, xs[i - 1], ys[i - 1], xs[i], ys[i], 2.6 - 1.8 * u, u > 0.75 ? tip : u > 0.3 ? hot : body, fade);
-    }
-    // Restallido: al estirarse del todo, un fogonazo en cruz y una onda pequeña en la punta.
-    const tipX = xs[points - 1];
-    const tipY = ys[points - 1];
-    const crack = sweep > 0.92 ? Math.max(0, 1 - (t - 0.36) / 0.3) : 0;
-    if (crack > 0) {
-      const r = 3 + 5 * (1 - crack);
-      this.segment(pool, tipX - r, tipY, tipX + r, tipY, 1.2, tip, crack, true);
-      this.segment(pool, tipX, tipY - r, tipX, tipY + r, 1.2, tip, crack, true);
-      const ring = pool.next(this.tex('ring'));
-      ring.position.set(tipX, tipY);
-      ring.scale.set((4 + 9 * (1 - crack)) / CIRCLE_RADIUS);
-      ring.tint = hot;
-      ring.alpha = crack * 0.8;
-      ring.blendMode = 'add';
-      if (Math.random() < 0.6) {
-        const a = (Math.random() - 0.5) * 2.4 + (dir > 0 ? 0 : Math.PI);
-        const v = 60 + Math.random() * 100;
-        this.spark(tipX, tipY, Math.cos(a) * v, Math.sin(a) * v - 20, 0.25 + Math.random() * 0.2, Math.random() < 0.5 ? tip : hot, { streak: true, drag: 4, grav: 140 });
-      }
-    }
   }
 
   /**
@@ -1391,7 +1342,7 @@ export class Renderer {
     this.glows = p.weapons.map((ws) => WEAPON_BY_ID.get(ws.id)?.color ?? FAMILY_GLOW[hitFxOf(ws.id)?.slice(3, -4) ?? ''] ?? 0xffffff);
     this.heroAt = { x: p.x, y: p.y };
     this.shots.begin();
-    this.pixelfx.begin();
+    for (const canvas of Object.values(this.pixelfx)) canvas.begin();
     for (const shot of w.projectiles) {
       // Los haces y la galaxia empiezan fuera de la pantalla o la cubren entera.
       if (shot.kind !== 'ray' && shot.kind !== 'galaxy' && !visible(shot.x, shot.y)) continue;
@@ -1727,6 +1678,14 @@ export class Renderer {
     }
   }
 
+  /** Pinta un efecto de pixelfx y lo coloca en el mundo: `box` = [ancho, alto, origen x, origen y] del lienzo. */
+  private drawPixelfx(pool: Pool, canvas: PixelfxCanvas, x: number, y: number, box: [number, number, number, number], draw: (p: Painter) => void, flip = false) {
+    const painted: Painted = canvas.paint(box[0], box[1], box[2], box[3], draw, flip);
+    const sprite = pool.next(painted.texture);
+    sprite.anchor.set(painted.anchorX, painted.anchorY);
+    sprite.position.set(x, y);
+  }
+
   private drawShot(shot: Projectile) {
     const pool = this.shots;
     if (shot.weapon >= 0 && GLOWING.has(shot.kind)) this.glowUnder(shot);
@@ -1737,8 +1696,10 @@ export class Renderer {
         const color = shot.color ?? 0xffc65a;
         const r = shot.radius;
         const seed = Math.floor(shot.sx * 7 + shot.sy * 13) & 0xffff;
-        const texture = this.pixelfx.paint(shot.orbitR + 8, (p) => drawSeismicWave(p, t, { reach: shot.orbitR, color, seed }));
-        pool.next(texture).position.set(shot.sx, shot.sy);
+        const half = shot.orbitR + 8;
+        this.drawPixelfx(pool, this.pixelfx.wave, shot.sx, shot.sy, [half * 2, half * 2, half, half], (p) =>
+          drawSeismicWave(p, t, { reach: shot.orbitR, color, seed }),
+        );
         const tier = this.tiers[shot.weapon] ?? 0;
         if (tier > 0) this.drawTierCrown(pool, shot.sx, shot.sy, r, tier);
         return;
@@ -1763,46 +1724,21 @@ export class Renderer {
           core.tint = 0x0b0614;
           return;
         }
-        // Abierto: disco de acreción que gira, brazos en espiral que caen al centro y un núcleo negro.
+        // Abierto (pixelfx): disco de acreción con brazos en espiral, materia que cae y un núcleo negro.
         const r = shot.radius;
-        const fade = Math.min(1, shot.life * 3) * this.yieldTo(shot.x, shot.y, r);
-        const glow = pool.next(this.tex('disc'));
-        glow.position.set(shot.x, shot.y);
-        glow.scale.set((r * 1.15) / CIRCLE_RADIUS);
-        glow.tint = color;
-        glow.alpha = 0.1 * fade;
-        glow.blendMode = 'add';
-        for (let k = 0; k < 2; k++) {
-          const ring = pool.next(this.tex('ring'));
-          ring.position.set(shot.x, shot.y);
-          ring.scale.set((r * (1 - k * 0.35) + Math.sin(this.clock * 8 + k) * 1.5) / CIRCLE_RADIUS);
-          ring.tint = k ? 0xffffff : color;
-          ring.alpha = (0.7 - k * 0.2) * fade;
-          ring.blendMode = 'add';
-        }
-        const arms = 3 + tier;
-        for (let arm = 0; arm < arms; arm++)
-          for (let k = 0; k < 9; k++) {
-            const f = 1 - ((k / 9 + this.clock * 0.9) % 1);
-            const a = shot.angle + (arm / arms) * Math.PI * 2 + (1 - f) * 3.2;
-            const dot = pool.next(this.tex('disc'));
-            dot.position.set(shot.x + Math.cos(a) * r * f, shot.y + Math.sin(a) * r * f);
-            dot.scale.set((1 + f * 1.8) / CIRCLE_RADIUS);
-            dot.tint = k % 3 === 0 ? 0xffffff : tier > 0 ? OVER_TIER_COLORS[tier] : color;
-            dot.alpha = fade * (0.35 + f * 0.6);
-            dot.blendMode = 'add';
-          }
-        const hole = pool.next(this.tex('disc'));
-        hole.position.set(shot.x, shot.y);
-        hole.scale.set((r * 0.26 + Math.sin(this.clock * 12) * 0.6) / CIRCLE_RADIUS);
-        hole.tint = 0x07040d;
-        hole.alpha = 0.9 * fade;
-        const rim = pool.next(this.tex('ring'));
-        rim.position.copyFrom(hole.position);
-        rim.scale.copyFrom(hole.scale);
-        rim.tint = this.weaponIds[shot.weapon] === 'eventhorizon' ? 0xffe0f0 : color;
-        rim.alpha = fade;
-        rim.blendMode = 'add';
+        const half = r + 16;
+        const fade = Math.min(1, shot.life * 2.2 + 0.25) * this.yieldTo(shot.x, shot.y, r);
+        const options = {
+          radius: r,
+          color,
+          accent: tier > 0 ? OVER_TIER_COLORS[tier] : 0xffffff,
+          arms: 3 + tier,
+          angle: shot.angle,
+          fade,
+          collapse: Math.max(0, 1 - shot.life / 0.3),
+          seed: Math.floor(shot.sx) & 0xffff,
+        };
+        this.drawPixelfx(pool, this.pixelfx.hole, shot.x, shot.y, [half * 2, half * 2, half, half], (p) => drawBlackHole(p, this.clock, options));
         return;
       }
       case 'bomb': {
@@ -1890,7 +1826,13 @@ export class Renderer {
         } else {
           const id = this.weaponIds[shot.weapon];
           if (id === 'vento' || id === 'galedance') this.drawGust(pool, shot, s, t, id === 'galedance');
-          else this.drawLash(pool, shot, s, t, id === 'galewhip');
+          else {
+            const [body, hot, tip] = id === 'galewhip' ? [0x7a0c20, 0xff2f4a, 0xffc0c8] : [0x6e2c12, 0xff7a24, 0xffe08a];
+            const options = { reach: shot.radius, body, hot, tip, seed: Math.floor(shot.x * 7 + shot.y * 3) & 0xffff };
+            const half = shot.radius / 2 + 16;
+            s.visible = false;
+            this.drawPixelfx(pool, this.pixelfx.lash, shot.x, shot.y, [half * 2, 64, half, 32], (p) => drawLashSlash(p, t, options), Math.cos(shot.angle) < 0);
+          }
           return;
         }
         return;
@@ -2028,6 +1970,15 @@ export class Renderer {
         return;
       }
       case 'ray': {
+        const id = this.weaponIds[shot.weapon];
+        if ((id === 'storm' || id === 'tempest') && shot.radius === 2.5) {
+          // Rayo del cielo (pixelfx): el origen del dibujo es el punto de impacto.
+          const t = 1 - Math.max(0, shot.life) / shot.total;
+          const height = shot.ty - shot.y;
+          const options = { height, topDx: shot.x - shot.tx, color: shot.color ?? 0xbfe8ff, seed: Math.floor(shot.sx * 3) & 0xffff, reach: 24 };
+          this.drawPixelfx(pool, this.pixelfx.bolt, shot.tx, shot.ty, [88, height + 48, 44, height + 8], (p) => drawLightningStrike(p, t, options));
+          return;
+        }
         // Haz o rayo: halo del color del arma y núcleo blanco que se estrechan al apagarse; los rayos finos, quebrados.
         const t = Math.max(0, shot.life) / shot.total;
         const color = shot.color ?? 0xffffff;
@@ -2781,7 +2732,7 @@ export class Renderer {
 
   destroy() {
     this.insetProbe.remove();
-    this.pixelfx.destroy();
+    for (const canvas of Object.values(this.pixelfx)) canvas.destroy();
     this.app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });
   }
 }

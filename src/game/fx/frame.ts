@@ -1,8 +1,8 @@
 import type { Frame } from './pixelfx/painter.js';
 
 /** Lienzo de píxeles de pixelfx: `color` guarda píxeles opacos y `light` un brillo aditivo; `composite` los junta. */
-export function createFrame(size: number): Frame {
-  return { w: size, h: size, ox: 0, oy: 0, color: new Uint32Array(size * size), light: new Uint32Array(size * size) };
+export function createFrame(w: number, h: number = w): Frame {
+  return { w, h, ox: 0, oy: 0, color: new Uint32Array(w * h), light: new Uint32Array(w * h) };
 }
 
 export function clearFrame(f: Frame) {

@@ -23,6 +23,7 @@ export class Painter {
   px(x: number, y: number, c: number): void;
   rect(x: number, y: number, w: number, h: number, c: number, a?: number): void;
   line(x0: number, y0: number, x1: number, y1: number, c: number | ((u: number) => number), a?: number): void;
+  beam(x0: number, y0: number, x1: number, y1: number, width: number, c: number | ((u: number, v: number) => number), a?: number): void;
   circle(cx: number, cy: number, r: number, c: number | ((d: number) => number), a?: number): void;
   ring(cx: number, cy: number, r: number, w: number, c: number, a?: number): void;
   shade(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, out: ShadeOut) => number | void): void;

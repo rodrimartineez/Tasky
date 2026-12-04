@@ -1,5 +1,6 @@
 import { clamp, ease, noise2, rand, smooth, TAU } from './pixelfx/math.js';
 import { mix, rgb, WHITE } from './pixelfx/color.js';
+import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
@@ -23,7 +24,7 @@ const STONE_DARK = rgb(0x2e, 0x22, 0x20);
 
 export function drawSeismicWave(p: Painter, u: number, o: SeismicOptions) {
   const { reach, seed } = o;
-  const base = rgb((o.color >> 16) & 255, (o.color >> 8) & 255, o.color & 255);
+  const base = fromPixi(o.color);
   const hot = mix(base, WHITE, 0.55);
   const dark = mix(base, STONE_DARK, 0.8);
   const r = Math.max(4, reach * ease.outQuad(clamp(u)));

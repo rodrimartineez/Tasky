@@ -295,7 +295,7 @@ const lightning: Fire = (w, ws, index, n) => {
     const x = t.x;
     const y = t.y;
     for (let k = 0; k < strikes; k++) {
-      ray(w, index, x + (rand(w) - 0.5) * 24, y - 160, x, y, 2.5, tint(ws, 0xbfe8ff), 0.18);
+      ray(w, index, x + (rand(w) - 0.5) * 24, y - 160, x, y, 2.5, tint(ws, 0xbfe8ff), 0.3);
       blast(w, x, y, ws.stats.area * player.stats.area, ws.stats.damage, index, 0, tint(ws, 0xbfe8ff), 0.6);
     }
     if (ws.id !== 'tempest') continue;
