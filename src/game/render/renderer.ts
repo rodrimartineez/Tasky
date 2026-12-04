@@ -16,6 +16,7 @@ import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawFury, drawSurge, surgeHeight } from '../fx/surge';
 import { drawBossBeam, drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
@@ -128,6 +129,7 @@ interface Surge {
   life: number;
 }
 const SURGE_LIFE = 0.7;
+const SURGE_FRAMES = 14;
 
 /** Color del brillo de cada familia de armas (ARTE_GUIA.md). */
 const FAMILY_GLOW: Record<string, number> = { fire: 0xff8a3a, lightning: 0x9fe6ff, arcane: 0xb58cff, poison: 0x9be06a, steel: 0xe8eeff };
@@ -224,7 +226,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -1210,14 +1212,12 @@ export class Renderer {
 
     this.actors.begin();
     if (FURY_ACTIVE(w) && dying === null) {
-      for (let k = 0; k < 2; k++) {
-        const flame = this.actors.next(this.tex('disc'));
-        flame.position.set(p.x, p.y - 2);
-        flame.scale.set((14 + k * 6 + Math.sin(this.clock * 14 + k) * 2) / CIRCLE_RADIUS);
-        flame.tint = k ? 0xff7a2e : 0xffd25a;
-        flame.alpha = k ? 0.3 : 0.4;
-        flame.blendMode = 'add';
-      }
+      // Aura de fuego (pixelfx): ciclo precalculado de lenguas, brasas y resplandor.
+      const frame = Math.floor(this.clock * 12) % 8;
+      const painted = this.pixelfx.surge.bake(`fury:${frame}`, 64, 64, 32, 36, (q) => drawFury(q, frame / 8, { seed: 3 }));
+      const aura = this.actors.next(painted.texture);
+      aura.anchor.set(painted.anchorX, painted.anchorY);
+      aura.position.set(p.x, p.y - 2);
     }
     // Las partidas guardadas antes de existir los demás personajes no traen sprite: usan el del héroe base.
     const sprite = w.config.sprite ?? 'hero';
@@ -1536,27 +1536,17 @@ export class Renderer {
   private drawSurges(pool: Pool) {
     const { x: px, y: py } = this.heroAt;
     for (const s of this.surges) {
+      // Columna irregular (pixelfx), precalculada por potencia, color y fotograma de su vida.
       const t = 1 - s.life / SURGE_LIFE;
-      const fade = (1 - t) ** 1.5;
-      const width = (3 + s.power * 3) * (1 - t * 0.5);
-      for (const [w, tint, alpha] of [
-        [width * 2.4, s.color, 0.3],
-        [width, s.color, 0.6],
-        [width * 0.35, 0xffffff, 0.9],
-      ] as const) {
-        const beam = pool.next(this.tex('px'));
-        beam.position.set(px, py - 60);
-        beam.scale.set(w, 64 + s.power * 10);
-        beam.tint = tint;
-        beam.alpha = alpha * fade;
-        beam.blendMode = 'add';
-      }
-      const base = pool.next(this.tex('disc'));
-      base.position.set(px, py + 4);
-      base.scale.set(((14 + s.power * 8) * (0.6 + t)) / CIRCLE_RADIUS, ((5 + s.power * 3) * (0.6 + t)) / CIRCLE_RADIUS);
-      base.tint = s.color;
-      base.alpha = 0.6 * fade;
-      base.blendMode = 'add';
+      const power = Math.min(3, Math.max(1, Math.round(s.power)));
+      const H = surgeHeight(power);
+      const frame = Math.min(SURGE_FRAMES - 1, Math.floor(clampUnit(t) * SURGE_FRAMES));
+      const painted = this.pixelfx.surge.bake(`${power}:${s.color}:${frame}`, 72, H + 28, 36, H + 18, (p) =>
+        drawSurge(p, (frame + 0.5) / SURGE_FRAMES, { color: s.color, power, seed: 5 + power }),
+      );
+      const column = pool.next(painted.texture);
+      column.anchor.set(painted.anchorX, painted.anchorY);
+      column.position.set(px, py + 2);
     }
   }
 
