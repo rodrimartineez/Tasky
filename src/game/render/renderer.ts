@@ -169,9 +169,9 @@ interface Bolt {
 const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
 /** Duración de la bola de fuego de una explosión de fuego. */
-const FIRE_LIFE = 0.32;
+const FIRE_LIFE = 0.45;
 /** Fotogramas con que se precalcula esa bola de fuego. */
-const FIRE_FRAMES = 7;
+const FIRE_FRAMES = 9;
 /** Duración de la animación de resurrección (algo mayor que la pausa de la simulación). */
 const REVIVE_ANIM = 1.1;
 const BOLT_LIFE = 0.24;
@@ -1781,6 +1781,20 @@ export class Renderer {
       case 'cloud': {
         // Charco de zona (pixelfx): reflejos que derivan, ondas y motas que suben.
         const kind: PoolKind = shot.sprite === 'x_bubble' ? 'bubble' : shot.sprite === 'x_magma' ? 'magma' : 'water';
+        if (kind === 'magma') {
+          // Sendero de lava: cada tramo se pinta una vez por tamaño y fotograma y se reutiliza; se va apagando poco a poco.
+          const radius = Math.max(8, Math.round(shot.radius / 3) * 3);
+          const half = radius + 16;
+          const frame = Math.floor(this.clock * 6) % 8;
+          const painted = this.pixelfx.pool.bake(`magma:${radius}:${shot.color}:${frame}`, half * 2, half * 2, half, half, (p) =>
+            drawGroundPool(p, frame / 2, { radius, color: shot.color ?? 0xff5a1f, kind, fade: 1, seed: 7 }),
+          );
+          const sprite = pool.next(painted.texture);
+          sprite.anchor.set(painted.anchorX, painted.anchorY);
+          sprite.position.set(shot.x, shot.y);
+          sprite.alpha = Math.min(1, shot.life / 1.4) * this.yieldTo(shot.x, shot.y, shot.radius);
+          return;
+        }
         const half = shot.radius + 16;
         const options = {
           radius: shot.radius,
@@ -2451,7 +2465,7 @@ export class Renderer {
       ring.life -= dt;
       if (ring.fire) {
         // Las explosiones de fuego son muchas: cada fotograma de cada tamaño se pinta una vez y se reutiliza.
-        const radius = Math.min(16, Math.max(8, Math.round((ring.radius * 0.3) / 4) * 4));
+        const radius = Math.max(12, Math.round(ring.radius / 6) * 6);
         const half = Math.ceil(radius * 1.4) + 8;
         const frame = Math.min(FIRE_FRAMES - 1, Math.floor(clampUnit(1 - ring.life / FIRE_LIFE) * FIRE_FRAMES));
         const variant = Math.floor(ring.x * 5 + ring.y * 3) & 1;
