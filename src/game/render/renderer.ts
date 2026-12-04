@@ -16,6 +16,8 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawSoul } from '../fx/soul';
+import { drawCrystalArc } from '../fx/crystalArc';
 import { drawSparkBolt } from '../fx/sparkBolt';
 import { drawStinger } from '../fx/stinger';
 import { drawFireBurst } from '../fx/fireBurst';
@@ -207,7 +209,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -697,29 +699,13 @@ export class Renderer {
       d.alpha = alpha;
       if (add) d.blendMode = 'add';
     };
-    const eyes = (x: number, y: number, gap: number, tint: number, add = false) => {
-      for (const side of [-1, 1]) {
-        const eye = pool.next(this.tex('px'));
-        eye.position.set(x + side * gap, y);
-        eye.scale.set(0.9, 1.3);
-        eye.tint = tint;
-        if (add) eye.blendMode = 'add';
-      }
-    };
     const t = this.clock;
     if (shot.total === 2) {
       // Espectro aliado: aparece y se desvanece parpadeando al final.
       const fade = Math.min(1, shot.life * 1.5, 0.3 + (WRAITH.phantomLife - shot.life) * 4) * (shot.life < 0.8 && Math.sin(t * 30) > 0 ? 0.5 : 1);
       const bob = Math.sin(t * 5 + shot.x) * 1.5;
-      const x = shot.x;
-      const y = shot.y + bob - 4;
       disc(shot.x, shot.y, shot.radius * 1.5, color, 0.12 * fade, true);
-      disc(x, y, 11, color, 0.3 * fade, true);
-      disc(x, y - 3, 5.5, 0xf3ecff, 0.85 * fade);
-      for (const [dx, dy, size] of [[-3.5, 2, 4.5], [3.5, 2, 4.5], [0, 3, 6]]) disc(x + dx, y + dy, size, 0xf3ecff, 0.8 * fade);
-      for (let k = -2; k <= 2; k++) disc(x + k * 2.6, y + 7 + Math.sin(t * 9 + k * 1.7) * 1.4, 2.4 - Math.abs(k) * 0.3, color, 0.75 * fade);
-      eyes(x, y - 3, 2.1, 0x7ff6ff, true);
-      if (Math.random() < 0.15) this.spark(x, y + 6, (Math.random() - 0.5) * 12, 14, 0.5, color, { size: 1.2, drag: 2 });
+      this.drawSoulSprite(pool, shot.x, shot.y + bob - 4, color, true, 0, fade);
       return;
     }
     const haunting = shot.total === 1;
@@ -738,16 +724,20 @@ export class Renderer {
       this.segment(pool, x, y + 3, shot.tx + Math.sin(t * 20) * 1.2, shot.ty, 1, color, 0.55, true);
       if (Math.random() < 0.1) this.spark(shot.tx, shot.ty - 6, (Math.random() - 0.5) * 20, -22, 0.35, 0xffffff, { size: 0.9, drag: 2 });
     }
-    // Cola: cuatro bolas que se afinan; al volar va tras el ánima y al poseer sube retorciéndose.
+    // Cola ondulante: al volar va tras el ánima y al poseer sube retorciéndose.
     const away = haunting ? -Math.PI / 2 : Math.atan2(shot.ty - shot.y, shot.tx - shot.x) + Math.PI;
-    for (let k = 4; k >= 1; k--) {
-      const wob = Math.sin(t * 12 - k * 1.3) * 2.2;
-      const dist = k * 3.4;
-      disc(x + Math.cos(away) * dist - Math.sin(away) * wob, y + Math.sin(away) * dist + Math.cos(away) * wob, 4.6 - k * 0.85, color, (0.65 - k * 0.1) * (haunting ? 1 : 0.9), true);
-    }
-    disc(x, y, 10, color, 0.32, true);
-    disc(x, y, 5, 0xf3f8ff, 1);
-    eyes(x, y - 0.5, 1.7, 0x1b1d3c);
+    this.drawSoulSprite(pool, x, y, color, false, away + Math.PI, 1);
+  }
+
+  /** Ánima o espectro de pixelfx: ocho fotogramas precalculados por color y tipo. */
+  private drawSoulSprite(pool: Pool, x: number, y: number, color: number, ghost: boolean, rotation: number, alpha: number) {
+    const frame = Math.floor(this.clock * 10) % 8;
+    const painted = this.pixelfx.proj.bake(`soul:${color}:${ghost}:${frame}`, 44, 40, 22, 20, (p) => drawSoul(p, frame / 8, { color, ghost }));
+    const s = pool.next(painted.texture);
+    s.anchor.set(painted.anchorX, painted.anchorY);
+    s.position.set(x, y);
+    s.rotation = rotation;
+    s.alpha = alpha;
   }
 
   /**
@@ -1918,7 +1908,7 @@ export class Renderer {
       }
       case 'mirror': {
         if (this.weaponIds[shot.weapon] === 'ricochet') {
-          this.drawAegis(pool, shot);
+          this.drawCrystal(pool, shot, shot.color ?? 0xbfe8ff, 0.75, Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2), false);
           return;
         }
         // Espejo: arco de cristal alrededor del jugador con un brillo que lo recorre.
@@ -1926,24 +1916,7 @@ export class Renderer {
         // Un prisma del Bastión que se está recargando (`ty` > 0) se ve apagado: por ahí pasan los disparos.
         const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2) * (shot.ty > 0 ? 0.3 : 1);
         const arc = this.weaponIds[shot.weapon] === 'luckyblades' ? MIRROR.bastionArc : MIRROR.arc;
-        const parts = 6;
-        const shine = (this.clock * 1.5 + shot.sx) % 1;
-        for (let k = 0; k < parts; k++) {
-          const a = shot.angle + (k / (parts - 1) - 0.5) * arc;
-          const seg = pool.next(this.tex('px'));
-          seg.position.set(this.heroAt.x + Math.cos(a) * shot.orbitR, this.heroAt.y + Math.sin(a) * shot.orbitR);
-          seg.rotation = a + Math.PI / 2;
-          seg.scale.set((shot.orbitR * arc) / (parts - 1) / 2 + 0.8, 2);
-          seg.tint = Math.abs(k / (parts - 1) - shine) < 0.18 ? 0xffffff : color;
-          seg.alpha = 0.9 * fade;
-          const glow = pool.next(this.tex('px'));
-          glow.position.copyFrom(seg.position);
-          glow.rotation = seg.rotation;
-          glow.scale.set(seg.scale.x, 4.5);
-          glow.tint = color;
-          glow.alpha = 0.25 * fade;
-          glow.blendMode = 'add';
-        }
+        this.drawCrystal(pool, shot, color, arc, fade, true);
         return;
       }
       case 'critter': {
@@ -2372,64 +2345,12 @@ export class Renderer {
     if (Math.random() < 0.3) this.spark(shot.x, shot.y - 4, (Math.random() - 0.5) * 10, -18, 0.8, 0x5a5048, { size: 3, drag: 1, grav: -6 });
   }
 
-  /** Égida Espejo: espejo curvo de cristal con marco oscuro, reflejo interior, destello que lo recorre y puntas que brillan. */
-  private drawAegis(pool: Pool, shot: Projectile) {
-    const color = shot.color ?? 0xbfe8ff;
-    const fade = Math.min(1, shot.life / 0.2) * Math.min(1, (shot.total - shot.life) / 0.1 + 0.2);
-    const arc = 0.75;
-    const parts = 9;
-    const { x: hx, y: hy } = this.heroAt;
+  /** Égida Espejo y prismas del Bastión: arco de cristal de pixelfx alrededor del jugador. */
+  private drawCrystal(pool: Pool, shot: Projectile, color: number, arc: number, fade: number, prism: boolean) {
     const R = shot.orbitR;
-    const at = (k: number, r: number) => {
-      const a = shot.angle + (k / (parts - 1) - 0.5) * arc;
-      return { a, x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r };
-    };
-    const halo = pool.next(this.tex('disc'));
-    const mid = at((parts - 1) / 2, R);
-    halo.position.set(mid.x, mid.y);
-    halo.scale.set((R * arc * 0.6) / CIRCLE_RADIUS);
-    halo.tint = color;
-    halo.alpha = 0.16 * fade;
-    halo.blendMode = 'add';
-    const len = (R * arc) / (parts - 1) / 2 + 0.7;
-    for (const [r, width, tint, alpha, add] of [
-      [R, 3.4, 0x16223a, 0.85, false],
-      [R, 2.2, color, 0.9, false],
-      [R - 1, 0.7, 0xffffff, 0.85, true],
-    ] as const) {
-      for (let k = 0; k < parts; k++) {
-        const p = at(k, r);
-        const seg = pool.next(this.tex('px'));
-        seg.position.set(p.x, p.y);
-        seg.rotation = p.a + Math.PI / 2;
-        seg.scale.set(len, width / 2);
-        seg.tint = tint;
-        seg.alpha = alpha * fade;
-        if (add) seg.blendMode = 'add';
-      }
-    }
-    // Destello que recorre el cristal.
-    const shine = ((this.clock * 1.2 + shot.sx) % 1.4) / 1.4;
-    const g = at(shine * (parts - 1), R);
-    const glint = pool.next(this.tex('disc'));
-    glint.position.set(g.x, g.y);
-    glint.scale.set(3.2 / CIRCLE_RADIUS);
-    glint.tint = 0xffffff;
-    glint.alpha = 0.9 * fade;
-    glint.blendMode = 'add';
-    // Puntas: estrellitas que laten.
-    for (const k of [0, parts - 1]) {
-      const p = at(k, R);
-      for (const rot of [0, Math.PI / 2]) {
-        const star = pool.next(this.tex('px'));
-        star.position.set(p.x, p.y);
-        star.rotation = rot + Math.PI / 4;
-        star.scale.set(1.6 + Math.sin(this.clock * 8 + k) * 0.5, 0.35);
-        star.tint = 0xffffff;
-        star.alpha = fade;
-        star.blendMode = 'add';
-      }
-    }
+    const half = Math.ceil(R) + 14;
+    const options = { radius: R, angle: shot.angle, arc, color, fade, prism, seed: Math.floor(shot.sx * 10) & 0xff };
+    this.drawPixelfx(pool, this.pixelfx.crystal, this.heroAt.x, this.heroAt.y, [half * 2, half * 2, half, half], (p) => drawCrystalArc(p, this.clock, options));
   }
 
   /** Llamas de Hechizografía: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */

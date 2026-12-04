@@ -12,6 +12,8 @@ import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
+import { drawSoul } from './soul';
+import { drawCrystalArc } from './crystalArc';
 import { drawLightningStrike } from './lightningStrike';
 
 const SIZE = 200;
@@ -28,6 +30,9 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   orbe: (p, u) => drawSparkBolt(p, u, { color: 0x9fd8ff, star: false, seed: 1 }),
   estrella: (p, u) => drawSparkBolt(p, u, { color: 0xfff0a0, star: true, seed: 1 }),
   aguijón: (p, u) => drawStinger(p, u, { color: 0xf5a623, swarm: true }),
+  cristal: (p, u) => drawCrystalArc(p, u * 2, { radius: 50, angle: -0.5, arc: 0.75, color: 0xbfe8ff, fade: 1, prism: true, seed: 1 }),
+  ánima: (p, u) => drawSoul(p, u, { color: 0x9fc4ff, ghost: false }),
+  espectro: (p, u) => drawSoul(p, u, { color: 0x9fc4ff, ghost: true }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };
