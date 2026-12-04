@@ -45,8 +45,8 @@ export function drawAura(p: Painter, time: number, o: AuraOptions) {
     const k = evolved ? Math.pow(swirl, 2) * 0.9 * (0.5 + grain) * (0.4 + 0.6 * q) : Math.pow(swirl, 3) * (0.6 + grain * 0.7);
     out.c = k > 0.45 ? hot : base;
     if (!evolved) out.c = mix(0xff101810, out.c, Math.pow(q, 0.8));
-    if (!evolved) out.a = Math.max(out.a, 0.55 * (1 - q));
     out.a = clamp(evolved ? k * 0.55 + 0.05 + q * 0.08 : k * 0.8 + 0.05 + q * q * 0.2);
+    if (!evolved) out.a = Math.max(out.a, 0.55 * (1 - q));
   });
 
   // Cuentas que giran por el borde.
