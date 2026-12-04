@@ -10,6 +10,8 @@ import { drawFlameRing } from './flameRing';
 import { drawGroundPool } from './groundPool';
 import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
+import { drawSparkBolt } from './sparkBolt';
+import { drawStinger } from './stinger';
 import { drawLightningStrike } from './lightningStrike';
 
 const SIZE = 200;
@@ -23,6 +25,9 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   anillo: (p, u) => drawFlameRing(p, u, { radius: 50, thickness: 12, color: 0xff6a2a, seed: 1, time: u * 2 }),
   aura: (p, u) => drawAura(p, u * 3, { radius: 40, color: 0xdff0b0, evolved: true, seed: 2 }),
   haz: (p, u) => drawManaBeam(p, u * 3, { halfWidth: 12, halfHeight: 80, evolved: true, fade: 1, seed: 3 }),
+  orbe: (p, u) => drawSparkBolt(p, u, { color: 0x9fd8ff, star: false, seed: 1 }),
+  estrella: (p, u) => drawSparkBolt(p, u, { color: 0xfff0a0, star: true, seed: 1 }),
+  aguijón: (p, u) => drawStinger(p, u, { color: 0xf5a623, swarm: true }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };

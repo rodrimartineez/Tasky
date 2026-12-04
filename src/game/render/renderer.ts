@@ -16,6 +16,8 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawSparkBolt } from '../fx/sparkBolt';
+import { drawStinger } from '../fx/stinger';
 import { drawFireBurst } from '../fx/fireBurst';
 import { drawGroundPool, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
@@ -205,7 +207,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -1838,7 +1840,12 @@ export class Renderer {
         // Colmena: deja un rastro de motas que dibuja la curva con la que persigue a su presa.
         if (shot.total === 1 && this.weaponIds[shot.weapon] === 'dawnlance' && Math.random() < 0.6)
           this.spark(shot.x, shot.y, 0, 0, 0.3, 0xffd24a, { size: 0.8 });
-        const s = pool.next(this.tex(shot.sprite));
+        const swarm = this.weaponIds[shot.weapon] === 'dawnlance';
+        const color = swarm ? 0xffd24a : 0xf5a623;
+        const frame = Math.floor(this.clock * 14) % 6;
+        const painted = this.pixelfx.proj.bake(`sting:${color}:${frame}`, 36, 24, 24, 12, (p) => drawStinger(p, frame / 6, { color, swarm }));
+        const s = pool.next(painted.texture);
+        s.anchor.set(painted.anchorX, painted.anchorY);
         s.position.set(shot.x, shot.y);
         s.rotation = shot.angle;
         return;
@@ -2112,6 +2119,18 @@ export class Renderer {
         return;
       }
       default: {
+        const wandId = this.weaponIds[shot.weapon];
+        if (shot.kind === 'bolt' && (wandId === 'spark' || wandId === 'constellation')) {
+          const star = wandId === 'constellation';
+          const color = shot.color ?? 0x9fd8ff;
+          const frame = Math.floor(this.clock * 12 + shot.sx * 0.1) % 8;
+          const painted = this.pixelfx.proj.bake(`wand:${color}:${star}:${frame}`, 40, 28, 28, 14, (p) => drawSparkBolt(p, frame / 8, { color, star, seed: 1 }));
+          const w = pool.next(painted.texture);
+          w.anchor.set(painted.anchorX, painted.anchorY);
+          w.position.set(shot.x, shot.y);
+          w.rotation = shot.angle;
+          return;
+        }
         if (shot.kind === 'bolt' || shot.kind === 'lance')
           this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, shot.kind === 'bolt' ? 4 : 8);
         if (shot.kind === 'orbit' && this.weaponIds[shot.weapon] === 'eclipse') this.drawRiteBook(pool, shot);
