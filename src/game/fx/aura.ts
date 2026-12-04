@@ -24,22 +24,27 @@ export function drawAura(p: Painter, time: number, o: AuraOptions) {
   const E = Math.ceil(r + 3);
 
   p.shade(-E, -E, E, E, (x, y, out) => {
-    const d = Math.hypot(x, y);
+    const wobble = (noise2(Math.atan2(y, x) * 3 + seed, time * 0.7, seed) - 0.5) * 3;
+    const d = Math.hypot(x, y) - wobble;
     if (d > r) return;
     const q = d / r;
-    if (q > 0.965) {
-      out.c = q > 0.985 ? hot : base;
-      out.a = 0.9;
-      out.l = base;
-      out.k = 0.2;
+    const ang = Math.atan2(y, x);
+    // Borde discontinuo: tramos brillantes que giran, con huecos.
+    if (q > 0.95) {
+      const dash = 0.5 + 0.5 * Math.sin(ang * (evolved ? 18 : 10) - time * (evolved ? 1.6 : 1.1));
+      if (evolved || dash > 0.35) {
+        out.c = q > 0.985 ? hot : base;
+        out.a = evolved ? 0.9 : 0.55 + dash * 0.45;
+        out.l = base;
+        out.k = 0.2;
+      }
       return;
     }
-    const ang = Math.atan2(y, x);
-    const swirl = 0.5 + 0.5 * Math.cos(ang * 3 - q * 5 + time * (evolved ? 1.8 : 0.9));
+    const swirl = 0.5 + 0.5 * Math.cos(ang * 3 - 4 * Math.log(1 + d / 5) - time * (evolved ? 1.8 : 1.3));
     const grain = noise2(x * 0.2 + time * 0.6, y * 0.2, seed);
-    const k = (evolved ? Math.pow(swirl, 2) * 0.9 : swirl * 0.45) * (0.5 + grain) * (0.4 + 0.6 * q);
-    out.c = k > 0.5 ? hot : base;
-    out.a = clamp(k * 0.55 + 0.05 + q * 0.08);
+    const k = evolved ? Math.pow(swirl, 2) * 0.9 * (0.5 + grain) * (0.4 + 0.6 * q) : Math.pow(swirl, 3) * (0.6 + grain * 0.7);
+    out.c = k > 0.45 ? hot : base;
+    out.a = clamp(evolved ? k * 0.55 + 0.05 + q * 0.08 : k * 0.8 + 0.05 + q * q * 0.2);
   });
 
   // Cuentas que giran por el borde.
@@ -57,13 +62,21 @@ export function drawAura(p: Painter, time: number, o: AuraOptions) {
         p.circle(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, Math.max(0.6, 2 - t * 0.3), t === 0 ? WHITE : hot, 0.95 - t * 0.14);
       }
   } else {
-    // Esporas que suben.
-    for (let i = 0; i < 9; i++) {
-      const rise = (time * 0.5 + i * 0.11 + rand(seed, i)) % 1;
+    // Anillo interior de puntos que gira al revés, y esporas grandes que suben con su brillo.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU - time * 0.9;
+      p.dot(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, i % 3 === 0 ? WHITE : hot, 0.7);
+    }
+    for (let i = 0; i < 12; i++) {
+      const rise = (time * 0.45 + i * 0.083 + rand(seed, i)) % 1;
       const a = rand(seed, i, 1) * TAU;
-      const d = r * 0.8 * Math.sqrt(rand(seed, i, 2));
-      p.dot(Math.cos(a) * d, Math.sin(a) * d - rise * 10, i % 2 ? hot : base, Math.sin(Math.PI * rise));
+      const d = r * 0.85 * Math.sqrt(rand(seed, i, 2));
+      const x = Math.cos(a) * d + Math.sin(time * 2 + i) * 2;
+      const y = Math.sin(a) * d - rise * 14;
+      const fadeSpore = Math.sin(Math.PI * rise);
+      p.rect(x - 1, y - 1, 2, 2, i % 2 ? hot : WHITE, fadeSpore);
+      p.glow(x, y, 5, base, 0.4 * fadeSpore);
     }
   }
-  p.glow(0, 0, r, base, evolved ? 0.22 : 0.12);
+  p.glow(0, 0, r, base, evolved ? 0.22 : 0.2);
 }

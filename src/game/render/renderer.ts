@@ -476,9 +476,11 @@ export class Renderer {
           }
         }
       } else if (f.type === 'ring') {
+        // Los granos de la mecha caen casi encima unos de otros: solo se dibuja la primera llamarada de cada zona.
+        if (f.fire && this.rings.some((r) => r.fire && r.life > FIRE_LIFE * 0.55 && Math.hypot(r.x - f.x, r.y - f.y) < f.radius * 1.4)) continue;
         this.rings.push({ x: f.x, y: f.y, radius: f.radius, life: f.fire ? FIRE_LIFE : RING_LIFE, color: f.color, fire: f.fire });
         // Explosiones grandes: lluvia de chispas hacia fuera.
-        if (f.radius >= 24) {
+        if (f.radius >= 24 && !f.fire) {
           const n = Math.min(16, Math.round(f.radius / 5));
           for (let i = 0; i < n; i++) {
             const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;

@@ -34,45 +34,44 @@ export function drawBlackHole(p: Painter, time: number, o: BlackHoleOptions) {
   const core = r * 0.26;
   const E = Math.ceil(r + 2);
 
-  // Disco: brazos en espiral que giran (más rápido hacia dentro) sobre un velo oscuro.
+  // Brazos en espiral logarítmica que salen del núcleo y giran hacia fuera; entre ellos casi no hay nada.
+  const twist = 4.4;
+  const spin = time * 2.2;
   p.shade(-E, -E, E, E, (x, y, out) => {
     const d = Math.hypot(x, y);
     if (d > r || d < core) return;
     const q = d / r;
-    const a = Math.atan2(y, x) + angle - time * (1.2 + 2.6 * (1 - q));
-    const arm = Math.pow(0.5 + 0.5 * Math.cos(a * arms - q * 6), 2.2);
+    const phase = Math.atan2(y, x) * arms - twist * Math.log(1 + d / 4) - spin - angle * arms;
+    const arm = Math.pow(0.5 + 0.5 * Math.cos(phase), 4);
     const grain = noise2(x * 0.4, y * 0.4, seed);
-    const k = arm * (0.45 + 0.65 * (1 - q)) * (0.85 + grain * 0.4);
-    if (k < 0.18) {
+    const k = arm * (0.45 + 0.8 * Math.pow(1 - q, 0.7)) * (0.8 + grain * 0.4);
+    if (k < 0.16) {
       out.c = deep;
-      out.a = 0.35 * (1 - q * 0.5);
+      out.a = 0.1 * (1 - q);
       return;
     }
-    out.c = k > 0.8 ? hot : k > 0.5 ? base : mix(base, fromPixi(VOID), 0.4);
-    out.a = clamp(k * 1.2);
+    out.c = k > 0.75 ? hot : k > 0.42 ? base : mix(base, fromPixi(VOID), 0.4);
+    out.a = clamp(k * 1.3);
     out.l = base;
     out.k = k * 0.25;
   });
 
-  // Borde exterior: tramos que giran.
-  const dashes = 18;
+  // Borde exterior: tramos tenues que giran.
+  const dashes = 12;
   for (let i = 0; i < dashes; i++) {
     const a = (i / dashes) * TAU + time * 0.8;
-    p.line(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r, i % 3 ? base : WHITE, 0.9);
+    p.line(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r, i % 3 ? base : WHITE, 0.55);
   }
 
-  // Materia que cae al centro, con rastro.
-  const motes = 8 + arms * 4;
+  // Estrellas que fluyen por los brazos, del centro hacia fuera.
+  const motes = 10 + arms * 5;
   for (let i = 0; i < motes; i++) {
-    const f = 1 - ((i / motes + time * 0.6 + rand(seed, i) * 0.3) % 1);
-    const a = angle + (i % arms) * (TAU / arms) + (1 - f) * 3.2 + rand(seed, i, 1);
-    const x = Math.cos(a) * r * f;
-    const y = Math.sin(a) * r * f;
-    if (r * f < core) continue;
+    const f = (time * 0.45 + i / motes + rand(seed, i) * 0.2) % 1;
+    const d = core + (r - core) * f;
+    const a = ((i % arms) * TAU + twist * Math.log(1 + d / 4) + spin + angle * arms) / arms;
     const c = i % 3 === 0 ? WHITE : i % 3 === 1 ? accent : hot;
-    p.dot(x, y, c, 0.5 + f * 0.5);
-    const b = a - 0.16;
-    p.dot(Math.cos(b) * r * f * 1.04, Math.sin(b) * r * f * 1.04, c, 0.4 * f);
+    p.dot(Math.cos(a) * d, Math.sin(a) * d, c, 1 - f * 0.5);
+    p.dot(Math.cos(a - 0.1) * d * 0.97, Math.sin(a - 0.1) * d * 0.97, c, 0.45 * (1 - f));
   }
 
   // Horizonte de sucesos: núcleo negro con un anillo de luz fino y su halo.

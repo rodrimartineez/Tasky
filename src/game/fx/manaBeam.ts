@@ -1,12 +1,12 @@
-import { clamp, noise2, rand } from './pixelfx/math.js';
+import { clamp, rand } from './pixelfx/math.js';
 import { mix, WHITE } from './pixelfx/color.js';
 import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Columna de luz de la Canción de Maná y el Himno Estelar, con el origen en su centro: haz que se afila en los
- * extremos y ondula, con hilos de energía que suben, bordes brillantes y notas que ascienden; la evolución, dorada,
- * trenza dos hebras y recibe polvo que fluye hacia el centro. Función pura del reloj `time` (s).
+ * Columna de la Canción de Maná y el Himno Estelar, con el origen en su centro: un hilo de luz que ondula y se afila en
+ * los extremos, cintas que se enroscan a su alrededor, un halo tenue, destellos en cruz que suben y, en la evolución
+ * (dorada), una tercera cinta y más destellos. Ligera y calada: nada de bloque macizo. Función pura de `time` (s).
  */
 
 export interface ManaBeamOptions {
@@ -24,51 +24,47 @@ export function drawManaBeam(p: Painter, time: number, o: ManaBeamOptions) {
   const base = fromPixi(evolved ? 0xffc86b : 0x8fb8ff);
   const hot = mix(base, WHITE, 0.6);
   p.fade = o.fade;
-  const W = Math.ceil(hw * 1.25) + 2;
+  const wave = Math.min(hw, 14);
 
-  p.shade(-W, -hh, W, hh, (x, y, out) => {
-    const t = (y + hh) / (2 * hh);
-    const taper = Math.pow(Math.sin(Math.PI * clamp(t)), 0.45);
-    const half = hw * (evolved ? 1.05 : 1) * taper * (1 + Math.sin(time * 9 + y * 0.1) * 0.13);
-    const dx = Math.abs(x);
-    if (dx > half) return;
-    const q = dx / (half + 0.001);
-    // Hilos que suben por dentro del haz.
-    const flow = noise2(x * 0.45, y * 0.06 + time * 3, seed);
-    const heat = (1 - q * 0.8) * (0.55 + flow * 0.8);
-    if (q > 0.88) {
-      out.c = hot;
-      out.a = 0.9 * taper;
-    } else {
-      out.c = heat > 0.85 ? WHITE : heat > 0.55 ? hot : base;
-      out.a = clamp((0.25 + heat * 0.9) * Math.min(1, taper * 1.4));
-    }
-    out.l = base;
-    out.k = 0.18 * heat * taper;
-  });
+  const taper = (y: number) => Math.pow(Math.sin(Math.PI * clamp((y + hh) / (2 * hh))), 0.6);
+  p.glowLine(0, -hh * 0.9, 0, hh * 0.9, wave * 1.3, base, 0.16);
 
-  if (evolved) {
-    // Dos hebras trenzadas a lo largo del haz y polvo dorado que fluye hacia el centro.
-    for (let y = -hh * 0.85; y < hh * 0.85; y += 2) {
-      const t = (y + hh) / (2 * hh);
-      const half = hw * Math.pow(Math.sin(Math.PI * t), 0.45);
-      for (const side of [-1, 1]) p.dot(Math.sin(time * 6 + y * 0.09) * half * 0.7 * side, y, WHITE, 0.8);
-    }
-    for (let i = 0; i < 14; i++) {
-      const phase = (time * 0.9 + i / 14) % 1;
-      const side = i % 2 ? 1 : -1;
-      const x = side * hw * 2.4 * (1 - phase);
-      const y = Math.sin(i * 12.9) * hh * 0.8;
-      p.line(x, y, x + side * (-3 - phase * 2), y, hot, Math.sin(Math.PI * phase));
+  // Hilo central: ondula y se afila en las puntas.
+  for (let y = -hh; y <= hh; y++) {
+    const t = taper(y);
+    const sway = Math.sin(time * 3.5 + y * 0.05) * wave * 0.25 * t;
+    const half = 0.6 + (evolved ? 1.9 : 1.5) * t;
+    for (let x = Math.floor(-half); x <= Math.ceil(half); x++) {
+      const edge = Math.abs(x) > half - 0.6;
+      p.dot(sway + x, y, edge ? base : Math.abs(x) < 0.7 ? WHITE : hot, t * (edge ? 0.7 : 1));
     }
   }
-  // Notas que suben por el haz.
-  const notes = evolved ? 7 : 4;
-  for (let i = 0; i < notes; i++) {
-    const rise = (time * 0.6 + i / notes + rand(seed, i) * 0.1) % 1;
-    const x = Math.sin(time * 3 + i * 1.7) * hw * 0.55;
-    const y = hh * 0.85 - rise * hh * 1.7;
-    p.rect(x - 1, y - 1, 2, 2, WHITE, Math.sin(Math.PI * rise));
-    p.glow(x, y, 6, base, 0.5 * Math.sin(Math.PI * rise));
+  // Cintas que se enroscan en torno al hilo (delante y detrás).
+  const ribbons = evolved ? 3 : 2;
+  for (let k = 0; k < ribbons; k++) {
+    const ph = (k / ribbons) * Math.PI * 2;
+    for (let y = -hh * 0.92; y <= hh * 0.92; y += 1) {
+      const t = taper(y);
+      const a = time * 2.6 + y * 0.07 + ph;
+      const front = Math.cos(a);
+      p.dot(Math.sin(a) * wave * 0.95 * t, y, front > 0 ? hot : base, t * (front > 0 ? 0.95 : 0.45));
+    }
   }
+  // Destellos en cruz que suben, con un poco de estela.
+  const sparks = evolved ? 9 : 5;
+  for (let i = 0; i < sparks; i++) {
+    const rise = (time * 0.55 + i / sparks + rand(seed, i) * 0.1) % 1;
+    const x = Math.sin(time * 2.4 + i * 1.9) * wave * 0.9;
+    const y = hh * 0.9 - rise * hh * 1.8;
+    const a = Math.sin(Math.PI * rise);
+    p.dot(x, y, WHITE, a);
+    p.dot(x - 1, y, hot, a * 0.8);
+    p.dot(x + 1, y, hot, a * 0.8);
+    p.dot(x, y - 1, hot, a * 0.8);
+    p.dot(x, y + 1, hot, a * 0.8);
+    p.dot(x, y + 3, base, a * 0.5);
+    p.glow(x, y, 6, base, 0.45 * a);
+  }
+  // Brillo en el centro, donde está el jugador.
+  p.glow(0, 0, wave * 2.2, base, 0.3);
 }
