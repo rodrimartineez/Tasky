@@ -13,7 +13,7 @@ import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
 import { drawFury, drawSurge } from './surge';
-import { drawBossBeam, drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from './threat';
+import { drawBossBeam, drawMeteorRock, drawShrineSeal, drawTelegraph } from './threat';
 import { drawShieldOrbit } from './shieldOrbit';
 import { drawSwordSweep } from './swordSweep';
 import { drawBullet } from './bullet';
@@ -54,7 +54,6 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   aviso: (p, u) => drawTelegraph(p, u, { radius: 30, color: 0xff3c2e }),
   roca: (p, u) => drawMeteorRock(p, u, { t: 0.5 }),
   sello: (p, u) => drawShrineSeal(p, u, { radius: 40 }),
-  orbe_enemigo: (p, u) => drawEnemyOrb(p, u),
   rayo_jefe: (p, u) => drawBossBeam(p, u, { length: 200, half: 8, color: 0xff3c2e, armed: true, u: 1, seed: 3 }),
   columna: (p, u) => drawSurge(p, u, { color: 0xffe08a, power: 3, seed: 8 }),
   furia: (p, u) => drawFury(p, u, { seed: 3 }),

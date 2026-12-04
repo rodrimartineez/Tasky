@@ -17,7 +17,7 @@ import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
 import { drawFury, drawSurge, surgeHeight } from '../fx/surge';
-import { drawBossBeam, drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
+import { drawBossBeam, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
 import { drawBullet } from '../fx/bullet';
@@ -2028,43 +2028,35 @@ export class Renderer {
    */
   private drawEnemyShot(shot: Projectile) {
     const pool = this.threats;
+    // Sombra oscura, halo rojo y estela sobre el sprite del proyectil (las flechas, con la estela más larga).
     const arrow = shot.sprite === 'x_arrow';
-    if (arrow) {
-      // Flechas: su sprite con sombra, halo y estela.
-      const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
-      const speed = Math.hypot(shot.vx, shot.vy) || 1;
-      const dx = shot.vx / speed;
-      const dy = shot.vy / speed;
-      const shade = pool.next(this.tex('disc'));
-      shade.position.set(shot.x, shot.y);
-      shade.scale.set(6.5 / CIRCLE_RADIUS);
-      shade.tint = 0x000000;
-      shade.alpha = 0.4;
-      const halo = pool.next(this.tex('disc'));
-      halo.position.set(shot.x, shot.y);
-      halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
-      halo.tint = 0xff3c4a;
-      halo.alpha = 0.4;
-      halo.blendMode = 'add';
-      const tail = pool.next(this.tex('px'));
-      tail.position.set(shot.x - dx * 9, shot.y - dy * 9);
-      tail.rotation = Math.atan2(shot.vy, shot.vx);
-      tail.scale.set(9, 1.2);
-      tail.tint = 0xff7a5a;
-      tail.alpha = 0.55;
-      tail.blendMode = 'add';
-      const sprite = pool.next(this.tex(shot.sprite));
-      sprite.position.set(shot.x, shot.y);
-      sprite.rotation = shot.angle;
-      sprite.scale.set(1.5);
-      return;
-    }
-    const frame = Math.floor(this.clock * 12 + shot.x * 0.1) % 4;
-    const painted = this.pixelfx.threat.bake(`shot:${frame}`, 40, 24, 28, 12, (p) => drawEnemyOrb(p, frame / 4));
-    const s = pool.next(painted.texture);
-    s.anchor.set(painted.anchorX, painted.anchorY);
-    s.position.set(shot.x, shot.y);
-    s.rotation = Math.atan2(shot.vy, shot.vx);
+    const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
+    const speed = Math.hypot(shot.vx, shot.vy) || 1;
+    const dx = shot.vx / speed;
+    const dy = shot.vy / speed;
+    const shade = pool.next(this.tex('disc'));
+    shade.position.set(shot.x, shot.y);
+    shade.scale.set(6.5 / CIRCLE_RADIUS);
+    shade.tint = 0x000000;
+    shade.alpha = 0.4;
+    const halo = pool.next(this.tex('disc'));
+    halo.position.set(shot.x, shot.y);
+    halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
+    halo.tint = 0xff3c4a;
+    halo.alpha = 0.4;
+    halo.blendMode = 'add';
+    const tail = pool.next(this.tex('px'));
+    const length = arrow ? 9 : 5;
+    tail.position.set(shot.x - dx * length, shot.y - dy * length);
+    tail.rotation = Math.atan2(shot.vy, shot.vx);
+    tail.scale.set(length, 1.2);
+    tail.tint = 0xff7a5a;
+    tail.alpha = 0.55;
+    tail.blendMode = 'add';
+    const sprite = pool.next(this.tex(shot.sprite));
+    sprite.position.set(shot.x, shot.y);
+    sprite.rotation = shot.angle;
+    sprite.scale.set(1.5);
   }
 
   /** Grano de pólvora (o de lava) en el suelo, con un destello que titila. */

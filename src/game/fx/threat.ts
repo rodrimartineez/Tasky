@@ -137,18 +137,3 @@ export function drawShrineSeal(p: Painter, _phase: number, o: { radius: number }
     }
   }
 }
-
-/** Bola enemiga orientada a la derecha, con el origen en su centro: contorno oscuro (se lee sobre cualquier fondo), núcleo rojo incandescente y estela (`phase` 0–1: late). */
-export function drawEnemyOrb(p: Painter, phase: number) {
-  const a = phase * TAU;
-  const pulse = 1 + Math.sin(a) * 0.15;
-  const red = fromPixi(0xff3c4a);
-  const hot = fromPixi(0xffb0a0);
-  const len = 5;
-  p.glow(0, 0, 8 * pulse, red, 0.4);
-  for (let i = 1; i <= len; i++) p.dot(-i, 0, i < len * 0.5 ? fromPixi(0xff7a5a) : red, 1 - i / (len + 1));
-  p.circle(0, 0, 4 * pulse, fromPixi(0x2a0a0a));
-  p.circle(0, 0, 3 * pulse, red);
-  p.circle(0, 0, 1.6, hot);
-  p.dot(0, 0, WHITE);
-}

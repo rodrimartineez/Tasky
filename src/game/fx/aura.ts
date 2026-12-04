@@ -29,11 +29,19 @@ export function drawAura(p: Painter, time: number, o: AuraOptions) {
 
   p.shade(-E, -E, E, E, (x, y, out) => {
     const wobble = (noise2(Math.atan2(y, x) * 3 + seed + Math.cos(time * W) * 1.2, Math.sin(time * W) * 1.2, seed) - 0.5) * 3;
-    const d = Math.hypot(x, y) - wobble;
+    const d = Math.hypot(x, y) - (evolved ? 0 : wobble);
     if (d > r) return;
     const q = d / r;
     const ang = Math.atan2(y, x);
     // Borde discontinuo: tramos brillantes que giran, con huecos.
+    if (evolved && q > 0.94) {
+      // Engullealmas: borde limpio y continuo, con un aro claro fino y otro más ancho y tenue por dentro.
+      out.c = q > 0.975 ? hot : base;
+      out.a = q > 0.975 ? 1 : 0.75;
+      out.l = base;
+      out.k = 0.25;
+      return;
+    }
     if (q > 0.95) {
       const dash = 0.5 + 0.5 * Math.sin(ang * (evolved ? 18 : 10) - time * W);
       if (evolved || dash > 0.35) {
@@ -53,9 +61,17 @@ export function drawAura(p: Painter, time: number, o: AuraOptions) {
     if (!evolved) out.a = Math.max(out.a, 0.55 * (1 - q));
   });
 
-  // Cuentas que giran por el borde.
-  const beads = evolved ? 26 : 16;
-  for (let i = 0; i < beads; i++) {
+  // Cuentas que giran por el borde: en la evolución, doce gemas con su estela sobre el aro; en el Ajo, puntos.
+  const beads = evolved ? 12 : 16;
+  for (let i = 0; i < beads && evolved; i++) {
+    const a = (i / beads) * TAU + time * W;
+    for (let t = 5; t >= 1; t--) p.dot(Math.cos(a - t * 0.05) * (r - 0.5), Math.sin(a - t * 0.05) * (r - 0.5), hot, 0.7 - t * 0.12);
+    const gx = Math.cos(a) * (r - 0.5);
+    const gy = Math.sin(a) * (r - 0.5);
+    p.rect(gx - 2.5, gy - 2.5, 5, 5, mix(base, 0xff101010, 0.6));
+    p.rect(gx - 1.5, gy - 1.5, 3, 3, i % 2 ? WHITE : hot);
+  }
+  for (let i = 0; i < beads && !evolved; i++) {
     const a = (i / beads) * TAU + time * W;
     const rr = r * (1 + Math.sin(time * W * 4 + i * 1.9) * 0.02);
     p.dot(Math.cos(a) * rr, Math.sin(a) * rr, i % 3 === 0 ? WHITE : hot);
