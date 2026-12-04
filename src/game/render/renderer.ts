@@ -16,6 +16,7 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawLaser } from '../fx/laser';
 import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
@@ -214,7 +215,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -1920,6 +1921,20 @@ export class Renderer {
           const half = Math.ceil(reach) + 28;
           const options = { height, topDx: shot.x - shot.tx, color: shot.color ?? 0xbfe8ff, seed: Math.floor(shot.sx * 3) & 0xffff, reach };
           this.drawPixelfx(pool, this.pixelfx.bolt, shot.tx, shot.ty, [half * 2, height + half + 8, half, height + 8], (p) => drawLightningStrike(p, t, options));
+          return;
+        }
+        if (id === 'phaser' || id === 'photonstorm') {
+          // Haz láser (pixelfx): se pinta a lo largo de su eje y se gira hacia el destino.
+          const length = Math.hypot(shot.tx - shot.x, shot.ty - shot.y);
+          const half = Math.max(2, shot.radius);
+          const h = Math.ceil(half * 2.4) + 12;
+          const options = { length, half, color: shot.color ?? 0xffffff, seed: Math.floor(shot.sx * 3 + shot.sy) & 0xffff };
+          const u = 1 - Math.max(0, shot.life) / shot.total;
+          const painted = this.pixelfx.laser.paint(Math.ceil(length) + 8, h, 4, h / 2, (p) => drawLaser(p, u, options));
+          const beam = pool.next(painted.texture);
+          beam.anchor.set(painted.anchorX, painted.anchorY);
+          beam.position.set(shot.x, shot.y);
+          beam.rotation = Math.atan2(shot.ty - shot.y, shot.tx - shot.x);
           return;
         }
         // Haz o rayo: halo del color del arma y núcleo blanco que se estrechan al apagarse; los rayos finos, quebrados.
