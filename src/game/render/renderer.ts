@@ -16,6 +16,8 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawSwordSweep } from '../fx/swordSweep';
+import { drawBullet } from '../fx/bullet';
 import { drawLaser } from '../fx/laser';
 import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
@@ -215,7 +217,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -803,43 +805,11 @@ export class Renderer {
     const power = Math.min(5, Math.max(1, mark));
     const heat = (power - 1) / 4;
     const edge = heat > 0.5 ? 0xffd86a : 0xdff4ff;
-    const body = heat > 0.5 ? 0xff9f1a : 0x4ab4ff;
     const R = shot.radius * (1 + heat * 0.25);
-    const sweep = 1 - (1 - Math.min(1, t * 3)) ** 3;
-    const half = 1.15;
-    const steps = 14;
-    const cx = x - Math.cos(shot.angle) * R * 0.35;
-    const cy = y - Math.sin(shot.angle) * R * 0.35;
-    let px = 0;
-    let py = 0;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      if (u > sweep) break;
-      const a = shot.angle - half + 2 * half * u;
-      const nx = cx + Math.cos(a) * R;
-      const ny = cy + Math.sin(a) * R;
-      if (i > 0) {
-        const thick = (3 + 5 * Math.sin(Math.PI * u)) * (1 + heat * 0.4);
-        const tail = Math.max(0, 1 - (sweep - u) * 1.6) * fade;
-        this.segment(pool, px, py, nx, ny, thick * 2.2, body, 0.28 * tail, true);
-        this.segment(pool, px, py, nx, ny, thick, edge, 0.95 * tail);
-        this.segment(pool, px, py, nx, ny, thick * 0.35, 0xffffff, tail, true);
-      }
-      px = nx;
-      py = ny;
-    }
-    // Estrella de impacto en el centro del tajo, en los primeros instantes.
+    const half = Math.ceil(R * 1.4) + 14;
+    this.drawPixelfx(pool, this.pixelfx.sweep, x, y, [half * 2, half * 2, half, half], (p) => drawSwordSweep(p, t, { radius: R, angle: shot.angle, heat }));
+    // Chispas del impacto, en los primeros instantes.
     if (t < 0.35) {
-      const k = 1 - t / 0.35;
-      for (const rot of [0.3, 0.3 + Math.PI / 2]) {
-        const star = pool.next(this.tex('px'));
-        star.position.set(x, y);
-        star.rotation = rot;
-        star.scale.set(R * 0.35 * k + 2, 0.7);
-        star.tint = 0xffffff;
-        star.alpha = k;
-        star.blendMode = 'add';
-      }
       if (Math.random() < 0.5) {
         const a = shot.angle + (Math.random() - 0.5) * 2;
         this.spark(x, y, Math.cos(a) * 90, Math.sin(a) * 90, 0.3, edge, { streak: true, drag: 4 });
@@ -1729,7 +1699,18 @@ export class Renderer {
         return;
       }
       case 'bounce': {
-        // Runa o pistola que rebota: gira con una estela larga.
+        // Bala o posta (pixelfx), o runa que rebota: gira con una estela larga.
+        if (shot.sprite === 'x_bullet' || shot.sprite === 'x_slug') {
+          const slug = shot.sprite === 'x_slug';
+          const color = shot.color ?? (slug ? 0xc8d4ff : 0xffb347);
+          const frame = Math.floor(this.clock * 14) % 4;
+          const painted = this.pixelfx.proj.bake(`bullet:${color}:${slug}:${frame}`, 32, 16, 22, 8, (p) => drawBullet(p, frame / 4, { color, slug }));
+          const b = pool.next(painted.texture);
+          b.anchor.set(painted.anchorX, painted.anchorY);
+          b.position.set(shot.x, shot.y);
+          b.rotation = Math.atan2(shot.vy, shot.vx);
+          return;
+        }
         const speed = Math.hypot(shot.vx, shot.vy) || 1;
         this.trail(shot, shot.vx / speed, shot.vy / speed, shot.angle, 4, 5);
         const s = pool.next(this.tex(shot.sprite));
