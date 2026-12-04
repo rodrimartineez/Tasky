@@ -185,6 +185,7 @@ const HOLE_FRAMES = 10;
 const AURA_FRAMES = 10;
 const INFERNAL_FRAMES = 12;
 const TELEGRAPH_FRAMES = 8;
+const GUST_FRAMES = 12;
 const FIRE_LIFE = 0.45;
 /** Fotogramas con que se precalcula esa bola de fuego. */
 const FIRE_FRAMES = 9;
@@ -824,8 +825,19 @@ export class Renderer {
     const heat = (power - 1) / 4;
     const edge = heat > 0.5 ? 0xffd86a : 0xdff4ff;
     const R = shot.radius * (1 + heat * 0.25);
-    const half = Math.ceil(R * 1.4) + 14;
-    this.drawPixelfx(pool, this.pixelfx.sweep, x, y, [half * 2, half * 2, half, half], (p) => drawSwordSweep(p, t, { radius: R, angle: shot.angle, heat }));
+    // Precalculado por tamaño, calor y fotograma; el ángulo se aplica girando el sprite.
+    const radius = Math.max(12, Math.round(R / 4) * 4);
+    const bh = Math.round(heat * 4) / 4;
+    const bhalf = Math.ceil(radius * 1.4) + 14;
+    const frame = Math.min(GUST_FRAMES - 1, Math.floor(clampUnit(t) * GUST_FRAMES));
+    const painted = this.pixelfx.sweep.bake(`${radius}:${bh}:${frame}`, bhalf * 2, bhalf * 2, bhalf, bhalf, (p) =>
+      drawSwordSweep(p, (frame + 0.5) / GUST_FRAMES, { radius, angle: 0, heat: bh }),
+    );
+    const slash = pool.next(painted.texture);
+    slash.anchor.set(painted.anchorX, painted.anchorY);
+    slash.position.set(x, y);
+    slash.rotation = shot.angle;
+    slash.scale.set(R / radius);
     // Chispas del impacto, en los primeros instantes.
     if (t < 0.35) {
       if (Math.random() < 0.5) {
@@ -841,14 +853,20 @@ export class Renderer {
    */
   private drawGust(pool: Pool, shot: Projectile, s: Sprite, t: number, crimson: boolean) {
     s.visible = false;
-    const reach = shot.radius * 0.9;
+    // Precalculada por alcance, color, variante y fotograma de su vida (el dibujo solo depende de ese avance).
+    const reach = Math.max(12, Math.round((shot.radius * 0.9) / 6) * 6);
     const w = Math.ceil(reach * 1.3) + 16;
     const h = Math.ceil(reach * 1.9) + 16;
-    const painted = this.pixelfx.gust.paint(w, h, 8, h / 2, (p) => drawGust(p, t, { reach, crimson, seed: Math.floor(shot.x * 3 + shot.y) & 0xffff }));
+    const frame = Math.min(GUST_FRAMES - 1, Math.floor(clampUnit(t) * GUST_FRAMES));
+    const variant = Math.floor(shot.x * 3 + shot.y) & 1;
+    const painted = this.pixelfx.gust.bake(`${reach}:${crimson}:${variant}:${frame}`, w, h, 8, h / 2, (p) =>
+      drawGust(p, (frame + 0.5) / GUST_FRAMES, { reach, crimson, seed: 3 + variant * 5 }),
+    );
     const g = pool.next(painted.texture);
     g.anchor.set(painted.anchorX, painted.anchorY);
     g.position.set(shot.x, shot.y);
     g.rotation = shot.angle;
+    g.scale.set((shot.radius * 0.9) / reach);
   }
 
   private spark(x: number, y: number, vx: number, vy: number, life: number, color: number, opts: Partial<Particle> = {}) {

@@ -83,7 +83,13 @@ export function drawFury(p: Painter, phase: number, o: { seed: number }) {
     const m = noise2(x * 0.5 + Math.sin(ph) * 2, y * 0.5 - Math.cos(ph) * 2, o.seed + 4);
     const outer = 0.98 + 0.55 * n * up + 0.1 * m;
     const inner = 0.7 + 0.1 * m;
-    if (d < inner || d > outer) return;
+    if (d < inner) {
+      // Relleno: calor que arde tenue por dentro, más intenso hacia el borde (el personaje se ve a través).
+      out.c = d > inner * 0.6 ? orange : red;
+      out.a = 0.18 + 0.3 * (d / inner);
+      return;
+    }
+    if (d > outer) return;
     const t = (d - inner) / (outer - inner);
     out.c = t < 0.35 ? yellow : t < 0.7 ? orange : red;
     out.a = Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * 0.95;
