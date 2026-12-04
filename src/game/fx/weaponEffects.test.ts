@@ -12,7 +12,7 @@ import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
-import { drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from './threat';
+import { drawBossBeam, drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from './threat';
 import { drawShieldOrbit } from './shieldOrbit';
 import { drawSwordSweep } from './swordSweep';
 import { drawBullet } from './bullet';
@@ -53,7 +53,8 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   aviso: (p, u) => drawTelegraph(p, u, { radius: 30, color: 0xff3c2e }),
   roca: (p, u) => drawMeteorRock(p, u, { t: 0.5 }),
   sello: (p, u) => drawShrineSeal(p, u, { radius: 40 }),
-  orbe_enemigo: (p, u) => drawEnemyOrb(p, u, { arrow: false }),
+  orbe_enemigo: (p, u) => drawEnemyOrb(p, u),
+  rayo_jefe: (p, u) => drawBossBeam(p, u, { length: 200, half: 8, color: 0xff3c2e, armed: true, u: 1, seed: 3 }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };

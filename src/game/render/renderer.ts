@@ -16,7 +16,7 @@ import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
-import { drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
+import { drawBossBeam, drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
 import { drawBullet } from '../fx/bullet';
@@ -974,30 +974,18 @@ export class Renderer {
       const left = Math.max(0, Math.min(1, h.at - w.time));
       const armed = w.time >= h.at;
       if (kind === 'beam') {
-        // Rayo: línea fina de aviso y, al dispararse, ancho y brillante.
+        // Rayo (pixelfx): línea de trazos de aviso y, al dispararse, un haz de bordes irregulares que crepita.
         const dx = (h.x2 ?? h.x) - h.x;
         const dy = (h.y2 ?? h.y) - h.y;
-        // Contorno oscuro bajo el rayo: se distingue aunque pase por encima de efectos claros.
-        const shade = this.threats.next(this.tex('px'));
-        shade.position.set(h.x + dx / 2, h.y + dy / 2);
-        shade.rotation = Math.atan2(dy, dx);
-        shade.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius * 1.4 + 1.5 : 2.6);
-        shade.tint = 0x000000;
-        shade.alpha = armed ? 0.5 : 0.45;
-        const line = this.threats.next(this.tex('px'));
-        line.position.set(h.x + dx / 2, h.y + dy / 2);
-        line.rotation = Math.atan2(dy, dx);
-        line.scale.set(Math.hypot(dx, dy) / 2, armed ? h.radius : 1.2);
-        line.tint = armed ? 0xffffff : (h.color ?? 0xff3c2e);
-        line.alpha = armed ? 0.95 : 0.6 + (1 - left) * 0.4;
-        if (armed) {
-          const glow = this.threats.next(this.tex('px'));
-          glow.position.copyFrom(line.position);
-          glow.rotation = line.rotation;
-          glow.scale.set(line.scale.x, h.radius * 1.8);
-          glow.tint = h.color ?? 0xff3c2e;
-          glow.alpha = 0.45;
-        }
+        const length = Math.hypot(dx, dy);
+        const half = Math.max(2, h.radius);
+        const box = Math.ceil(half * 3.2) + 12;
+        const options = { length, half, color: h.color ?? 0xff3c2e, armed, u: 1 - left, seed: Math.floor(h.x * 3 + h.y) & 0xffff };
+        const painted = this.pixelfx.beam.paint(Math.ceil(length) + 8, box * 2, 4, box, (p) => drawBossBeam(p, this.clock, options));
+        const sprite = this.threats.next(painted.texture);
+        sprite.anchor.set(painted.anchorX, painted.anchorY);
+        sprite.position.set(h.x, h.y);
+        sprite.rotation = Math.atan2(dy, dx);
         continue;
       }
       if (kind === 'ring') {
@@ -1016,11 +1004,27 @@ export class Renderer {
         // Aviso de estallido (pixelfx): rayado, borde de trazos con contorno oscuro y un aro que crece hasta el borde.
         this.drawTelegraph(this.threats, h.x, h.y, h.radius, h.color ?? 0xff3c2e, 1 - left);
       } else {
-        const zone = this.under.next(this.tex('disc'));
-        zone.position.set(h.x, h.y);
-        zone.scale.set(h.radius / CIRCLE_RADIUS);
-        zone.tint = kind === 'zone' ? (h.color ?? 0x7fd94a) : kind === 'slow' ? (h.color ?? 0x6bf2e0) : 0xff3c2e;
-        zone.alpha = lasting ? (armed ? 0.34 : 0.14) : 0.4;
+        if (lasting) {
+          // Charco de un élite (pixelfx): veneno que burbujea o escarcha que ondula, precalculado.
+          const color = kind === 'zone' ? (h.color ?? 0x7fd94a) : (h.color ?? 0x6bf2e0);
+          const radius = Math.max(8, Math.round(h.radius / 8) * 8);
+          const half = radius + 16;
+          const frame = Math.floor(((this.clock % POOL_LOOP) / POOL_LOOP) * POOL_FRAMES);
+          const painted = this.pixelfx.pool.bake(`zone:${kind}:${radius}:${color}:${frame}`, half * 2, half * 2, half, half, (p) =>
+            drawGroundPool(p, (frame / POOL_FRAMES) * POOL_LOOP, { radius, color, kind: kind === 'zone' ? 'bubble' : 'water', fade: 1, seed: 11 }),
+          );
+          const sprite = this.under.next(painted.texture);
+          sprite.anchor.set(painted.anchorX, painted.anchorY);
+          sprite.position.set(h.x, h.y);
+          sprite.scale.set(h.radius / radius);
+          sprite.alpha = armed ? 0.9 : 0.35;
+        } else {
+          const zone = this.under.next(this.tex('disc'));
+          zone.position.set(h.x, h.y);
+          zone.scale.set(h.radius / CIRCLE_RADIUS);
+          zone.tint = 0xff3c2e;
+          zone.alpha = 0.4;
+        }
       }
       const rimTint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff8a6a;
       if (lasting) this.threatRing(h.x, h.y, h.radius, rimTint, 0.8);
@@ -2035,8 +2039,38 @@ export class Renderer {
   private drawEnemyShot(shot: Projectile) {
     const pool = this.threats;
     const arrow = shot.sprite === 'x_arrow';
+    if (arrow) {
+      // Flechas: su sprite con sombra, halo y estela.
+      const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
+      const speed = Math.hypot(shot.vx, shot.vy) || 1;
+      const dx = shot.vx / speed;
+      const dy = shot.vy / speed;
+      const shade = pool.next(this.tex('disc'));
+      shade.position.set(shot.x, shot.y);
+      shade.scale.set(6.5 / CIRCLE_RADIUS);
+      shade.tint = 0x000000;
+      shade.alpha = 0.4;
+      const halo = pool.next(this.tex('disc'));
+      halo.position.set(shot.x, shot.y);
+      halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
+      halo.tint = 0xff3c4a;
+      halo.alpha = 0.4;
+      halo.blendMode = 'add';
+      const tail = pool.next(this.tex('px'));
+      tail.position.set(shot.x - dx * 9, shot.y - dy * 9);
+      tail.rotation = Math.atan2(shot.vy, shot.vx);
+      tail.scale.set(9, 1.2);
+      tail.tint = 0xff7a5a;
+      tail.alpha = 0.55;
+      tail.blendMode = 'add';
+      const sprite = pool.next(this.tex(shot.sprite));
+      sprite.position.set(shot.x, shot.y);
+      sprite.rotation = shot.angle;
+      sprite.scale.set(1.5);
+      return;
+    }
     const frame = Math.floor(this.clock * 12 + shot.x * 0.1) % 4;
-    const painted = this.pixelfx.threat.bake(`shot:${arrow}:${frame}`, 40, 24, 28, 12, (p) => drawEnemyOrb(p, frame / 4, { arrow }));
+    const painted = this.pixelfx.threat.bake(`shot:${frame}`, 40, 24, 28, 12, (p) => drawEnemyOrb(p, frame / 4));
     const s = pool.next(painted.texture);
     s.anchor.set(painted.anchorX, painted.anchorY);
     s.position.set(shot.x, shot.y);
