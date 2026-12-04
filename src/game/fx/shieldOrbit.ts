@@ -32,14 +32,9 @@ export function drawShieldOrbit(p: Painter, time: number, o: ShieldOrbitOptions)
         // Espinas: zigzag que late hacia fuera.
         const r = R + (i % 2 ? 2 + Math.sin(time * 6 + i) : 0);
         p.dot(Math.cos(a) * r, Math.sin(a) * r, i % 2 ? hot : base, 0.85);
-      }
-    }
-    if (!o.shroud) {
-      // Laurel: aro continuo y visible, con tres tramos brillantes que giran por encima.
-      p.ring(0, 0, R + 0.5, R - 1.5, mix(base, dark, 0.2));
-      for (let k = 0; k < 3; k++) {
-        const s0 = time * 1.1 + (k * TAU) / 3;
-        for (let j = 0; j < 12; j++) p.dot(Math.cos(s0 + j * 0.05) * R, Math.sin(s0 + j * 0.05) * R, j % 4 === 0 ? WHITE : hot);
+      } else {
+        // Casi continuo: solo unos huecos finos que se mueven al girar.
+        if (i % 12 !== 11) p.dot(Math.cos(a) * R, Math.sin(a) * R, base, 0.55 + 0.12 * Math.min(3, o.charges));
       }
     }
     const g = time * (o.shroud ? 2.4 : 1.7);
