@@ -130,6 +130,19 @@ const ramp = ([a, b]: number[], m: number) => 1 + a * m + b * m * m;
 export const timeHpScale = (w: World) => ramp(RAMP.hp, minutes(w));
 export const hpScale = (w: World) => timeHpScale(w) * runHp(w.config);
 export const damageScale = (w: World) => ramp(RAMP.damage, minutes(w)) * runDamage(w.config);
+/**
+ * Escalada extra de los enemigos normales (ni élites ni jefes), encima de `RAMP`: con la partida avanzada deben costar
+ * de matar y salir en mucha más cantidad (los élites y jefes ya escalaban bien). Ambas curvas dependen solo del minuto,
+ * sin techo: en el modo infinito siguen subiendo minuto a minuto (la cantidad en pantalla la frena `maxEnemies`).
+ * - Vida extra: ×1,2 en el minuto 2, ×3,1 en el 10 y ×5,2 en el 15 (respecto al minuto 0).
+ * - Cantidad extra: ×1,5 en el minuto 5, ×2 en el 10, ×2,5 en el 15 y ×4 en el 30.
+ */
+export const NORMAL_RAMP = { hp: [0.04, 0.0033], density: 0.05 };
+export const normalHpScale = (w: World) => ramp(NORMAL_RAMP.hp, minutes(w));
+export const normalDensity = (w: World) => 1 + minutes(w) * NORMAL_RAMP.density;
+/** Los enemigos de la escalada normal: todos menos élites, jefes y la Parca. */
+const isNormal = (def: EnemyDef, elite: boolean) => !elite && def.ai !== 'boss' && def.ai !== 'reaper';
+
 /** Probabilidad de que una aparición normal sea un veterano. */
 export const championChance = (w: World) =>
   Math.max(0, Math.min(1, (minutes(w) - RAMP.champion.from) / (30 - RAMP.champion.from))) * RAMP.champion.share;
@@ -166,7 +179,7 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
   const c = champion && !elite ? RAMP.champion : null;
   const mod = modifierOf(w);
   const baseHp = elite ? def.hp * 45 : def.hp;
-  const hp = baseHp * hpScale(w) * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
+  const hp = baseHp * hpScale(w) * (isNormal(def, elite) ? normalHpScale(w) : 1) * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
     def,

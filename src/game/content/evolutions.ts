@@ -55,7 +55,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'spark',
     'hourglass',
     { id: 'constellation', name: 'Varita Sagrada', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
-    { damage: 30, cooldown: 1.6, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 25 },
+    { damage: 30, cooldown: 1.6, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 15 },
   ),
   evolution(
     'lance',

@@ -2,7 +2,7 @@ import { CYCLE_BOSS_WINDOW } from '../content/bosses';
 import { STAGE_BY_ID } from '../content/stages';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { EGG_HATCH, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
-import { championChance, curseOf, detonateVolatile, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
+import { championChance, curseOf, detonateVolatile, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, normalDensity, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
 import { runDensity, survivalBonus } from './difficulty';
 import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type Phase, type RunConfig, type RunResult, type World } from './types';
 import { isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
@@ -117,7 +117,7 @@ function updateSpawns(w: World, dt: number) {
   const real = (w.time * TIMELINE) / 60;
   const minute = real < 30 ? real : LOOP_FROM + ((real - LOOP_FROM) % 10);
   const cap = maxEnemies(w);
-  const density = runDensity(w.config) * SPAWN_RATE * waveFactor(w) * curseOf(w) * varietyDensity(w);
+  const density = runDensity(w.config) * SPAWN_RATE * waveFactor(w) * normalDensity(w) * curseOf(w) * varietyDensity(w);
   // Comienzo de cada oleada: anillo del último enemigo en aparecer del escenario.
   const wave = Math.floor((w.time - WAVES.from) / 60);
   if (wave >= (w.waves ?? 0) && w.time >= WAVES.from) {

@@ -43,7 +43,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_spark',
     interval: 0.1,
     // `pierce` = rebotes del orbe (sim/weapons.ts, WAND): ya no atraviesa.
-    base: s({ damage: 14, cooldown: 1.3, pierce: 2, area: 5, speed: 150, duration: 2.5, knockback: 20 }),
+    base: s({ damage: 14, cooldown: 1.3, pierce: 2, area: 5, speed: 150, duration: 2.5, knockback: 12 }),
     levels: [
       L('Un orbe más', { amount: 1 }),
       L('Dispara más a menudo', { cooldown: -0.2 }),
