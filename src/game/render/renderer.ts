@@ -10,6 +10,8 @@ import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
 import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
+import { drawSeismicWave } from '../fx/seismicWave';
+import { PixelfxCanvas } from './pixelfxCanvas';
 
 /**
  * Dibuja el estado de la simulación con PixiJS. No contiene reglas del juego: solo lee el mundo
@@ -184,6 +186,8 @@ export class Renderer {
   private enemies: Pool;
   private actors: Pool;
   private shots: Pool;
+  /** Lienzos donde se pintan los efectos de pixelfx (onda del Martillo Sísmico). */
+  private pixelfx = new PixelfxCanvas();
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
@@ -1387,6 +1391,7 @@ export class Renderer {
     this.glows = p.weapons.map((ws) => WEAPON_BY_ID.get(ws.id)?.color ?? FAMILY_GLOW[hitFxOf(ws.id)?.slice(3, -4) ?? ''] ?? 0xffffff);
     this.heroAt = { x: p.x, y: p.y };
     this.shots.begin();
+    this.pixelfx.begin();
     for (const shot of w.projectiles) {
       // Los haces y la galaxia empiezan fuera de la pantalla o la cubren entera.
       if (shot.kind !== 'ray' && shot.kind !== 'galaxy' && !visible(shot.x, shot.y)) continue;
@@ -1727,46 +1732,13 @@ export class Renderer {
     if (shot.weapon >= 0 && GLOWING.has(shot.kind)) this.glowUnder(shot);
     switch (shot.kind) {
       case 'wave': {
-        // Onda expansiva: frente brillante con polvo y rocas que saltan, y grietas en el suelo.
+        // Onda expansiva (pixelfx): se pinta en un lienzo propio centrado en el martillazo.
         const t = 1 - Math.max(0, shot.life) / shot.total;
         const color = shot.color ?? 0xffc65a;
-        const fade = 1 - t * t;
         const r = shot.radius;
-        const wash = pool.next(this.tex('disc'));
-        wash.position.set(shot.sx, shot.sy);
-        wash.scale.set(r / CIRCLE_RADIUS);
-        wash.tint = color;
-        wash.alpha = 0.1 * fade;
-        wash.blendMode = 'add';
-        for (let k = 0; k < 3; k++) {
-          const ring = pool.next(this.tex('ring'));
-          ring.position.set(shot.sx, shot.sy);
-          ring.scale.set((r * (1 - k * 0.07)) / CIRCLE_RADIUS);
-          ring.tint = k === 0 ? 0xffffff : color;
-          ring.alpha = fade * (0.95 - k * 0.28);
-          ring.blendMode = 'add';
-        }
-        const rocks = 12;
-        for (let i = 0; i < rocks; i++) {
-          const a = (i / rocks) * Math.PI * 2 + shot.tx * 0.37;
-          const lift = Math.sin(Math.min(1, t * 1.4) * Math.PI) * (4 + (i % 3) * 2);
-          const rock = pool.next(this.tex('px'));
-          rock.position.set(shot.sx + Math.cos(a) * r, shot.sy + Math.sin(a) * r - lift);
-          rock.scale.set(1.2 + (i % 2));
-          rock.tint = i % 3 ? 0xd8c8a8 : color;
-          rock.alpha = fade;
-        }
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + shot.tx * 0.11;
-          const crack = pool.next(this.tex('px'));
-          const len = Math.min(r, shot.orbitR * 0.6);
-          crack.position.set(shot.sx + (Math.cos(a) * len) / 2, shot.sy + (Math.sin(a) * len) / 2);
-          crack.rotation = a;
-          crack.scale.set(len / 2, 0.6);
-          crack.tint = color;
-          crack.alpha = 0.45 * fade;
-          crack.blendMode = 'add';
-        }
+        const seed = Math.floor(shot.sx * 7 + shot.sy * 13) & 0xffff;
+        const texture = this.pixelfx.paint(shot.orbitR + 8, (p) => drawSeismicWave(p, t, { reach: shot.orbitR, color, seed }));
+        pool.next(texture).position.set(shot.sx, shot.sy);
         const tier = this.tiers[shot.weapon] ?? 0;
         if (tier > 0) this.drawTierCrown(pool, shot.sx, shot.sy, r, tier);
         return;
@@ -2809,6 +2781,7 @@ export class Renderer {
 
   destroy() {
     this.insetProbe.remove();
+    this.pixelfx.destroy();
     this.app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });
   }
 }
