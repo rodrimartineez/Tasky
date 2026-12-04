@@ -1,12 +1,12 @@
-import { clamp, noise2 } from './pixelfx/math.js';
-import { mix } from './pixelfx/color.js';
+import { clamp, noise2, rand } from './pixelfx/math.js';
+import { mix, WHITE } from './pixelfx/color.js';
 import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Ráfaga del Viento Sacro (turquesa) y del Vendaval Carmesí (carmesí y rosa), mirando a la derecha con el origen en el
- * jugador: tres estelas de aire macizas y continuas que se curvan hacia delante, afinadas en el inicio y en la punta
- * (no se cortan de golpe), con borde claro y vetas finas por dentro. Función pura de `u` (0–1).
+ * Ráfaga del Viento Sacro (turquesa, ondulante, con remolinos en el frente) y del Vendaval Carmesí (carmesí y rosa, vetas
+ * rectas), mirando a la derecha con el origen en el jugador: una masa de aire en abanico surcada por vetas finas que
+ * corren hacia delante. El frente no se corta: se deshace en motas dispersas. Función pura de `u` (0–1).
  */
 
 export interface GustOptions {
@@ -15,40 +15,48 @@ export interface GustOptions {
   seed: number;
 }
 
-/** Tres estelas: desplazamiento, longitud relativa, anchura relativa y curvatura. */
-const SWOOSHES = [
-  { off: 0, len: 1, wide: 1, bend: 0.12 },
-  { off: -0.26, len: 0.78, wide: 0.6, bend: -0.22 },
-  { off: 0.24, len: 0.68, wide: 0.55, bend: 0.3 },
-];
-
 export function drawGust(p: Painter, u: number, o: GustOptions) {
-  const body = fromPixi(o.crimson ? 0xd01e5a : 0x14a8a0);
+  const body = fromPixi(o.crimson ? 0xff2d6e : 0x1fb8b0);
   const edge = fromPixi(o.crimson ? 0xff8cc0 : 0x6ff6ff);
-  const streak = fromPixi(o.crimson ? 0xffd0e4 : 0xd8fffa);
+  const streak = fromPixi(o.crimson ? 0xffd0e4 : 0xc8fff6);
   const R = o.reach;
-  const front = 1 - Math.pow(1 - clamp(u * 2.4), 2);
-  const E = Math.ceil(R * 0.7) + 6;
-  p.fade = Math.pow(1 - u, 0.5);
-  p.shade(0, -E, Math.ceil(R) + 4, E, (x, y, out) => {
-    let best = 0;
-    for (let j = 0; j < SWOOSHES.length; j++) {
-      const s = SWOOSHES[j];
-      const len = R * s.len * front;
-      if (x < 0 || x > len) continue;
-      const f = x / len;
-      // Afinada por los dos extremos: el inicio y la punta se estrechan poco a poco.
-      const half = R * 0.2 * s.wide * Math.pow(Math.sin(Math.PI * Math.pow(f, 0.8)), 0.9);
-      const cy = R * s.off * (0.4 + f) + R * s.bend * f * f;
-      const d = Math.abs(y - cy);
-      if (d > half) continue;
-      const q = d / Math.max(0.5, half);
-      const vein = noise2(x * 0.06 - u * 4, (y - cy) * 0.9, o.seed + j);
-      const k = (1 - q) * (0.35 + 0.65 * Math.sin(Math.PI * f));
-      if (k < best) continue;
-      best = k;
-      out.c = q > 0.8 ? edge : vein > 0.62 ? streak : k > 0.55 ? mix(body, edge, 0.35) : body;
-      out.a = 1;
-    }
+  const front = R * (1 - Math.pow(1 - clamp(u * 2.4), 2));
+  const E = Math.ceil(R) + 4;
+  const sacred = !o.crimson;
+  p.fade = Math.pow(1 - u, 0.6);
+  p.shade(0, -E, E, E, (x, y, out) => {
+    if (x < 0 || x > front + 6) return;
+    // Viento Sacro: el aire ondula en remolinos; el Vendaval corre recto.
+    const yy = sacred ? y + Math.sin(x * 0.13 - u * 9) * (2 + x * 0.05) : y;
+    const spread = (sacred ? 0.2 : 0.15) * R + x * (sacred ? 0.75 : 0.6);
+    const q = Math.abs(yy) / spread;
+    if (q > 1) return;
+    const f = x / Math.max(1, front);
+    // El frente se deshace: cuanto más cerca de la punta, menos píxeles sobreviven (disperso, sin corte recto).
+    const gone = clamp((x - (front - R * 0.35)) / (R * 0.35 + 6));
+    if (gone > 0 && noise2(x * 0.7, y * 0.7, o.seed + 9) < gone * 1.15) return;
+    const v = noise2(x * (sacred ? 0.07 : 0.045) - u * 5, yy * 0.55, o.seed);
+    const k = Math.pow(clamp((v - 0.45) * 3), 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
+    if (k < 0.12) return;
+    out.c = k > 0.7 ? WHITE : k > 0.4 ? streak : mix(body, edge, 0.4);
+    out.a = clamp(k * 1.1);
   });
+  // Motas que se lleva el viento, más allá del frente.
+  for (let i = 0; i < 14; i++) {
+    const s = (rand(o.seed, i, 1) * 0.8 + u * 0.7) % 1;
+    const y = (rand(o.seed, i, 2) - 0.5) * (0.4 * R + front * s);
+    p.dot(Math.min(R + 4, front * (0.6 + 0.5 * s)), y, i % 3 ? streak : edge, 0.8 * (1 - s));
+  }
+  // Viento Sacro: dos remolinos pequeños que se enroscan en el frente.
+  if (sacred) {
+    for (const side of [-1, 1]) {
+      const cx = front * 0.92;
+      const cy = side * (0.18 * R + front * 0.35);
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.55 + u * 8 * side;
+        const r = 1 + i * 0.4;
+        p.dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r, i < 3 ? WHITE : streak, (1 - i / 15) * 0.9);
+      }
+    }
+  }
 }
