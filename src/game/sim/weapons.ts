@@ -340,7 +340,7 @@ const pentagram: Fire = (w, ws, index) => {
     if (gather) item.pulled = true;
     else if (retainExperience === 0 || rand(w) >= retainExperience) item.dead = true;
   }
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: tint(ws, 0xd9b8ff), rune: true });
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: tint(ws, 0xd9b8ff) });
   emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 0.5, color: 0xffffff });
   emit(w, { type: 'shake', power: 4 });
 };

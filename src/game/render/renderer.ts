@@ -19,7 +19,6 @@ import { drawManaBeam } from '../fx/manaBeam';
 import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
-import { drawPentacle } from '../fx/pentacle';
 import { drawRuneCharge } from '../fx/runeCharge';
 import { drawHolyBook } from '../fx/holyBook';
 import { drawSoul } from '../fx/soul';
@@ -154,7 +153,6 @@ interface Ring {
   life: number;
   color: number;
   fire?: boolean;
-  rune?: boolean;
 }
 /** Impacto animado (3 fotogramas). */
 interface Hit {
@@ -174,7 +172,6 @@ interface Bolt {
 
 const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
-const SEAL_LIFE = 1;
 /** Duración de la bola de fuego de una explosión de fuego. */
 const FIRE_LIFE = 0.45;
 /** Fotogramas con que se precalcula esa bola de fuego. */
@@ -217,7 +214,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), seal: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -490,7 +487,7 @@ export class Renderer {
       } else if (f.type === 'ring') {
         // Los granos de la mecha caen casi encima unos de otros: solo se dibuja la primera llamarada de cada zona.
         if (f.fire && this.rings.some((r) => r.fire && r.life > FIRE_LIFE * 0.55 && Math.hypot(r.x - f.x, r.y - f.y) < f.radius * 1.4)) continue;
-        this.rings.push({ x: f.x, y: f.y, radius: f.radius, life: f.fire ? FIRE_LIFE : f.rune ? SEAL_LIFE : RING_LIFE, color: f.color, fire: f.fire, rune: f.rune });
+        this.rings.push({ x: f.x, y: f.y, radius: f.radius, life: f.fire ? FIRE_LIFE : RING_LIFE, color: f.color, fire: f.fire });
         // Explosiones grandes: lluvia de chispas hacia fuera.
         if (f.radius >= 24 && !f.fire) {
           const n = Math.min(16, Math.round(f.radius / 5));
@@ -1829,6 +1826,7 @@ export class Renderer {
         s.rotation = shot.angle;
         if (shot.orbitR === 0) return;
         // En el suelo: enseña la cara que ha salido (el seis brilla) y se desvanece.
+        this.drawDiceHit(pool, shot, shot.color ?? 0xffd75e, DICE.linger - shot.life);
         const fade = Math.min(1, shot.life / 0.15);
         s.alpha = fade;
         s.scale.set(1.15);
@@ -2235,17 +2233,7 @@ export class Renderer {
     halo.tint = color;
     halo.alpha = (0.35 + face * 0.04) * fade;
     halo.blendMode = 'add';
-    if (elapsed < 0.25) {
-      // Golpe al caer (pixelfx): onda y un rayo por punto de la cara; cada fotograma se precalcula una vez.
-      const radius = Math.max(8, Math.round(shot.radius / 2) * 2);
-      const half = radius + 10;
-      const frame = Math.min(5, Math.floor((elapsed / 0.25) * 6));
-      const face = shot.orbitR;
-      const painted = this.pixelfx.dice.bake(`die:${radius}:${color}:${face}:${frame}`, half * 2, half * 2, half, half, (p) => drawDiceImpact(p, (frame + 0.5) / 6, { radius, color, face }));
-      const hit = pool.next(painted.texture);
-      hit.anchor.set(painted.anchorX, painted.anchorY);
-      hit.position.set(shot.x, shot.y);
-    }
+    this.drawDiceHit(pool, shot, color, elapsed);
     // Sombra bajo el dado y la cara que ha salido (con sus puntos pintados).
     const base = pool.next(this.tex('disc'));
     base.position.set(shot.x + 1, shot.y + 7 * pop);
@@ -2264,6 +2252,19 @@ export class Renderer {
         this.spark(shot.x, shot.y, Math.cos(a) * v, Math.sin(a) * v - 10, 0.35, k % 2 ? color : 0xffffff, { size: 1.2, drag: 4, grav: 30 });
       }
     }
+  }
+
+  /** Golpe de un dado al caer (pixelfx): onda y un rayo por punto de la cara; cada fotograma se precalcula una vez. */
+  private drawDiceHit(pool: Pool, shot: Projectile, color: number, elapsed: number) {
+    if (elapsed >= 0.25) return;
+    const radius = Math.max(8, Math.round(shot.radius / 2) * 2);
+    const half = radius + 10;
+    const frame = Math.min(5, Math.floor((elapsed / 0.25) * 6));
+    const face = shot.orbitR;
+    const painted = this.pixelfx.dice.bake(`die:${radius}:${color}:${face}:${frame}`, half * 2, half * 2, half, half, (p) => drawDiceImpact(p, (frame + 0.5) / 6, { radius, color, face }));
+    const hit = pool.next(painted.texture);
+    hit.anchor.set(painted.anchorX, painted.anchorY);
+    hit.position.set(shot.x, shot.y);
   }
 
   /** Mecha Detonante: el rastro como una línea de pólvora negra con montoncitos que brillan. */
@@ -2435,13 +2436,6 @@ export class Renderer {
 
     for (const ring of this.rings) {
       ring.life -= dt;
-      if (ring.rune) {
-        // Sello del Pentáculo (pixelfx): círculo mágico que se expande desde el jugador.
-        const half = Math.ceil(ring.radius) + 20;
-        const u = clampUnit(1 - ring.life / SEAL_LIFE);
-        this.drawPixelfx(fx, this.pixelfx.seal, ring.x, ring.y, [half * 2, half * 2, half, half], (p) => drawPentacle(p, u, { radius: ring.radius, color: ring.color }));
-        continue;
-      }
       if (ring.fire) {
         // Las explosiones de fuego son muchas: cada fotograma de cada tamaño se pinta una vez y se reutiliza.
         const radius = Math.max(12, Math.round(ring.radius / 6) * 6);
