@@ -19,8 +19,8 @@ export function drawDiceImpact(p: Painter, u: number, o: DiceImpactOptions) {
   const hot = mix(base, WHITE, 0.6);
   const r = o.radius * (0.35 + 0.65 * (1 - Math.pow(1 - clamp(u), 2)));
   p.fade = 1 - u;
-  p.ring(0, 0, r, r - 1.5, base);
-  if (o.face === 6) p.ring(0, 0, r * 0.7, r * 0.7 - 1, hot, 0.8);
+  p.ring(0, 0, r, 1.5, base);
+  if (o.face === 6) p.ring(0, 0, r * 0.7, 1, hot, 0.8);
   p.glow(0, 0, r * 0.6, base, 0.25);
   for (let i = 0; i < o.face; i++) {
     const a = (i / o.face) * TAU + 0.4;

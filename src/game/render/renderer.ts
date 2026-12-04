@@ -16,6 +16,7 @@ import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawEnemyOrb, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
 import { drawBullet } from '../fx/bullet';
@@ -180,6 +181,8 @@ const RING_LIFE = 0.3;
 const POOL_FRAMES = 10;
 const HOLE_FRAMES = 10;
 const AURA_FRAMES = 10;
+const INFERNAL_FRAMES = 12;
+const TELEGRAPH_FRAMES = 8;
 const FIRE_LIFE = 0.45;
 /** Fotogramas con que se precalcula esa bola de fuego. */
 const FIRE_FRAMES = 9;
@@ -221,7 +224,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -1010,18 +1013,8 @@ export class Renderer {
         continue;
       }
       if (!lasting && !armed) {
-        // Aviso de estallido: relleno rojo bien visible sobre enemigos y efectos y, dentro, un disco que crece hasta el
-        // borde justo cuando estalla.
-        const base = this.threats.next(this.tex('disc'));
-        base.position.set(h.x, h.y);
-        base.scale.set(h.radius / CIRCLE_RADIUS);
-        base.tint = h.color ?? 0xff3c2e;
-        base.alpha = 0.2 + (1 - left) * 0.12;
-        const fill = this.threats.next(this.tex('disc'));
-        fill.position.set(h.x, h.y);
-        fill.scale.set((h.radius * (1 - left)) / CIRCLE_RADIUS);
-        fill.tint = h.color ?? 0xff3c2e;
-        fill.alpha = 0.3 + (1 - left) * 0.2;
+        // Aviso de estallido (pixelfx): rayado, borde de trazos con contorno oscuro y un aro que crece hasta el borde.
+        this.drawTelegraph(this.threats, h.x, h.y, h.radius, h.color ?? 0xff3c2e, 1 - left);
       } else {
         const zone = this.under.next(this.tex('disc'));
         zone.position.set(h.x, h.y);
@@ -1030,7 +1023,7 @@ export class Renderer {
         zone.alpha = lasting ? (armed ? 0.34 : 0.14) : 0.4;
       }
       const rimTint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff8a6a;
-      this.threatRing(h.x, h.y, h.radius, rimTint, lasting ? 0.8 : 0.85 + Math.sin(this.clock * 20) * 0.15);
+      if (lasting) this.threatRing(h.x, h.y, h.radius, rimTint, 0.8);
     }
     this.under.end();
     // Arqueros tensando: el abanico de sus tres flechas, cada vez más marcado (sim/world.ts, VOLLEY).
@@ -1329,35 +1322,13 @@ export class Renderer {
     const fade = left < 5 ? 0.55 + 0.45 * Math.abs(Math.sin(this.clock * 8)) : 1;
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3);
     const violet = 0xb58cff;
-    const glow = layer.next(this.tex('disc'));
-    glow.position.set(x, y);
-    glow.scale.set((R * 1.35) / CIRCLE_RADIUS);
-    glow.tint = 0x6a44c9;
-    glow.alpha = (0.18 + pulse * 0.1) * fade;
-    glow.blendMode = 'add';
-    for (const [r, tint, alpha] of [
-      [R, 0xe0ccff, 0.85],
-      [R * 0.74, violet, 0.55],
-    ] as const) {
-      const ring = layer.next(this.tex('ring'));
-      ring.position.set(x, y);
-      ring.scale.set(r / CIRCLE_RADIUS);
-      ring.tint = tint;
-      ring.alpha = alpha * fade;
-      ring.blendMode = 'add';
-    }
-    // Runas que giran entre los dos anillos.
-    for (let k = 0; k < 12; k++) {
-      const a = this.clock * 0.7 + (k / 12) * Math.PI * 2;
-      const rune = layer.next(this.tex('px'));
-      rune.position.set(x + Math.cos(a) * R * 0.87, y + Math.sin(a) * R * 0.87);
-      rune.rotation = a + (k % 2 ? Math.PI / 2 : Math.PI / 4);
-      rune.scale.set(k % 3 === 0 ? 1.8 : 1.2, 0.5);
-      rune.tint = k % 3 === 0 ? 0xffffff : 0xd8c2ff;
-      rune.alpha = (0.6 + 0.4 * Math.sin(this.clock * 4 + k)) * fade;
-      rune.blendMode = 'add';
-    }
-    // Haz de luz que sube desde el cristal.
+    // Sello (dos aros y runas): se pinta una vez y gira entero; el haz de luz sube desde el cristal.
+    const painted = this.pixelfx.threat.bake(`shrine:${R}`, R * 3, R * 3, R * 1.5, R * 1.5, (p) => drawShrineSeal(p, 0, { radius: R }));
+    const seal = layer.next(painted.texture);
+    seal.anchor.set(painted.anchorX, painted.anchorY);
+    seal.position.set(x, y);
+    seal.rotation = this.clock * 0.7;
+    seal.alpha = fade * (0.85 + pulse * 0.15);
     for (const [width, tint, alpha] of [
       [3.5 + pulse, violet, 0.22],
       [1, 0xffffff, 0.3],
@@ -1391,70 +1362,29 @@ export class Renderer {
    */
   private drawMeteor(h: Hazard, now: number) {
     const t = Math.max(0, Math.min(1, 1 - (h.at - now) / METEORS.warn));
-    const R = h.radius;
-    const scorch = this.under.next(this.tex('disc'));
-    scorch.position.set(h.x, h.y);
-    scorch.scale.set(R / CIRCLE_RADIUS);
-    scorch.tint = 0x5a0a0a;
-    scorch.alpha = 0.25 + t * 0.3;
-    const heat = this.under.next(this.tex('disc'));
-    heat.position.set(h.x, h.y);
-    heat.scale.set((R * t) / CIRCLE_RADIUS);
-    heat.tint = t > 0.8 ? 0xffd25a : 0xff6a2a;
-    heat.alpha = 0.25 + t * 0.35;
-    heat.blendMode = 'add';
-    const shadow = this.under.next(this.tex('disc'));
-    shadow.position.set(h.x, h.y);
-    shadow.scale.set((R * (0.2 + 0.5 * t)) / CIRCLE_RADIUS, (R * (0.12 + 0.3 * t)) / CIRCLE_RADIUS);
-    shadow.tint = 0x000000;
-    shadow.alpha = 0.25 + 0.35 * t;
-    // Borde que late cada vez más deprisa y anillo exterior que se cierra hasta el borde justo al caer.
-    const rim = this.threats.next(this.tex('ring'));
-    rim.position.set(h.x, h.y);
-    rim.scale.set(R / CIRCLE_RADIUS);
-    rim.tint = 0xff3c2e;
-    rim.alpha = 0.6 + 0.4 * Math.sin(this.clock * (10 + t * 30));
-    const closing = this.threats.next(this.tex('ring'));
-    closing.position.set(h.x, h.y);
-    closing.scale.set((R * (1 + (1 - t) * 1.4)) / CIRCLE_RADIUS);
-    closing.tint = 0xffb05a;
-    closing.alpha = 0.3 + t * 0.6;
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2 + Math.PI / 4;
-      const tick = this.threats.next(this.tex('px'));
-      tick.position.set(h.x + Math.cos(a) * R * 0.75, h.y + Math.sin(a) * R * 0.75);
-      tick.rotation = a;
-      tick.scale.set(2.5, 0.6);
-      tick.tint = 0xffffff;
-      tick.alpha = 0.5 + t * 0.5;
-    }
-    // La roca: baja en picado desde arriba a la derecha.
+    this.drawTelegraph(this.under, h.x, h.y, h.radius, 0xff3c2e, t);
+    // La roca baja en picado desde arriba a la derecha, cada vez más grande.
     const fall = (1 - t) * (1 - t);
-    const dx = 0.4;
-    const dy = -1;
-    const height = 190;
-    const rx = h.x + dx * height * fall;
-    const ry = h.y + dy * height * fall;
-    for (let k = 9; k >= 1; k--) {
-      const d = k * (5 + t * 3);
-      const smoke = k > 6;
-      const puff = this.threats.next(this.tex('disc'));
-      puff.position.set(rx + dx * d + Math.sin(this.clock * 20 + k) * 1.2, ry + dy * d);
-      puff.scale.set((smoke ? 5 + k * 0.4 : 7 - k * 0.6 + t * 2) / CIRCLE_RADIUS);
-      puff.tint = smoke ? 0x2a1a1a : k < 3 ? 0xffe08a : k < 5 ? 0xff9f3a : 0xff4a1a;
-      puff.alpha = smoke ? 0.3 : 0.75 - k * 0.07;
-      if (!smoke) puff.blendMode = 'add';
-    }
-    const halo = this.threats.next(this.tex('disc'));
-    halo.position.set(rx, ry);
-    halo.scale.set((10 + t * 8) / CIRCLE_RADIUS);
-    halo.tint = 0xff7a2e;
-    halo.alpha = 0.55;
-    halo.blendMode = 'add';
-    const rock = this.threats.next(this.tex(`x_meteor_${Math.floor(this.clock * 10) % 2}`));
-    rock.position.set(rx, ry);
-    rock.rotation = this.clock * 7;
-    rock.scale.set(1.1 + t * 0.9);
+    const tf = Math.min(7, Math.floor(t * 8));
+    const spin = Math.floor(this.clock * 10) % 4;
+    const painted = this.pixelfx.threat.bake(`rock:${tf}:${spin}`, 80, 96, 40, 82, (p) => drawMeteorRock(p, spin / 4, { t: (tf + 0.5) / 8 }));
+    const rock = this.threats.next(painted.texture);
+    rock.anchor.set(painted.anchorX, painted.anchorY);
+    rock.position.set(h.x + 0.4 * 190 * fall, h.y - 190 * fall);
+  }
+
+  /** Aviso de peligro de pixelfx: un fotograma precalculado por tamaño, color y avance. */
+  private drawTelegraph(pool: Pool, x: number, y: number, radius: number, color: number, u: number) {
+    const bucket = Math.max(12, Math.round(radius / 6) * 6);
+    const half = bucket + 4;
+    const frame = Math.min(TELEGRAPH_FRAMES - 1, Math.floor(clampUnit(u) * TELEGRAPH_FRAMES));
+    const painted = this.pixelfx.threat.bake(`warn:${bucket}:${color}:${frame}`, half * 2, half * 2, half, half, (p) =>
+      drawTelegraph(p, (frame + 0.5) / TELEGRAPH_FRAMES, { radius: bucket, color }),
+    );
+    const sprite = pool.next(painted.texture);
+    sprite.anchor.set(painted.anchorX, painted.anchorY);
+    sprite.position.set(x, y);
+    sprite.scale.set(radius / bucket);
   }
 
   /** Rasgo de un élite (variedad): anillo de su color y, en los acorazados, el escudo de cara al jugador. */
@@ -2104,34 +2034,13 @@ export class Renderer {
    */
   private drawEnemyShot(shot: Projectile) {
     const pool = this.threats;
-    const pulse = 1 + Math.sin(this.clock * 14 + shot.x) * 0.15;
-    const speed = Math.hypot(shot.vx, shot.vy) || 1;
-    const dx = shot.vx / speed;
-    const dy = shot.vy / speed;
     const arrow = shot.sprite === 'x_arrow';
-    const shade = pool.next(this.tex('disc'));
-    shade.position.set(shot.x, shot.y);
-    shade.scale.set(6.5 / CIRCLE_RADIUS);
-    shade.tint = 0x000000;
-    shade.alpha = 0.4;
-    const halo = pool.next(this.tex('disc'));
-    halo.position.set(shot.x, shot.y);
-    halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
-    halo.tint = 0xff3c4a;
-    halo.alpha = 0.4;
-    halo.blendMode = 'add';
-    const length = arrow ? 9 : 5;
-    const tail = pool.next(this.tex('px'));
-    tail.position.set(shot.x - dx * length, shot.y - dy * length);
-    tail.rotation = Math.atan2(shot.vy, shot.vx);
-    tail.scale.set(length, 1.2);
-    tail.tint = 0xff7a5a;
-    tail.alpha = 0.55;
-    tail.blendMode = 'add';
-    const s = pool.next(this.tex(shot.sprite));
+    const frame = Math.floor(this.clock * 12 + shot.x * 0.1) % 4;
+    const painted = this.pixelfx.threat.bake(`shot:${arrow}:${frame}`, 40, 24, 28, 12, (p) => drawEnemyOrb(p, frame / 4, { arrow }));
+    const s = pool.next(painted.texture);
+    s.anchor.set(painted.anchorX, painted.anchorY);
     s.position.set(shot.x, shot.y);
-    s.rotation = shot.angle;
-    s.scale.set(1.5);
+    s.rotation = Math.atan2(shot.vy, shot.vx);
   }
 
   /** Grano de pólvora (o de lava) en el suelo, con un destello que titila. */
@@ -2354,9 +2263,17 @@ export class Renderer {
     if (!this.ringsDrawn.has(key)) {
       this.ringsDrawn.add(key);
       const r = Math.hypot(shot.x - shot.sx, shot.y - shot.sy);
-      const half = Math.ceil(r) + 30;
-      const options = { radius: r, thickness: 10, color: 0xff6a2a, seed: Math.floor(shot.sx + shot.sy) & 0xffff, time: this.clock };
-      this.drawPixelfx(this.shots, this.pixelfx.flameRing, shot.sx, shot.sy, [half * 2, half * 2, half, half], (p) => drawFlameRing(p, t, options));
+      // La corona se precalcula por radio y fotograma del anillo (son pocos y se repiten en cada tanda).
+      const radius = Math.max(16, Math.round(r / 8) * 8);
+      const half = radius + 30;
+      const frame = Math.min(INFERNAL_FRAMES - 1, Math.floor(clampUnit(t) * INFERNAL_FRAMES));
+      const painted = this.pixelfx.flameRing.bake(`${radius}:${frame}`, half * 2, half * 2, half, half, (p) =>
+        drawFlameRing(p, (frame + 0.5) / INFERNAL_FRAMES, { radius, thickness: 10, color: 0xff6a2a, seed: 7, time: ((frame + 0.5) / INFERNAL_FRAMES) * 2 }),
+      );
+      const crown = this.shots.next(painted.texture);
+      crown.anchor.set(painted.anchorX, painted.anchorY);
+      crown.position.set(shot.sx, shot.sy);
+      crown.scale.set(r / radius);
     }
     this.drawBakedFlame(shot, Math.max(20, shot.radius * 3), 0xff4a1a, 1 - t * t);
   }
