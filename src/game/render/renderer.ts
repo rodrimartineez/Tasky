@@ -10,7 +10,10 @@ import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
 import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
+import { drawArcBolt } from '../fx/arcBolt';
 import { drawBlackHole } from '../fx/blackHole';
+import { drawFireBurst } from '../fx/fireBurst';
+import { drawGroundPool, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
 import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
@@ -136,6 +139,7 @@ interface Ring {
   radius: number;
   life: number;
   color: number;
+  fire?: boolean;
 }
 /** Impacto animado (3 fotogramas). */
 interface Hit {
@@ -155,9 +159,11 @@ interface Bolt {
 
 const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
+/** Duración de la bola de fuego de una explosión de fuego. */
+const FIRE_LIFE = 0.45;
 /** Duración de la animación de resurrección (algo mayor que la pausa de la simulación). */
 const REVIVE_ANIM = 1.1;
-const BOLT_LIFE = 0.18;
+const BOLT_LIFE = 0.24;
 const MAX_NUMBERS = 70;
 const MAX_PARTICLES = 360;
 /**
@@ -167,6 +173,8 @@ const MAX_PARTICLES = 360;
 const QUALITY = { slowFrame: 1 / 48, fastFrame: 1 / 57, lowAfter: 2, highAfter: 8, low: 0.5 };
 
 /** Azar solo visual (no afecta a la simulación). */
+const clampUnit = (v: number) => Math.min(1, Math.max(0, v));
+
 function hash(a: number, b: number) {
   let h = (a * 374761393 + b * 668265263) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -191,7 +199,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas() };
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
@@ -460,7 +468,7 @@ export class Renderer {
           }
         }
       } else if (f.type === 'ring') {
-        this.rings.push({ x: f.x, y: f.y, radius: f.radius, life: RING_LIFE, color: f.color });
+        this.rings.push({ x: f.x, y: f.y, radius: f.radius, life: f.fire ? FIRE_LIFE : RING_LIFE, color: f.color, fire: f.fire });
         // Explosiones grandes: lluvia de chispas hacia fuera.
         if (f.radius >= 24) {
           const n = Math.min(16, Math.round(f.radius / 5));
@@ -1774,43 +1782,17 @@ export class Renderer {
         return;
       }
       case 'cloud': {
-        // Charco: disco tenue del color del arma con un borde y bocanadas (o burbujas) que giran despacio.
-        const pulse = 1 + Math.sin(this.clock * 3 + shot.x) * 0.04;
-        const color = shot.color ?? 0x6bc5ff;
-        const yieldAlpha = this.yieldTo(shot.x, shot.y, shot.radius);
-        const fade = Math.min(1, shot.life * 2) * yieldAlpha;
-        const base = pool.next(this.tex('disc'));
-        base.position.set(shot.x, shot.y);
-        base.scale.set((shot.radius * pulse) / CIRCLE_RADIUS);
-        base.tint = color;
-        // Varios charcos grandes se solapan: el disco va tenue para no teñir toda la pantalla.
-        base.alpha = (shot.radius > 60 ? 0.12 : 0.22) * fade;
-        const rim = pool.next(this.tex('ring'));
-        rim.position.set(shot.x, shot.y);
-        rim.scale.set((shot.radius * pulse) / CIRCLE_RADIUS);
-        rim.tint = 0xffffff;
-        rim.alpha = 0.3 * fade;
-        const bubbles = shot.sprite === 'x_bubble';
-        for (let i = 0; i < (bubbles ? 5 : 3); i++) {
-          const a = this.clock * 0.8 + i * 2.1 + shot.x;
-          const rise = bubbles ? (this.clock * 0.7 + i * 0.37) % 1 : 0;
-          const puff = pool.next(this.tex(shot.sprite));
-          puff.position.set(shot.x + Math.cos(a) * shot.radius * 0.5, shot.y + Math.sin(a) * shot.radius * 0.4 - rise * 10);
-          // Con mucha área, las bocanadas no crecen más (se verían como bloques que tapan a los enemigos).
-          puff.scale.set(bubbles ? 1 : Math.min(3, Math.max(1, shot.radius / 22)));
-          puff.alpha = Math.min(0.55, shot.life * 0.8) * (1 - rise * 0.6) * yieldAlpha;
-        }
-        // Destellos que suben del charco.
-        for (let i = 0; i < 4; i++) {
-          const rise = (this.clock * 0.9 + i * 0.25 + shot.x * 0.01) % 1;
-          const a = i * 2.4 + shot.x;
-          const mote = pool.next(this.tex('disc'));
-          mote.position.set(shot.x + Math.cos(a) * shot.radius * 0.6, shot.y + Math.sin(a) * shot.radius * 0.35 - rise * 16);
-          mote.scale.set((1.8 * (1 - rise)) / CIRCLE_RADIUS);
-          mote.tint = 0xffffff;
-          mote.alpha = 0.7 * fade * (1 - rise);
-          mote.blendMode = 'add';
-        }
+        // Charco de zona (pixelfx): reflejos que derivan, ondas y motas que suben.
+        const kind: PoolKind = shot.sprite === 'x_bubble' ? 'bubble' : shot.sprite === 'x_magma' ? 'magma' : 'water';
+        const half = shot.radius + 16;
+        const options = {
+          radius: shot.radius,
+          color: shot.color ?? 0x6bc5ff,
+          kind,
+          fade: Math.min(1, shot.life * 2) * this.yieldTo(shot.x, shot.y, shot.radius),
+          seed: Math.floor(shot.x * 3 + shot.y) & 0xffff,
+        };
+        this.drawPixelfx(pool, this.pixelfx.pool, shot.x, shot.y, [half * 2, half * 2, half, half], (p) => drawGroundPool(p, this.clock, options));
         return;
       }
       case 'slash': {
@@ -1971,12 +1953,15 @@ export class Renderer {
       }
       case 'ray': {
         const id = this.weaponIds[shot.weapon];
-        if ((id === 'storm' || id === 'tempest') && shot.radius === 2.5) {
-          // Rayo del cielo (pixelfx): el origen del dibujo es el punto de impacto.
+        const strike = (id === 'storm' || id === 'tempest') && shot.radius === 2.5;
+        if (strike || (id === 'sunquake' && shot.radius === 6)) {
+          // Rayo del cielo (pixelfx): el origen del dibujo es el punto de impacto. La onda crece con el área del arma.
           const t = 1 - Math.max(0, shot.life) / shot.total;
           const height = shot.ty - shot.y;
-          const options = { height, topDx: shot.x - shot.tx, color: shot.color ?? 0xbfe8ff, seed: Math.floor(shot.sx * 3) & 0xffff, reach: 24 };
-          this.drawPixelfx(pool, this.pixelfx.bolt, shot.tx, shot.ty, [88, height + 48, 44, height + 8], (p) => drawLightningStrike(p, t, options));
+          const reach = shot.orbitR || 24;
+          const half = Math.ceil(reach) + 28;
+          const options = { height, topDx: shot.x - shot.tx, color: shot.color ?? 0xbfe8ff, seed: Math.floor(shot.sx * 3) & 0xffff, reach };
+          this.drawPixelfx(pool, this.pixelfx.bolt, shot.tx, shot.ty, [half * 2, height + half + 8, half, height + 8], (p) => drawLightningStrike(p, t, options));
           return;
         }
         // Haz o rayo: halo del color del arma y núcleo blanco que se estrechan al apagarse; los rayos finos, quebrados.
@@ -2593,6 +2578,13 @@ export class Renderer {
 
     for (const ring of this.rings) {
       ring.life -= dt;
+      if (ring.fire) {
+        const half = Math.ceil(ring.radius * 1.4) + 8;
+        const options = { radius: ring.radius, color: ring.color, seed: Math.floor(ring.x * 5 + ring.y * 3) & 0xffff };
+        const u = clampUnit(1 - ring.life / FIRE_LIFE);
+        this.drawPixelfx(fx, this.pixelfx.fire, ring.x, ring.y, [half * 2, half * 2, half, half], (p) => drawFireBurst(p, u, options));
+        continue;
+      }
       const t = 1 - ring.life / RING_LIFE;
       const s = fx.next(this.tex('ring'));
       s.position.set(ring.x, ring.y);
@@ -2617,32 +2609,16 @@ export class Renderer {
 
     for (const bolt of this.bolts) {
       bolt.life -= dt;
+      // Arco (pixelfx) del primer al último punto; el origen del dibujo es el inicio.
       const pts = bolt.points;
-      for (let i = 0; i + 3 < pts.length; i += 2) {
-        const dx = pts[i + 2] - pts[i];
-        const dy = pts[i + 3] - pts[i + 1];
-        const s = fx.next(this.tex('px'));
-        s.position.set(pts[i] + dx / 2, pts[i + 1] + dy / 2);
-        s.rotation = Math.atan2(dy, dx);
-        const len = Math.hypot(dx, dy) / 2;
-        const k = bolt.life / BOLT_LIFE;
-        s.scale.set(len, 3.2);
-        s.tint = bolt.color;
-        s.alpha = 0.35 * k;
-        s.blendMode = 'add';
-        const core = fx.next(this.tex('px'));
-        core.position.copyFrom(s.position);
-        core.rotation = s.rotation;
-        core.scale.set(len, 1);
-        core.alpha = k;
-        core.blendMode = 'add';
-        const flash = fx.next(this.tex('disc'));
-        flash.position.set(pts[i], pts[i + 1]);
-        flash.scale.set((2.5 + 2.5 * k) / CIRCLE_RADIUS);
-        flash.tint = bolt.color;
-        flash.alpha = 0.45 * k;
-        flash.blendMode = 'add';
-      }
+      const dx = pts[pts.length - 2] - pts[0];
+      const dy = pts[pts.length - 1] - pts[1];
+      const pad = 16;
+      const ax = pad + Math.max(0, -dx);
+      const ay = pad + Math.max(0, -dy);
+      const options = { dx, dy, color: bolt.color, seed: Math.floor(pts[0] * 3 + pts[1]) & 0xffff };
+      const u = clampUnit(1 - bolt.life / BOLT_LIFE);
+      this.drawPixelfx(fx, this.pixelfx.arc, pts[0], pts[1], [Math.abs(dx) + pad * 2, Math.abs(dy) + pad * 2, ax, ay], (p) => drawArcBolt(p, u, options));
     }
     this.bolts = this.bolts.filter((b) => b.life > 0);
 

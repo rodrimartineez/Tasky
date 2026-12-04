@@ -1,4 +1,4 @@
-import { behaviourOf, hitFxOf, PENTAGRAM_COOLDOWN_MIN, WEAPON_BY_ID } from '../content/weapons';
+import { behaviourOf, hitFxOf, isFireWeapon, PENTAGRAM_COOLDOWN_MIN, WEAPON_BY_ID } from '../content/weapons';
 import { damageEnemy, emit, hasArcana, heal, healPlayer, HOOKS, hurtPlayer, killEnemy, near, nearestEnemy, ON_HIT, queryNear, rand, weaponBoost } from './core';
 import { statsAt } from './upgrades';
 import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
@@ -109,7 +109,8 @@ function shot(w: World, ws: WeaponState, index: number, kind: ProjKind, sprite: 
 
 /** Daño en círculo a todo lo que hay dentro. */
 function blast(w: World, x: number, y: number, radius: number, damage: number, weapon: number, knockback: number, color: number, shake: number, secondary = false) {
-  emit(w, { type: 'ring', x, y, radius, color });
+  const fire = isFireWeapon(w.player.weapons[weapon]?.id ?? '');
+  emit(w, { type: 'ring', x, y, radius, color, ...(fire ? { fire } : {}) });
   emit(w, { type: 'puff', x, y, color, count: 8 });
   if (shake) emit(w, { type: 'shake', power: shake });
   const count = queryNear(x, y, radius);
@@ -143,6 +144,7 @@ function ray(w: World, weapon: number, x1: number, y1: number, x2: number, y2: n
   p.color = color;
   p.life = life;
   p.total = life;
+  return p;
 }
 
 const FREEZE_TOUGH = 0.3;
@@ -295,8 +297,10 @@ const lightning: Fire = (w, ws, index, n) => {
     const x = t.x;
     const y = t.y;
     for (let k = 0; k < strikes; k++) {
-      ray(w, index, x + (rand(w) - 0.5) * 24, y - 160, x, y, 2.5, tint(ws, 0xbfe8ff), 0.3);
-      blast(w, x, y, ws.stats.area * player.stats.area, ws.stats.damage, index, 0, tint(ws, 0xbfe8ff), 0.6);
+      const area = ws.stats.area * player.stats.area;
+      // El radio de la onda de impacto se dibuja según el área del arma (`orbitR`).
+      ray(w, index, x + (rand(w) - 0.5) * 24, y - 160, x, y, 2.5, tint(ws, 0xbfe8ff), 0.3).orbitR = area;
+      blast(w, x, y, area, ws.stats.damage, index, 0, tint(ws, 0xbfe8ff), 0.6);
     }
     if (ws.id !== 'tempest') continue;
     const hit = [t.uid];
@@ -2033,7 +2037,7 @@ export function updateProjectiles(w: World, dt: number) {
               const a = (k / SUNQUAKE.pillars) * Math.PI * 2 + w.time;
               const x = sx + Math.cos(a) * orbitR;
               const y = sy + Math.sin(a) * orbitR;
-              ray(w, weapon, x, y - 90, x, y, 6, color ?? 0xffe08a, 0.3);
+              ray(w, weapon, x, y - 90, x, y, 6, color ?? 0xffe08a, 0.3).orbitR = SUNQUAKE.radius * player.stats.area;
               blast(w, x, y, SUNQUAKE.radius * player.stats.area, damage, weapon, 20, color ?? 0xffe08a, 0, true);
             }
             emit(w, { type: 'shake', power: 2 });

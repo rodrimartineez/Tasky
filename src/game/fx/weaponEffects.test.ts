@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { Painter } from './pixelfx/painter.js';
 import { clearFrame, composite, createFrame } from './frame';
 import { drawBlackHole } from './blackHole';
+import { drawArcBolt } from './arcBolt';
+import { drawFireBurst } from './fireBurst';
+import { drawGroundPool } from './groundPool';
 import { drawLashSlash } from './lashSlash';
 import { drawLightningStrike } from './lightningStrike';
 
 const SIZE = 200;
 const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   látigo: (p, u) => drawLashSlash(p, u, { reach: 60, body: 0x6e2c12, hot: 0xff7a24, tip: 0xffe08a, seed: 3 }),
+  arco: (p, u) => drawArcBolt(p, u, { dx: 60, dy: -20, color: 0x9fe6ff, seed: 2 }),
+  charco: (p, u) => drawGroundPool(p, u * 3, { radius: 40, color: 0x6bc5ff, kind: 'water', fade: 1, seed: 4 }),
+  lava: (p, u) => drawGroundPool(p, u * 3, { radius: 40, color: 0xff5a1f, kind: 'magma', fade: 1, seed: 4 }),
+  explosión: (p, u) => drawFireBurst(p, u, { radius: 30, color: 0xff8a3a, seed: 6 }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };

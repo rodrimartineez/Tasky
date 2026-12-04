@@ -541,7 +541,8 @@ export type Fx =
   | { type: 'puff'; x: number; y: number; color: number; count: number }
   /** Impacto animado de un arma: sprites `<sprite>_0`, `_1` y `_2` (anticipación, impacto, disipación). */
   | { type: 'hit'; x: number; y: number; sprite: string }
-  | { type: 'ring'; x: number; y: number; radius: number; color: number }
+  /** `fire`: explosión de un arma de fuego (el render la dibuja como bola de fuego). */
+  | { type: 'ring'; x: number; y: number; radius: number; color: number; fire?: boolean }
   | { type: 'line'; x: number; y: number; x2: number; y2: number; color: number }
   | { type: 'shake'; power: number }
   /** Resurrección: el render anima al héroe y un halo dorado mientras la simulación hace una pausa breve. */
