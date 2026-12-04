@@ -703,14 +703,13 @@ export class Renderer {
     if (shot.total === 2) {
       // Espectro aliado: aparece y se desvanece parpadeando al final.
       const fade = Math.min(1, shot.life * 1.5, 0.3 + (WRAITH.phantomLife - shot.life) * 4) * (shot.life < 0.8 && Math.sin(t * 30) > 0 ? 0.5 : 1);
-      const bob = Math.sin(t * 5 + shot.x) * 1.5;
       disc(shot.x, shot.y, shot.radius * 1.5, color, 0.12 * fade, true);
-      this.drawSoulSprite(pool, shot.x, shot.y + bob - 4, color, true, 0, fade);
+      this.drawSoulSprite(pool, shot.x, shot.y - 4, color, true, 0, fade);
       return;
     }
     const haunting = shot.total === 1;
     const x = shot.x;
-    const y = shot.y + Math.sin(t * 7 + shot.angle) * 1.2;
+    const y = shot.y;
     if (haunting) {
       // Aro que late alrededor del poseído y hilo de luz hasta el ánima.
       const pulse = 1 + Math.sin(t * 9) * 0.12;
@@ -731,8 +730,8 @@ export class Renderer {
 
   /** Ánima o espectro de pixelfx: ocho fotogramas precalculados por color y tipo. */
   private drawSoulSprite(pool: Pool, x: number, y: number, color: number, ghost: boolean, rotation: number, alpha: number) {
-    const frame = Math.floor(this.clock * 10) % 8;
-    const painted = this.pixelfx.proj.bake(`soul:${color}:${ghost}:${frame}`, 44, 40, 22, 20, (p) => drawSoul(p, frame / 8, { color, ghost }));
+    const frame = Math.floor(this.clock * 14) % 16;
+    const painted = this.pixelfx.proj.bake(`soul:${color}:${ghost}:${frame}`, 44, 40, 22, 20, (p) => drawSoul(p, frame / 16, { color, ghost }));
     const s = pool.next(painted.texture);
     s.anchor.set(painted.anchorX, painted.anchorY);
     s.position.set(x, y);
@@ -2448,7 +2447,7 @@ export class Renderer {
       ring.life -= dt;
       if (ring.fire) {
         // Las explosiones de fuego son muchas: cada fotograma de cada tamaño se pinta una vez y se reutiliza.
-        const radius = Math.max(10, Math.round((ring.radius * 0.6) / 6) * 6);
+        const radius = Math.min(16, Math.max(8, Math.round((ring.radius * 0.3) / 4) * 4));
         const half = Math.ceil(radius * 1.4) + 8;
         const frame = Math.min(FIRE_FRAMES - 1, Math.floor(clampUnit(1 - ring.life / FIRE_LIFE) * FIRE_FRAMES));
         const variant = Math.floor(ring.x * 5 + ring.y * 3) & 1;

@@ -32,18 +32,19 @@ export function drawCrystalArc(p: Painter, time: number, o: CrystalArcOptions) {
   };
   const [mx, my] = at(0.5, R);
   p.glow(mx, my, R * arc * 0.55, base, 0.22);
-  const shine = (time * 0.9 + o.seed * 0.1) % 1.5;
+  // Onda de brillo que va y viene de un extremo a otro, sin saltos.
+  const shine = Math.abs(((time * 0.6 + o.seed * 0.1) % 2) - 1);
   for (let i = 0; i <= steps; i++) {
     const f = i / steps;
     const taper = Math.pow(Math.sin(Math.PI * (0.08 + 0.84 * f)), 0.5);
-    const gl = Math.max(0, 1 - Math.abs(f - shine) * 7);
+    const gl = Math.max(0, 1 - Math.abs(f - shine) * 4);
     const [x, y] = at(f, R);
     p.dot(...at(f, R + 2 * taper), dark);
     p.dot(...at(f, R - 2 * taper), dark);
-    p.dot(x, y, gl > 0.3 ? WHITE : base);
+    p.dot(x, y, gl > 0.5 ? WHITE : base);
     p.dot(...at(f, R + taper), i % 4 < 2 ? base : mix(base, WHITE, 0.3));
     p.dot(...at(f, R - taper), hot, 0.9);
-    if (gl > 0.2) p.glow(x, y, 5, WHITE, gl * 0.6);
+    if (gl > 0.2) p.glow(x, y, 4, WHITE, gl * 0.4);
     if (o.prism) {
       const [px, py] = at(f, R + 3.5);
       p.dot(px, py, mix(base, WHITE, 0.45 + 0.4 * Math.sin(time * 4 + f * 9)), 0.8);
