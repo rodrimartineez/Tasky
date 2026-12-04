@@ -16,6 +16,7 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
 import { drawBullet } from '../fx/bullet';
 import { drawLaser } from '../fx/laser';
@@ -216,7 +217,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -1242,33 +1243,9 @@ export class Renderer {
     const shieldWeapon = p.weapons.find((x) => x.id === 'thornmail' || x.id === 'laurel');
     if (shieldWeapon && dying === null) {
       const shroud = shieldWeapon.id === 'thornmail';
-      const tint = shroud ? 0xff5a6a : 0x9fe8a0;
       const slots = Math.max(shield, shieldWeapon.stats.amount);
       const next = Math.min(1, (shieldWeapon.step ?? 0) / Math.max(1, shieldWeapon.stats.speed));
-      for (let i = 0; i < slots; i++) {
-        const a = this.clock * 1.8 + (i / slots) * Math.PI * 2;
-        const alpha = i < shield ? 1 : i === Math.floor(shield) ? 0.15 + 0.5 * next : 0.12;
-        const leaf = this.actors.next(this.tex(shroud ? 'px' : 'disc'));
-        leaf.position.set(p.x + Math.cos(a) * 14, p.y - 2 + Math.sin(a) * 11);
-        leaf.rotation = shroud ? a : a + Math.PI / 2;
-        if (shroud) leaf.scale.set(4, 1.2);
-        else leaf.scale.set(4.2 / CIRCLE_RADIUS, 1.8 / CIRCLE_RADIUS);
-        leaf.tint = tint;
-        leaf.alpha = alpha;
-        const glow = this.actors.next(this.tex('disc'));
-        glow.position.copyFrom(leaf.position);
-        glow.scale.set(5 / CIRCLE_RADIUS);
-        glow.tint = tint;
-        glow.alpha = 0.3 * alpha;
-        glow.blendMode = 'add';
-      }
-      if (shield >= 1) {
-        const bubble = this.actors.next(this.tex('ring'));
-        bubble.position.set(p.x, p.y - 2);
-        bubble.scale.set((18 + Math.sin(this.clock * 6)) / CIRCLE_RADIUS);
-        bubble.tint = tint;
-        bubble.alpha = 0.3 + 0.1 * Math.min(3, shield);
-      }
+      this.drawPixelfx(this.actors, this.pixelfx.shield, p.x, p.y - 2, [52, 52, 26, 26], (q) => drawShieldOrbit(q, this.clock, { charges: shield, slots, next, shroud }));
     }
     if (dying !== null) {
       const fade = Math.max(0, 1 - dying * 1.15);

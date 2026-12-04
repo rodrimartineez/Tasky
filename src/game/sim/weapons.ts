@@ -745,7 +745,7 @@ const PHOTON_COLORS = [0xff5a4a, 0xff9f3a, 0xf6c945, 0x5ee08a, 0x6bc5ff, 0xb58cf
  * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con probabilidad `extra` lanza de
  * 1 a 3 estrellas más.
  */
-export const PHOTON = { lines: 6, length: 230, turn: 0.31, flash: 1.5, core: 24, extra: 0.15 };
+export const PHOTON = { lines: 4, length: 230, turn: 0.31, flash: 1.5, core: 24, extra: 0.15 };
 
 function photonStar(w: World, ws: WeaponState, index: number) {
   const { player } = w;

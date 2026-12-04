@@ -12,6 +12,7 @@ import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
+import { drawShieldOrbit } from './shieldOrbit';
 import { drawSwordSweep } from './swordSweep';
 import { drawBullet } from './bullet';
 import { drawLaser } from './laser';
@@ -47,6 +48,7 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   láser: (p, u) => drawLaser(p, u, { length: 150, half: 6, color: 0x7fe3ff, seed: 1 }),
   bala: (p, u) => drawBullet(p, u, { color: 0xffb347, slug: false }),
   tajo: (p, u) => drawSwordSweep(p, u, { radius: 40, angle: 0, heat: 0.8 }),
+  escudo: (p, u) => drawShieldOrbit(p, u * 3, { charges: 2, slots: 3, next: 0.5, shroud: true }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };
