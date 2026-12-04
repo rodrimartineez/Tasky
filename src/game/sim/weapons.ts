@@ -1578,8 +1578,8 @@ const powder: Fire = (w, ws, index, n) => {
  * esté o no en su `pass`; tras el choque tarda `dashStun` s en volver a embestir.
  */
 export const MIRROR = {
-  arc: 0.75, bastionArc: 0.46, reflect: 2, reflectSpeed: 1.6, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8,
-  pass: 1.4, bastionPass: 1.0, push: 0.8, dashBoost: 1.5, dashStun: 2,
+  arc: 0.75, bastionArc: 0.46, reflect: 2, reflectSpeed: 1.6, bastionPush: 1.2, prism: 3, prismSpread: 0.3, spin: 1.2, pulse: 1.6, prismRecharge: 0.6, bastionBash: 0.8,
+  pass: 1.4, bastionPass: 1.0, push: 0.55, dashBoost: 1.5, dashStun: 2,
 };
 
 const mirror: Fire = (w, ws, index, n) => {
@@ -2266,7 +2266,7 @@ export function updateProjectiles(w: World, dt: number) {
           let kb = 0;
           if (push) {
             e.shoveT = w.time + (bastion ? MIRROR.bastionPass : MIRROR.pass);
-            kb = p.knockback * MIRROR.push * 9 * (dashing ? MIRROR.dashBoost : 1);
+            kb = p.knockback * (bastion ? MIRROR.bastionPush : MIRROR.push) * 9 * (dashing ? MIRROR.dashBoost : 1);
             if (dashing) {
               e.state = 0;
               e.t2 = MIRROR.dashStun;
