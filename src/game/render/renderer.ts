@@ -16,6 +16,7 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawHolyBook } from '../fx/holyBook';
 import { drawSoul } from '../fx/soul';
 import { drawCrystalArc } from '../fx/crystalArc';
 import { drawSparkBolt } from '../fx/sparkBolt';
@@ -658,12 +659,6 @@ export class Renderer {
     const { x: hx, y: hy } = this.heroAt;
     const r = Math.hypot(shot.x - hx, shot.y - hy);
     const a = Math.atan2(shot.y - hy, shot.x - hx);
-    const glow = pool.next(this.tex('disc'));
-    glow.position.set(shot.x, shot.y);
-    glow.scale.set((9 + 14 * k) / CIRCLE_RADIUS);
-    glow.tint = 0xb58cff;
-    glow.alpha = 0.25 + 0.4 * k;
-    glow.blendMode = 'add';
     for (let j = 1; j <= 6; j++) {
       const ghost = pool.next(this.tex(shot.sprite));
       const back = a - j * 0.13 * (0.7 + k);
@@ -2105,7 +2100,16 @@ export class Renderer {
         }
         if (shot.kind === 'bolt' || shot.kind === 'lance')
           this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, shot.kind === 'bolt' ? 4 : 8);
-        if (shot.kind === 'orbit' && this.weaponIds[shot.weapon] === 'eclipse') this.drawRiteBook(pool, shot);
+        if (shot.kind === 'orbit' && (this.weaponIds[shot.weapon] === 'eclipse' || this.weaponIds[shot.weapon] === 'orbs')) {
+          const rite = this.weaponIds[shot.weapon] === 'eclipse';
+          if (rite) this.drawRiteBook(pool, shot);
+          const color = rite ? 0xb58cff : 0xffd75e;
+          const frame = Math.floor(this.clock * 12) % 12;
+          const painted = this.pixelfx.proj.bake(`book:${color}:${frame}`, 44, 44, 22, 22, (p) => drawHolyBook(p, frame / 12, { color, rite }));
+          const aura = pool.next(painted.texture);
+          aura.anchor.set(painted.anchorX, painted.anchorY);
+          aura.position.set(shot.x, shot.y);
+        }
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         if (shot.kind !== 'orbit') s.rotation = shot.angle;
