@@ -10,6 +10,7 @@ import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
 
 /** Media pantalla visible alrededor del jugador (render/renderer.ts: lado corto 260 px, apaisada ~16:9). */
 const VIEW = { hw: 230, hh: 130 };
+const viewOf = (w: World) => w.view ?? VIEW;
 
 function spawnProjectile(w: World, kind: ProjKind, sprite: string, weapon: number, x: number, y: number): Projectile {
   const p: Projectile = {
@@ -66,11 +67,12 @@ function aimAngle(w: World, range = 150): number {
 /** Enemigos en pantalla (copia: se puede usar después de otras consultas). */
 function onScreen(w: World): Enemy[] {
   const { player } = w;
-  const count = queryNear(player.x, player.y, Math.hypot(VIEW.hw + 10, VIEW.hh + 10));
+  const { hw, hh } = viewOf(w);
+  const count = queryNear(player.x, player.y, Math.hypot(hw + 10, hh + 10));
   const out: Enemy[] = [];
   for (let i = 0; i < count; i++) {
     const e = near[i];
-    if (Math.abs(e.x - player.x) < VIEW.hw + 10 && Math.abs(e.y - player.y) < VIEW.hh + 10 && e.def.ai !== 'reaper') out.push(e);
+    if (Math.abs(e.x - player.x) < hw + 10 && Math.abs(e.y - player.y) < hh + 10 && e.def.ai !== 'reaper') out.push(e);
   }
   return out;
 }
@@ -749,30 +751,38 @@ function photonStar(w: World, ws: WeaponState, index: number) {
   const { player } = w;
   const stars = 1 + (rand(w) < PHOTON.extra ? 1 + Math.floor(rand(w) * 3) : 0);
   const half = ws.stats.area * player.stats.area;
+  const { hw, hh } = viewOf(w);
+  // Los rayos cruzan la pantalla entera, cada uno por un sitio distinto: no hay un centro visible de donde salgan.
+  const length = Math.hypot(hw, hh) + 20;
+  const spread = Math.min(hw, hh) * 0.9;
   for (let k = 0; k < stars; k++) {
     const i = (ws.step = (ws.step ?? 0) + 1) - 1;
-    const targets = onScreen(w);
-    const t = pick(w, targets);
-    const cx = t ? t.x : player.x + (rand(w) - 0.5) * VIEW.hw;
-    const cy = t ? t.y : player.y + (rand(w) - 0.5) * VIEW.hh;
+    const t = pick(w, onScreen(w));
+    const cx = t ? t.x : player.x + (rand(w) - 0.5) * hw;
+    const cy = t ? t.y : player.y + (rand(w) - 0.5) * hh;
     const hit = new Set<Enemy>();
     for (let l = 0; l < PHOTON.lines; l++) {
       const a = i * PHOTON.turn + (l / PHOTON.lines) * Math.PI;
       const dx = Math.cos(a);
       const dy = Math.sin(a);
-      const count = queryNear(cx, cy, PHOTON.length);
+      const off = (rand(w) - 0.5) * 2 * spread;
+      const ox = player.x + (cx - player.x) * 0.5 - dy * off;
+      const oy = player.y + (cy - player.y) * 0.5 + dx * off;
+      const count = queryNear(ox, oy, length);
       for (let j = 0; j < count; j++) {
         const e = near[j];
-        const rx = e.x - cx;
-        const ry = e.y - cy;
-        if (Math.abs(rx * dy - ry * dx) < half + e.radius && Math.abs(rx * dx + ry * dy) < PHOTON.length) hit.add(e);
+        const rx = e.x - ox;
+        const ry = e.y - oy;
+        if (Math.abs(rx * dy - ry * dx) < half + e.radius && Math.abs(rx * dx + ry * dy) < length) hit.add(e);
       }
-      ray(w, index, cx - dx * PHOTON.length, cy - dy * PHOTON.length, cx + dx * PHOTON.length, cy + dy * PHOTON.length, half, PHOTON_COLORS[(l + i) % PHOTON_COLORS.length], 0.35);
+      ray(w, index, ox - dx * length, oy - dy * length, ox + dx * length, oy + dy * length, half, PHOTON_COLORS[(l + i) % PHOTON_COLORS.length], 0.35);
     }
     for (const e of hit) damageEnemy(w, e, ws.stats.damage, index, 0, 0);
+    // Destello en el punto elegido: daño de área sin dibujo, para que no se vea de dónde parten los rayos.
+    const flashRadius = PHOTON.core * Math.sqrt(player.stats.area);
     deferred.push(() => {
-      blast(w, cx, cy, PHOTON.core * Math.sqrt(player.stats.area), ws.stats.damage * PHOTON.flash, index, 0, 0xffffff, 0.5, true);
-      emit(w, { type: 'ring', x: cx, y: cy, radius: PHOTON.core * 1.6, color: PHOTON_COLORS[i % PHOTON_COLORS.length] });
+      const n = queryNear(cx, cy, flashRadius);
+      for (let j = 0; j < n; j++) damageEnemy(w, near[j], ws.stats.damage * PHOTON.flash, index, 0, 0);
     });
   }
 }
@@ -792,14 +802,15 @@ const phaser: Fire = (w, ws, index) => {
     let t: Enemy | null = null;
     if (first) for (const e of targets) if (!t || Math.hypot(e.x - player.x, e.y - player.y) > Math.hypot(t.x - player.x, t.y - player.y)) t = e;
     t ??= pick(w, targets.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y)).slice(0, 6));
-    const y = t ? t.y : player.y + (rand(w) - 0.5) * VIEW.hh;
+    const y = t ? t.y : player.y + (rand(w) - 0.5) * viewOf(w).hh;
     const half = ws.stats.area * player.stats.area * (first ? 2 : 1);
-    const count = queryNear(player.x, y, VIEW.hw + 10);
+    const hw = viewOf(w).hw;
+    const count = queryNear(player.x, y, hw + 10);
     for (let j = 0; j < count; j++) {
       const e = near[j];
-      if (Math.abs(e.y - y) < half + e.radius && Math.abs(e.x - player.x) < VIEW.hw) damageEnemy(w, e, ws.stats.damage, index, 0, 0);
+      if (Math.abs(e.y - y) < half + e.radius && Math.abs(e.x - player.x) < hw) damageEnemy(w, e, ws.stats.damage, index, 0, 0);
     }
-    ray(w, index, player.x - VIEW.hw, y, player.x + VIEW.hw, y, half, PHASER_COLORS[i % PHASER_COLORS.length], first ? 0.3 : 0.2);
+    ray(w, index, player.x - hw, y, player.x + hw, y, half, PHASER_COLORS[i % PHASER_COLORS.length], first ? 0.3 : 0.2);
   }
 };
 
@@ -1806,8 +1817,7 @@ function bounceToNext(w: World, p: Projectile): boolean {
 /** Rebota en los bordes de la pantalla (alrededor del jugador). Devuelve si ha rebotado. */
 function bounceEdges(w: World, p: Projectile): boolean {
   const { player } = w;
-  const hw = VIEW.hw;
-  const hh = VIEW.hh;
+  const { hw, hh } = viewOf(w);
   let bounced = false;
   if ((p.x < player.x - hw && p.vx < 0) || (p.x > player.x + hw && p.vx > 0)) {
     p.vx = -p.vx;

@@ -17,7 +17,6 @@ import { drawBullet } from './bullet';
 import { drawLaser } from './laser';
 import { drawDiceImpact } from './diceImpact';
 import { drawGust } from './gust';
-import { drawShieldOrbit } from './shieldOrbit';
 import { drawRuneCharge } from './runeCharge';
 import { drawHolyBook } from './holyBook';
 import { drawSoul } from './soul';
@@ -43,7 +42,6 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   espectro: (p, u) => drawSoul(p, u, { color: 0x9fc4ff, ghost: true }),
   libro: (p, u) => drawHolyBook(p, u, { color: 0xb58cff, rite: true }),
   runas: (p, u) => drawRuneCharge(p, u, { radius: 12, color: 0xffc46a }),
-  escudo: (p, u) => drawShieldOrbit(p, u * 3, { charges: 2, slots: 3, next: 0.5, shroud: false }),
   ráfaga: (p, u) => drawGust(p, u, { reach: 50, crimson: false, seed: 1 }),
   dado: (p, u) => drawDiceImpact(p, u, { radius: 30, color: 0xffd75e, face: 6 }),
   láser: (p, u) => drawLaser(p, u, { length: 150, half: 6, color: 0x7fe3ff, seed: 1 }),

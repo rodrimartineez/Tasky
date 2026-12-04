@@ -21,7 +21,6 @@ import { drawBullet } from '../fx/bullet';
 import { drawLaser } from '../fx/laser';
 import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
-import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawRuneCharge } from '../fx/runeCharge';
 import { drawHolyBook } from '../fx/holyBook';
 import { drawSoul } from '../fx/soul';
@@ -217,7 +216,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -581,6 +580,7 @@ export class Renderer {
     const { x, y } = shot;
     const r = shot.radius * (0.6 + 0.4 * open);
     const tau = Math.PI * 2;
+    const reach = Math.min(1, t / 0.8);
     const wash = pool.next(this.tex('disc'));
     wash.position.set(x, y);
     wash.scale.set(r / CIRCLE_RADIUS);
@@ -599,29 +599,32 @@ export class Renderer {
     for (let k = 0; k < 12; k++) {
       const a = (k * Math.PI) / 6 - Math.PI / 2;
       const major = k % 3 === 0;
-      const passed = (a + Math.PI / 2 + tau * 4) % tau < t * tau;
+      const passed = k / 12 < reach;
       const inner = r - (major ? 10 : 6);
       this.segment(pool, x + Math.cos(a) * inner, y + Math.sin(a) * inner, x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), major ? 1.8 : 1.1, major || passed ? accent : color, (passed ? 0.95 : 0.45) * fade, true);
     }
-    const hand = (angle: number, length: number, width: number, tint: number, dir: number) => {
-      const tx = x + Math.cos(angle) * length;
-      const ty = y + Math.sin(angle) * length;
-      for (let i = 6; i >= 1; i--) {
-        const a = angle - dir * i * 0.09;
-        this.segment(pool, x, y, x + Math.cos(a) * length, y + Math.sin(a) * length, width * 1.6, tint, 0.22 * (1 - i / 7) * fade, true);
+    // Espirales que nacen en el centro y se abren hacia el borde, donde estallan: simétricas, en vez de una manecilla.
+    const spiral = (arms: number, dir: number, width: number, tint: number, spin: number, size: number) => {
+      const steps = 22;
+      for (let arm = 0; arm < arms; arm++) {
+        const base = (arm / arms) * tau + dir * t * tau * 0.6;
+        let px = x;
+        let py = y;
+        for (let i = 1; i <= steps; i++) {
+          const f = (i / steps) * reach;
+          const a = base + dir * f * spin;
+          const nx = x + Math.cos(a) * r * 0.92 * f * size;
+          const ny = y + Math.sin(a) * r * 0.92 * f * size;
+          const head = i / steps;
+          this.segment(pool, px, py, nx, ny, width * (0.5 + head), tint, (0.25 + 0.7 * head) * fade, true);
+          px = nx;
+          py = ny;
+        }
       }
-      this.segment(pool, x, y, tx, ty, width * 2.4, tint, 0.3 * fade, true);
-      this.segment(pool, x, y, tx, ty, width, 0xffffff, fade, true);
-      const dot = pool.next(this.tex('disc'));
-      dot.position.set(tx, ty);
-      dot.scale.set(3 / CIRCLE_RADIUS);
-      dot.tint = tint;
-      dot.alpha = fade;
-      dot.blendMode = 'add';
     };
-    hand(-Math.PI / 2 + t * tau * (eternal ? 2 : 1), r * 0.92, 1.4, accent, 1);
+    spiral(2, 1, 1.4, accent, 3.2, 1);
     if (eternal) {
-      hand(-Math.PI / 2 - t * tau, r * 0.62, 1.8, color, -1);
+      spiral(2, -1, 1.2, color, 3.2, 0.8);
       circle(r * 1.06, 1, 0.45, accent, 36);
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * tau + this.clock * 0.8;
@@ -632,6 +635,11 @@ export class Renderer {
         cog.alpha = 0.8 * fade;
         cog.blendMode = 'add';
       }
+    }
+    // Al llegar al borde, las espirales estallan en un destello que se abre.
+    if (t > 0.8) {
+      const k = (t - 0.8) / 0.2;
+      circle(r * (1 + 0.15 * k), 2.2 * (1 - k * 0.6), 0.9 * (1 - k), accent, 48);
     }
     const hub = pool.next(this.tex('disc'));
     hub.position.set(x, y);
@@ -823,7 +831,7 @@ export class Renderer {
    */
   private drawGust(pool: Pool, shot: Projectile, s: Sprite, t: number, crimson: boolean) {
     s.visible = false;
-    const reach = shot.radius * 0.8;
+    const reach = shot.radius * 0.9;
     const w = Math.ceil(reach * 1.3) + 16;
     const h = Math.ceil(reach * 1.9) + 16;
     const painted = this.pixelfx.gust.paint(w, h, 8, h / 2, (p) => drawGust(p, t, { reach, crimson, seed: Math.floor(shot.x * 3 + shot.y) & 0xffff }));
@@ -863,6 +871,7 @@ export class Renderer {
     // Zoom en pasos de píxel de dispositivo: cada píxel del arte ocupa un número entero de píxeles reales.
     const ideal = Math.max(Math.min(width, height) / VIEW_SHORT, Math.max(width, height) / VIEW_LONG);
     const zoom = Math.max(1, Math.round(ideal * dpr)) / dpr;
+    w.view = { hw: width / zoom / 2, hh: height / zoom / 2 };
     const p = w.player;
     this.setGround(w.config.stage.ground);
 
@@ -1233,9 +1242,33 @@ export class Renderer {
     const shieldWeapon = p.weapons.find((x) => x.id === 'thornmail' || x.id === 'laurel');
     if (shieldWeapon && dying === null) {
       const shroud = shieldWeapon.id === 'thornmail';
+      const tint = shroud ? 0xff5a6a : 0x9fe8a0;
       const slots = Math.max(shield, shieldWeapon.stats.amount);
       const next = Math.min(1, (shieldWeapon.step ?? 0) / Math.max(1, shieldWeapon.stats.speed));
-      this.drawPixelfx(this.actors, this.pixelfx.shield, p.x, p.y - 2, [48, 48, 24, 24], (q) => drawShieldOrbit(q, this.clock, { charges: shield, slots, next, shroud }));
+      for (let i = 0; i < slots; i++) {
+        const a = this.clock * 1.8 + (i / slots) * Math.PI * 2;
+        const alpha = i < shield ? 1 : i === Math.floor(shield) ? 0.15 + 0.5 * next : 0.12;
+        const leaf = this.actors.next(this.tex(shroud ? 'px' : 'disc'));
+        leaf.position.set(p.x + Math.cos(a) * 14, p.y - 2 + Math.sin(a) * 11);
+        leaf.rotation = shroud ? a : a + Math.PI / 2;
+        if (shroud) leaf.scale.set(4, 1.2);
+        else leaf.scale.set(4.2 / CIRCLE_RADIUS, 1.8 / CIRCLE_RADIUS);
+        leaf.tint = tint;
+        leaf.alpha = alpha;
+        const glow = this.actors.next(this.tex('disc'));
+        glow.position.copyFrom(leaf.position);
+        glow.scale.set(5 / CIRCLE_RADIUS);
+        glow.tint = tint;
+        glow.alpha = 0.3 * alpha;
+        glow.blendMode = 'add';
+      }
+      if (shield >= 1) {
+        const bubble = this.actors.next(this.tex('ring'));
+        bubble.position.set(p.x, p.y - 2);
+        bubble.scale.set((18 + Math.sin(this.clock * 6)) / CIRCLE_RADIUS);
+        bubble.tint = tint;
+        bubble.alpha = 0.3 + 0.1 * Math.min(3, shield);
+      }
     }
     if (dying !== null) {
       const fade = Math.max(0, 1 - dying * 1.15);

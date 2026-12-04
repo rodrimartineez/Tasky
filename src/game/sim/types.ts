@@ -595,6 +595,8 @@ export interface UpgradeChoice {
 export type Phase = 'playing' | 'levelup' | 'purge' | 'shrine' | 'dead';
 
 export interface World {
+  /** Mitad del ancho y del alto de lo que se ve en pantalla, en píxeles del juego (lo fija el dibujado; sin él, una vista por defecto). */
+  view?: { hw: number; hh: number };
   config: RunConfig;
   rngState: number;
   phase: Phase;
