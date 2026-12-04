@@ -2117,9 +2117,21 @@ export function updateProjectiles(w: World, dt: number) {
           }
         }
         // Aguijón sembrado: tras su vuelo corto se queda clavado, esperando a quien pase.
-        if (p.total === 2 && w.time >= p.ty) p.vx = p.vy = 0;
+        const stuck = p.total === 2 && w.time >= p.ty;
+        if (stuck) p.vx = p.vy = 0;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+        // Clavado, también frena los disparos enemigos que lo tocan (la otra excepción junto a la Égida Espejo).
+        if (stuck) {
+          for (const s of w.projectiles) {
+            if (s.kind !== 'enemyShot' || s.dead) continue;
+            const reach = p.radius + s.radius;
+            if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < reach * reach) {
+              s.dead = true;
+              emit(w, { type: 'puff', x: s.x, y: s.y, color: p.color ?? 0xffc46a, count: 3 });
+            }
+          }
+        }
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count && !p.dead; i++) {
           const e = near[i];
@@ -2332,7 +2344,7 @@ const weaponOf = (w: World, p: Projectile) => w.player.weapons[p.weapon]?.id;
  */
 const ENEMY_SHOT_LIFE = { hard: 10, soft: 3.5 };
 
-/** Disparo de un enemigo hacia un ángulo. `soft`: de enemigo normal (flechas, espinas): dura menos. Solo la Égida Espejo y su evolución pueden destruir o devolver cualquier disparo enemigo. */
+/** Disparo de un enemigo hacia un ángulo. `soft`: de enemigo normal (flechas, espinas): dura menos. Solo la Égida Espejo y su evolución (que los devuelven) y los aguijones clavados (que los frenan) pueden pararlos. */
 export function enemyShot(w: World, x: number, y: number, angle: number, speed: number, damage: number, sprite = 'x_thorn', soft = false) {
   const p = spawnProjectile(w, 'enemyShot', sprite, -1, x, y);
   p.vx = Math.cos(angle) * speed;

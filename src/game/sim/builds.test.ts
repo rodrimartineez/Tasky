@@ -489,6 +489,17 @@ describe('mecánicas propias de las armas', () => {
     expect(hard.dead).toBe(false);
   });
 
+  it('un aguijón clavado frena los disparos enemigos que lo tocan', () => {
+    const w = createWorld(config('lance', tough));
+    w.player.weapons[0].timer = 0;
+    run(w, 3);
+    const sting = w.projectiles.find((q) => q.kind === 'sting' && q.total === 2 && !q.dead)!;
+    enemyShot(w, sting.x, sting.y, 0, 0, 10, 'x_arrow', true);
+    const arrow = w.projectiles[w.projectiles.length - 1];
+    run(w, 0.05);
+    expect(arrow.dead).toBe(true);
+  });
+
   it('los Aguijones de Ámbar se siembran alrededor, se quedan clavados y estallan al tercer pinchazo', () => {
     const w = createWorld(config('lance', tough));
     w.player.weapons[0].timer = 0;
