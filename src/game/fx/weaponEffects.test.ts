@@ -12,6 +12,7 @@ import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
+import { drawRuneCharge } from './runeCharge';
 import { drawHolyBook } from './holyBook';
 import { drawSoul } from './soul';
 import { drawCrystalArc } from './crystalArc';
@@ -35,6 +36,7 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   ánima: (p, u) => drawSoul(p, u, { color: 0x9fc4ff, ghost: false }),
   espectro: (p, u) => drawSoul(p, u, { color: 0x9fc4ff, ghost: true }),
   libro: (p, u) => drawHolyBook(p, u, { color: 0xb58cff, rite: true }),
+  runas: (p, u) => drawRuneCharge(p, u, { radius: 12, color: 0xffc46a }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };
