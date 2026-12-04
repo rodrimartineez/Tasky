@@ -5,9 +5,8 @@ import type { Painter } from './pixelfx/painter.js';
 
 /**
  * Escudo del Laurel y del Sudario Carmesí, con el origen en el jugador: una carga por hueco orbitando (las vacías, tenues;
- * la próxima brilla al recuperarse) y una burbuja con el borde animado mientras quede alguna carga. Laurel: brotes con
- * dos hojas y burbuja de trazos que giran con un destello. Sudario: cristales rojos con púas y burbuja de espinas que
- * late. Función pura de `time` (s).
+ * la próxima brilla al recuperarse) y una burbuja mientras quede alguna carga. Laurel: brotes con dos hojas y aro continuo con un destello.
+ * Sudario: cristales rojos con púas y aro con puntas que laten. Función pura de `time` (s).
  */
 
 export interface ShieldOrbitOptions {
@@ -24,18 +23,20 @@ export function drawShieldOrbit(p: Painter, time: number, o: ShieldOrbitOptions)
   const dark = fromPixi(o.shroud ? 0x6a0f26 : 0x2f7a46);
   if (o.charges >= 1) {
     const R = 18 + Math.sin(time * 5) * 0.8;
-    const a0 = o.shroud ? -time * 0.7 : time * 0.9;
-    const n = o.shroud ? 28 : 36;
-    p.glow(0, 0, R, base, 0.1);
-    for (let i = 0; i < n; i++) {
-      const a = a0 + (i / n) * TAU;
-      if (o.shroud) {
-        // Espinas: zigzag que late hacia fuera.
-        const r = R + (i % 2 ? 2.5 + Math.sin(time * 6 + i) : 0);
-        p.dot(Math.cos(a) * r, Math.sin(a) * r, i % 2 ? hot : base, 0.75);
-      } else if (i % 4 !== 3) {
-        p.dot(Math.cos(a) * R, Math.sin(a) * R, base, 0.45 + 0.12 * Math.min(3, o.charges));
+    p.glow(0, 0, R + 2, base, 0.22);
+    if (o.shroud) {
+      // Sudario: aro fino y, encima, puntas rojas bien visibles que giran y laten.
+      p.ring(0, 0, R, R - 1, base, 0.7);
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const a = -time * 0.7 + (i / n) * TAU;
+        const r = R + 1 + Math.sin(time * 6 + i) * 1.2;
+        p.rect(Math.cos(a) * r - 1, Math.sin(a) * r - 1, 3, 3, i % 2 ? hot : base);
       }
+    } else {
+      // Laurel: aro continuo y visible, con un destello que lo recorre.
+      p.ring(0, 0, R + 0.5, R - 1.5, base, 0.9);
+      p.ring(0, 0, R - 2, R - 3, hot, 0.35);
     }
     const g = time * (o.shroud ? 2.4 : 1.7);
     for (let i = 0; i < 8; i++) p.dot(Math.cos(g - i * 0.09) * R, Math.sin(g - i * 0.09) * R, i < 2 ? WHITE : hot, 1 - i / 8);
