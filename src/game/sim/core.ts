@@ -132,13 +132,18 @@ export const hpScale = (w: World) => timeHpScale(w) * runHp(w.config);
 export const damageScale = (w: World) => ramp(RAMP.damage, minutes(w)) * runDamage(w.config);
 /**
  * Escalada extra de los enemigos normales (ni élites ni jefes), encima de `RAMP`: con la partida avanzada deben costar
- * de matar y salir en mucha más cantidad (los élites y jefes ya escalaban bien). Ambas curvas dependen solo del minuto,
+ * de matar y hacer daño y salir en mucha más cantidad (los élites y jefes ya escalaban bien). Ambas curvas dependen solo del minuto,
  * sin techo: en el modo infinito siguen subiendo minuto a minuto (la cantidad en pantalla la frena `maxEnemies`).
- * - Vida extra: ×1,2 en el minuto 2, ×3,1 en el 10 y ×5,2 en el 15 (respecto al minuto 0).
+ * - Vida extra: ×1,3 en el minuto 2, ×4,5 en el 9, ×5 en el 10 y ×10 en el 15 (respecto al minuto 0).
+ * - Daño extra: ×1,2 en el minuto 2, ×2,3 en el 9 y ×4 en el 15.
  * - Cantidad extra: ×1,5 en el minuto 5, ×2 en el 10, ×2,5 en el 15 y ×4 en el 30.
  */
-export const NORMAL_RAMP = { hp: [0.04, 0.0033], density: 0.05 };
+export const NORMAL_RAMP = { hp: [0.05, 0.008], damage: [0.03, 0.0025], density: 0.05 };
 export const normalHpScale = (w: World) => ramp(NORMAL_RAMP.hp, minutes(w));
+/** Escalada extra de la vida de élites y jefes (los normales tienen la suya): ×2 en el minuto 5, ×4,6 en el 10 y ×8 en el 15. */
+export const BIG_HP_RAMP = [0.04, 0.007];
+export const bigHpScale = (w: World) => ramp(BIG_HP_RAMP, minutes(w));
+export const normalDamageScale = (w: World) => ramp(NORMAL_RAMP.damage, minutes(w));
 export const normalDensity = (w: World) => 1 + minutes(w) * NORMAL_RAMP.density;
 /** Los enemigos de la escalada normal: todos menos élites, jefes y la Parca. */
 const isNormal = (def: EnemyDef, elite: boolean) => !elite && def.ai !== 'boss' && def.ai !== 'reaper';
@@ -179,7 +184,7 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
   const c = champion && !elite ? RAMP.champion : null;
   const mod = modifierOf(w);
   const baseHp = elite ? def.hp * 45 : def.hp;
-  const hp = baseHp * hpScale(w) * (isNormal(def, elite) ? normalHpScale(w) : 1) * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
+  const hp = baseHp * hpScale(w) * (isNormal(def, elite) ? normalHpScale(w) : def.ai === 'reaper' ? 1 : bigHpScale(w)) * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
     def,
@@ -187,7 +192,7 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
     y,
     hp,
     maxHp: hp,
-    damage: def.damage * damageScale(w) * (elite ? 1.5 : 1) * (c?.damage ?? 1) * (mod?.enemyDamage ?? 1),
+    damage: def.damage * damageScale(w) * (isNormal(def, elite) ? normalDamageScale(w) : 1) * (elite ? 1.5 : 1) * (c?.damage ?? 1) * (mod?.enemyDamage ?? 1),
     speed: def.speed * speedScale(w) * (1 + (curseOf(w) - 1) / 2) * (mod?.enemySpeed ?? 1),
     radius: def.radius * (elite ? 1.5 : c?.radius ?? 1) * (def.ai === 'boss' ? 1 : (mod?.enemySize ?? 1)),
     elite,
@@ -494,6 +499,7 @@ export function hurtPlayer(w: World, amount: number) {
   if (shroud >= 0) dmg = Math.min(dmg, SHROUD.cap);
   p.hp -= dmg;
   w.streak = 0; // un golpe reinicia la racha
+  w.furyBase = 0;
   p.hurtTimer = 0.5;
   emit(w, { type: 'number', x: p.x, y: p.y - 10, value: dmg, crit: false, player: true });
   emit(w, { type: 'shake', power: 3 });
@@ -503,9 +509,18 @@ export function hurtPlayer(w: World, amount: number) {
  * Racha: bajas seguidas sin recibir daño (el contador sigue subiendo sin tope). Con la variedad, cada `FURY.kills`
  * bajas dan unos segundos de furia (más daño y velocidad, e inmunidad al daño).
  */
+/** Bajas seguidas que piden la furia: suben con los minutos de partida. */
+export const furyKills = (w: World) => Math.round(FURY.kills * (1 + (FURY.growth * w.time) / 60));
+
 function gainStreak(w: World) {
   w.streak = (w.streak ?? 0) + 1;
-  if (!w.config.variety || w.streak % FURY.kills !== 0) return;
+  if (!w.config.variety) return;
+  if (FURY_ACTIVE(w)) {
+    w.furyBase = w.streak; // durante la furia las bajas no cuentan para la siguiente
+    return;
+  }
+  if (w.streak - (w.furyBase ?? 0) < furyKills(w)) return;
+  w.furyBase = w.streak;
   w.furyUntil = w.time + FURY.duration * (w.player.stats.furyTime ?? 1);
   w.notice = { text: '¡Furia!', until: w.time + 2 };
   emit(w, { type: 'surge', x: w.player.x, y: w.player.y, color: 0xff7a2e, power: 2 });

@@ -120,6 +120,19 @@ export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'wisdom', name: 'Sabiduría prohibida', text: 'Sube 2 niveles al momento, pero −10 % de vida máxima.' },
   { id: 'wind', name: 'Viento veloz', text: '+20 % de velocidad, pero −10 % de área de las armas.' },
   { id: 'spring', name: 'Fuente sagrada', text: 'Cura toda la vida y +15 % de vida máxima, pero −10 % de daño.' },
+  { id: 'glass', name: 'Cañón de cristal', text: '+30 % de daño, pero −25 % de vida máxima.' },
+  { id: 'iron', name: 'Piel de hierro', text: '+2 de armadura, pero −10 % de velocidad.' },
+  { id: 'haste', name: 'Pulso acelerado', text: 'Las armas atacan un 15 % más rápido, pero −15 % de vida máxima.' },
+  { id: 'gambler', name: 'Dado trucado', text: '+30 % de suerte, pero −10 % de daño.' },
+  { id: 'thirst', name: 'Sed de sangre', text: 'Recuperas un 3 % del daño causado como vida, pero −10 % de velocidad.' },
+  { id: 'fever', name: 'Fiebre del oro', text: '+40 % de oro, pero +10 % de maldición.' },
+  { id: 'scholar', name: 'Mente aguda', text: '+25 % de experiencia, pero −15 % de área.' },
+  { id: 'phoenix', name: 'Pluma de fénix', text: 'Una resurrección extra, pero −20 % de vida máxima.' },
+  { id: 'magnet', name: 'Imán antiguo', text: '+60 % de radio de recogida, pero −10 % de daño.' },
+  { id: 'volley', name: 'Andanada', text: '+1 proyectil en cada arma, pero −20 % de daño.' },
+  { id: 'echo', name: 'Eco duradero', text: '+25 % de duración de los efectos, pero −15 % de velocidad de proyectiles.' },
+  { id: 'bloom', name: 'Savia viva', text: '+1,5 de vida por segundo, pero −10 % de daño.' },
+  { id: 'tithe', name: 'Diezmo', text: '+2 repeticiones de opciones al subir de nivel, pero −15 % de experiencia.' },
   { id: 'slotweapon', name: 'Hueco de arma', text: 'Un séptimo hueco para armas el resto de la partida.', rare: true },
   { id: 'slotpassive', name: 'Hueco de pasiva', text: 'Un séptimo hueco para pasivas el resto de la partida.', rare: true },
 ];
@@ -171,6 +184,6 @@ export const TRAITS = {
 // ── 10. Rachas y furia ──────────────────────────────────────────────────────────────────────────
 
 /**
- * Cada `kills` bajas seguidas sin recibir daño (recibir daño reinicia la racha) dan `duration` s de furia: `might` × daño y `speed` × velocidad, además de inmunidad al daño.
+ * Cada `kills` bajas seguidas sin recibir daño (recibir daño reinicia la racha) dan `duration` s de furia (las bajas hechas durante la furia no cuentan, y cada minuto de partida piden un `growth` más: `kills` · (1 + `growth` · minutos), para que no se encadene sin parar): `might` × daño y `speed` × velocidad, además de inmunidad al daño.
  */
-export const FURY = { kills: 250, duration: 6, might: 1.5, speed: 1.2 };
+export const FURY = { kills: 250, growth: 0.25, duration: 6, might: 1.5, speed: 1.2 };

@@ -53,7 +53,9 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 150px));
+  justify-content: center;
+  text-align: center;
   gap: var(--space-2);
   margin: var(--space-1) 0 0;
 }
@@ -394,9 +396,14 @@
   font-family: var(--font);
   font-size: var(--fs-xs);
 }
-.mode:disabled {
+.modeLocked {
   opacity: 0.6;
-  cursor: default;
+}
+.lockedNote {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 .modeOn {
   border-color: var(--hb-gold);
@@ -433,27 +440,6 @@
   color: var(--text);
   font: inherit;
   cursor: pointer;
-}
-
-/* Hitos de la progresión. */
-.milestones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-xs);
-  color: var(--text-faint);
-}
-.milestones li::before {
-  content: '○ ';
-}
-.milestones li.done {
-  color: var(--hb-build);
-}
-.milestones li.done::before {
-  content: '✓ ';
 }
 
 /* Ajustes de sonido (SoundControls.tsx). */

@@ -216,10 +216,11 @@ describe('La Muerte', () => {
 describe('apariciones de los jefes al azar', () => {
   const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 1);
 
-  it('siempre salen 4 jefes del escenario entre los minutos 2 y 14, sin un patrón fijo', () => {
+  it('salen entre 4 y 7 jefes del escenario entre los minutos 2 y 14, sin un patrón fijo', () => {
     const schedules = seeds.map((seed) => bossSchedule(seed));
     for (const times of schedules) {
-      expect(times).toHaveLength(MAP_BOSSES.count);
+      expect(times.length).toBeGreaterThanOrEqual(MAP_BOSSES.count[0]);
+      expect(times.length).toBeLessThanOrEqual(MAP_BOSSES.count[1]);
       expect(times).toEqual([...times].sort((a, b) => a - b));
       for (const t of times) expect(t >= 2 * 60 && t <= 14 * 60, `${t}`).toBe(true);
     }
@@ -235,18 +236,25 @@ describe('apariciones de los jefes al azar', () => {
     expect(bossSchedule(42)).toEqual(bossSchedule(42));
   });
 
-  it('en la partida aparecen los 4 jefes en sus momentos', () => {
+  it('en la partida aparecen todos los jefes en sus momentos y nunca hay más de 3 vivos', () => {
     const w = createWorld({ ...bossLevel(1, { ...BASE_STATS, maxHp: 1e12 }), seed: 11 });
     const times = w.bossTimes!;
-    let seen = 0;
+    expect(times.length).toBeGreaterThanOrEqual(MAP_BOSSES.count[0]);
+    // Con todos vivos, el cuarto espera; al caer uno sale (los jefes se retiran de uno en uno cada 20 s).
+    let step = 0;
     while (w.time < 14 * 60 + 2) {
       if (w.phase === 'levelup') chooseUpgrade(w, 0);
       run(w, 1);
-      const expected = times.filter((t) => t <= w.time).length;
-      expect(w.bossesSpawned).toBe(expected);
-      seen = expected;
+      const bosses = w.enemies.filter((e) => !e.dead && e.def.ai === 'boss');
+      expect(bosses.length).toBeLessThanOrEqual(MAP_BOSSES.maxAlive);
+      if (++step % 20 === 0) bosses[0] && (bosses[0].dead = true);
+      expect(w.bossesSpawned).toBeLessThanOrEqual(times.filter((t) => t <= w.time).length);
     }
-    expect(seen).toBe(4);
+    for (let i = 0; i < 12 && (w.bossesSpawned ?? 0) < times.length; i++) {
+      w.enemies.filter((e) => e.def.ai === 'boss').forEach((e) => (e.dead = true));
+      run(w, 1);
+    }
+    expect(w.bossesSpawned).toBe(times.length);
   }, 120_000);
 
   it('el jefe de nivel aparece entre los minutos 9 y 12, en un momento distinto cada partida', () => {

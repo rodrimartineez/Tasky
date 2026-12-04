@@ -205,9 +205,69 @@ function changeStats(w: World, change: (s: Stats) => void) {
   recomputeStats(w);
 }
 
+/** Ofertas de santuario que solo cambian estadísticas (ventaja y precio). */
+const SHRINE_TRADES: Record<string, (s: Stats) => void> = {
+  glass: (s) => {
+    s.might *= 1.3;
+    s.maxHp *= 0.75;
+  },
+  iron: (s) => {
+    s.armor += 2;
+    s.moveSpeed *= 0.9;
+  },
+  haste: (s) => {
+    s.cooldown *= 0.85;
+    s.maxHp *= 0.85;
+  },
+  gambler: (s) => {
+    s.luck *= 1.3;
+    s.might *= 0.9;
+  },
+  thirst: (s) => {
+    s.leech += 0.03;
+    s.moveSpeed *= 0.9;
+  },
+  fever: (s) => {
+    s.greed *= 1.4;
+    s.curse = (s.curse ?? 1) * 1.1;
+  },
+  scholar: (s) => {
+    s.growth += 0.25;
+    s.area *= 0.85;
+  },
+  phoenix: (s) => {
+    s.revival += 1;
+    s.maxHp *= 0.8;
+  },
+  magnet: (s) => {
+    s.pickup *= 1.6;
+    s.might *= 0.9;
+  },
+  volley: (s) => {
+    s.amount += 1;
+    s.might *= 0.8;
+  },
+  echo: (s) => {
+    s.duration *= 1.25;
+    s.projSpeed *= 0.85;
+  },
+  bloom: (s) => {
+    s.regen += 1.5;
+    s.might *= 0.9;
+  },
+  tithe: (s) => {
+    s.rerolls += 2;
+    s.growth -= 0.15;
+  },
+};
+
 /** Aplica una oferta de santuario (content/variety.ts `SHRINE_OFFERS`). */
 function applyShrine(w: World, id: string) {
   const p = w.player;
+  const trade = SHRINE_TRADES[id];
+  if (trade) changeStats(w, trade);
+  // `rerolls` y `revival` también se llevan en el jugador: se ponen al día aquí.
+  if (id === 'tithe') p.rerolls += 2;
   switch (id) {
     case 'arsenal': {
       // Siempre una arma nueva y adicional: no ocupa ninguno de los huecos.

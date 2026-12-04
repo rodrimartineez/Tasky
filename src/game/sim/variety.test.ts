@@ -3,7 +3,7 @@ import { ENEMY_BY_ID } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { BOSS_VARIANTS, FURY, MODIFIER_BY_ID, MODIFIERS, RUN_EVENTS, SHRINES, TRAITS, type EliteTrait } from '../content/variety';
 import { botPlay } from './bot';
-import { damageEnemy, FURY_ACTIVE, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
+import { damageEnemy, FURY_ACTIVE, furyKills, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
 import { BASE_STATS, passiveLimit, weaponLimit, type RunConfig, type World } from './types';
 import { newWeapon, slotsUsed } from './upgrades';
 import { chooseShrine, rollBossVariant, rollModifier } from './variety';
@@ -151,6 +151,11 @@ describe('variedad: santuarios', () => {
     const offering = offer('offering', (w) => (w.gold = 1000));
     expect(offering.gold).toBeLessThan(1000 + offering.chestGold!);
     expect(offer('wisdom').pendingLevels).toBe(2);
+    // Ofertas de ventaja y precio: cada una cambia estadísticas y deja la partida en marcha.
+    expect(offer('glass').player.stats.might).toBeGreaterThan(quiet().player.stats.might);
+    expect(offer('phoenix').player.stats.revival).toBe(quiet().player.stats.revival + 1);
+    expect(offer('tithe').player.rerolls).toBe(quiet().player.rerolls + 2);
+    expect(offer('volley').player.stats.amount).toBe(quiet().player.stats.amount + 1);
     // Saltar no cambia nada.
     const skip = quiet();
     skip.phase = 'shrine';
@@ -260,7 +265,9 @@ describe('variedad: rachas y furia', () => {
     w.player.hurtTimer = 0;
     hurtPlayer(w, 5);
     expect(w.streak).toBe(0);
-    for (let i = 0; i < FURY.kills - 1; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    const need = furyKills(w);
+    expect(need).toBeGreaterThanOrEqual(FURY.kills);
+    for (let i = 0; i < need - 1; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(FURY_ACTIVE(w)).toBe(false);
     killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(FURY_ACTIVE(w)).toBe(true);
@@ -270,6 +277,14 @@ describe('variedad: rachas y furia', () => {
     expect(1000 - e.hp).toBe(Math.round(10 * FURY.might));
     run(w, FURY.duration + 0.1);
     expect(FURY_ACTIVE(w)).toBe(false);
+    // Las bajas hechas durante la furia no cuentan, y con los minutos pide más bajas.
+    w.furyUntil = w.time + 5;
+    for (let i = 0; i < need; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    w.furyUntil = 0;
+    killEnemy(w, spawnEnemy(w, slime(), 200, 0));
+    expect(FURY_ACTIVE(w)).toBe(false);
+    w.time += 600;
+    expect(furyKills(w)).toBeGreaterThan(need * 2);
   });
 });
 

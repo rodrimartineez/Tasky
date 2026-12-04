@@ -92,6 +92,7 @@ export function PlayPage() {
   const [chosen, setChosen] = useState<RunMods>({ infinite: false, mirror: false });
   // Modo de pruebas: nivel que se quiere probar.
   const [testLevel, setTestLevel] = useState(1);
+  const [lockedNote, setLockedNote] = useState('');
   const [extras, setExtras] = useState(loadExtras);
   const saveExtras = (patch: Partial<typeof extras>) =>
     setExtras((prev) => {
@@ -348,9 +349,12 @@ export function PlayPage() {
                     type="button"
                     role="switch"
                     aria-checked={runMods[m.id]}
-                    className={`${styles.mode} ${runMods[m.id] ? styles.modeOn : ''}`}
-                    disabled={!unlocked}
-                    onClick={() => setChosen((prev) => ({ ...prev, [m.id]: !prev[m.id] }))}
+                    aria-disabled={!unlocked}
+                    className={`${styles.mode} ${runMods[m.id] ? styles.modeOn : ''} ${unlocked ? '' : styles.modeLocked}`}
+                    onClick={() => {
+                      if (unlocked) setChosen((prev) => ({ ...prev, [m.id]: !prev[m.id] }));
+                      else setLockedNote(`Nivel requerido: ${MILESTONES[m.id]}`);
+                    }}
                   >
                     <span>
                       {!unlocked && <Lock />} {m.name}
@@ -359,6 +363,11 @@ export function PlayPage() {
                 );
               })}
             </div>
+            {lockedNote && (
+              <p className={styles.lockedNote} role="status">
+                {lockedNote}
+              </p>
+            )}
             {eco.testMode && resumable && (
               <Button variant="secondary" icon={<Play />} className={styles.play} onClick={resume} disabled={!!session}>
                 Continuar la partida
@@ -370,17 +379,7 @@ export function PlayPage() {
           </>
         )}
         {!eco.testMode && (
-          <ul className={styles.milestones} aria-label="Hitos">
-            <li className={eco.unlocks.infinite ? styles.done : ''}>Nivel {MILESTONES.infinite}: modificador Infinito</li>
-            <li className={eco.unlocks.mirror ? styles.done : ''}>Nivel {MILESTONES.mirror}: modificador Reflejo</li>
-          </ul>
-        )}
-        {!eco.testMode && (
           <dl className={styles.stats}>
-            <div>
-              <dt>Niveles superados</dt>
-              <dd>{eco.passedLevel}</dd>
-            </div>
             <div>
               <dt>Mejor tiempo</dt>
               <dd>{clock(eco.bestTime)}</dd>

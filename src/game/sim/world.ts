@@ -18,16 +18,17 @@ const purgeLevel = (seed: number) =>
   seedRoll(seed, 0x5bd1e995) < PURGE.chance ? PURGE.from + Math.floor(seedRoll(seed, 0x27d4eb2f) * PURGE.span) : undefined;
 
 /**
- * Jefes del escenario: `count` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
+ * Jefes del escenario: entre `count[0]` y `count[1]` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
  * `to`. Antes del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado
  * ese minuto sí pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
  */
-export const MAP_BOSSES = { count: 4, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
+export const MAP_BOSSES = { count: [4, 7], maxAlive: 3, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
 
 /** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
 export function bossSchedule(seed: number, loop = 0): number[] {
   const roll = seededRandom(seed, 0x68e31da4 + loop * 0x1b873593);
-  const { count, from, to, early, earlyGap } = MAP_BOSSES;
+  const { from, to, early, earlyGap } = MAP_BOSSES;
+  const count = MAP_BOSSES.count[0] + Math.floor(roll() * (MAP_BOSSES.count[1] - MAP_BOSSES.count[0] + 1));
   const times: number[] = [];
   for (let k = 0; k < count; k++) {
     let t = from + roll() * (to - from);
@@ -99,8 +100,15 @@ export function createWorld(base: RunConfig): World {
  */
 export const XP_SCALE = 1.05 / TIMELINE;
 
+/**
+ * Cuanto más alto el nivel, más cuesta el siguiente: ×(1 + (nivel − 1) / XP_SLOWDOWN) (×1,9 en el nivel 60). Así no se
+ * sube tan deprisa a mitad de partida y se llega a unos 70 al acabar los 15 minutos (antes pasaba de 80).
+ */
+export const XP_SLOWDOWN = 70;
+
 /** Experiencia necesaria para pasar del nivel `level` al siguiente. */
-export const xpForLevel = (level: number) => Math.round((5 + (level - 1) * 5 + Math.floor(Math.pow(level - 1, 1.9) * 0.6)) * XP_SCALE);
+export const xpForLevel = (level: number) =>
+  Math.round((5 + (level - 1) * 5 + Math.floor(Math.pow(level - 1, 1.9) * 0.6)) * XP_SCALE * (1 + (level - 1) / XP_SLOWDOWN));
 
 // ── Aparición de enemigos ───────────────────────────────────────────────────────────────────────
 
@@ -157,7 +165,10 @@ function updateSpawns(w: World, dt: number) {
   // Jefes del escenario en sus momentos sorteados; llegan por un punto al azar alrededor del jugador.
   const bossDef = ENEMY_BY_ID.get(stage.boss);
   const bossTimes = w.bossTimes ?? [];
-  while (bossDef && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
+  // Nunca más de `maxAlive` a la vez: si ya hay tantos vivos, el siguiente espera a que caiga uno.
+  let alive = bossDef ? w.enemies.filter((e) => !e.dead && e.def === bossDef).length : 0;
+  while (bossDef && alive < MAP_BOSSES.maxAlive && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
+    alive += 1;
     w.bossesSpawned = (w.bossesSpawned ?? 0) + 1;
     const at = ringPoint(w);
     const boss = spawnEnemy(w, bossDef, at.x, at.y);
