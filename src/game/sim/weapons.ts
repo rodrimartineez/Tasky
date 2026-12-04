@@ -541,12 +541,15 @@ const vento: Fire = (w, ws, index, n) => {
     const angle = around ? (ws.step / 2) * 0.9 : dir > 0 ? 0 : Math.PI;
     const cx = player.x + Math.cos(angle) * reach * 0.45;
     const cy = player.y + Math.sin(angle) * reach * 0.45 + (around ? 0 : (rand(w) - 0.5) * 16);
-    const r = reach * 0.42;
-    const count = queryNear(cx, cy, r);
-    for (let j = 0; j < count; j++) {
-      const e = near[j];
-      damageEnemy(w, e, damage, index, Math.cos(angle) * ws.stats.knockback, Math.sin(angle) * ws.stats.knockback);
+    // Zona de daño: el abanico del dibujo (sale de `cx, cy` y se abre hasta ~0,72 × el alcance), cubierto con tres círculos.
+    const length = reach * 0.72;
+    const struck = new Set<Enemy>();
+    for (const f of [0.25, 0.55, 0.85]) {
+      const r = (0.2 + 0.75 * f) * length * 0.75;
+      const count = queryNear(cx + Math.cos(angle) * f * length, cy + Math.sin(angle) * f * length, r);
+      for (let j = 0; j < count; j++) struck.add(near[j]);
     }
+    for (const e of struck) damageEnemy(w, e, damage, index, Math.cos(angle) * ws.stats.knockback, Math.sin(angle) * ws.stats.knockback);
     const p = spawnProjectile(w, 'slash', look(ws, 'x_vento'), index, cx, cy);
     p.angle = angle + (rand(w) - 0.5) * 0.4;
     p.radius = reach * 0.8;
