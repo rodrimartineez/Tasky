@@ -2489,13 +2489,13 @@ export class Renderer {
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {
     const options = {
-      halfWidth: shot.radius,
+      halfWidth: shot.radius * 1.3,
       halfHeight: COLUMN_HALF,
       evolved: shot.sprite !== 'x_mana',
       fade: Math.min(1, shot.life * 4),
       seed: 3,
     };
-    const hw = Math.ceil(shot.radius * 2.6) + 8;
+    const hw = Math.ceil(shot.radius * 3.4) + 8;
     this.drawPixelfx(pool, this.pixelfx.beam, shot.x, shot.y, [hw * 2, COLUMN_HALF * 2 + 4, hw, COLUMN_HALF + 2], (p) => drawManaBeam(p, this.clock, options));
   }
 

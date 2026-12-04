@@ -1511,7 +1511,7 @@ function land(w: World, p: Projectile) {
  * Mecha Detonante: separación entre granos, mínimo de granos para prender, barril (radio × área y daño × el suyo) si no hay
  * reguero, retraso entre chispas, y en el Sendero Volcánico cada cuántos granos queda lava, su tic y su vida.
  */
-export const POWDER = { spacing: 10, minGrains: 3, keg: { radius: 2, damage: 2.5 }, waveDelay: 0.2, lavaEvery: 5, lavaTick: 0.4, lavaLife: 2, lava: 0.35 };
+export const POWDER = { spacing: 10, minGrains: 3, keg: { radius: 2, damage: 2.5 }, waveDelay: 0.2, lavaEvery: 2, lavaTick: 0.4, lavaLife: 2, lava: 0.35 };
 
 /** Va dejando granos de pólvora al caminar (se borran al pasar `duration` segundos). */
 function layPowder(w: World, ws: WeaponState) {

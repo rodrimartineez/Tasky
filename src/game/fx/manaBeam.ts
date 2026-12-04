@@ -24,7 +24,7 @@ export function drawManaBeam(p: Painter, time: number, o: ManaBeamOptions) {
   const base = fromPixi(evolved ? 0xffc86b : 0x8fb8ff);
   const hot = mix(base, WHITE, 0.6);
   p.fade = o.fade;
-  const wave = Math.min(hw, 14);
+  const wave = Math.min(hw, 18);
 
   const taper = (y: number) => Math.pow(Math.sin(Math.PI * clamp((y + hh) / (2 * hh))), 0.6);
   p.glowLine(0, -hh * 0.9, 0, hh * 0.9, wave * 1.3, base, 0.16);
