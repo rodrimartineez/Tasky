@@ -66,31 +66,34 @@ export function drawSurge(p: Painter, u: number, o: SurgeOptions) {
   });
 }
 
-/** Aura de la furia, con el origen en el centro del jugador (`phase` 0–1, un ciclo): lenguas de fuego que lamen su silueta, brasas y un resplandor. */
+/** Aura de fuego de la furia, con el origen en el centro del jugador (`phase` 0–1, un ciclo): una cáscara de fuego que envuelve toda su silueta, más larga por arriba, hueca por dentro, con brasas que suben. */
 export function drawFury(p: Painter, phase: number, o: { seed: number }) {
-  const a = phase * TAU;
+  const ph = phase * TAU;
   const red = fromPixi(0xff3a1a);
   const orange = fromPixi(0xff8a2e);
   const yellow = fromPixi(0xffd25a);
-  p.glow(0, -2, 20, red, 0.4);
-  p.glow(0, -4, 13, orange, 0.35);
-  // Lenguas que nacen en el suelo y suben lamiendo la silueta (la silueta se dibuja encima).
-  const tongues = 11;
-  for (let t = 0; t < tongues; t++) {
-    const bx = -11 + (t / (tongues - 1)) * 22;
-    const edge = Math.abs(bx) / 11;
-    const lift = 14 + 14 * (0.5 + 0.5 * Math.sin(a + t * 1.7)) + edge * 6;
-    const sway = Math.sin(a * 2 + t * 2.1) * 2.4;
-    for (let y = 0; y <= lift; y++) {
-      const f = y / lift;
-      const half = Math.pow(1 - f, 0.9) * (2.2 + (t % 3) * 0.5);
-      const x = bx + sway * f * f + (bx > 0 ? 1 : -1) * f * 2;
-      p.rect(x - half, 9 - y - edge * 4, Math.max(1, half * 2), 1, f < 0.3 ? yellow : f < 0.65 ? orange : red, f < 0.85 ? 1 : 0.6);
-    }
-  }
-  // Brasas que suben.
-  for (let i = 0; i < 9; i++) {
+  p.glow(0, -2, 22, red, 0.3);
+  p.shade(-30, -32, 30, 28, (x, y, out) => {
+    const dx = x / 13;
+    const dy = (y + 2) / 17;
+    const d = Math.hypot(dx, dy);
+    // El fuego se estira hacia arriba y se agita con ruido que hierve en bucle.
+    const up = dy < 0 ? 1 + 0.9 * -dy : 1;
+    const n = noise2(x * 0.22 + Math.cos(ph) * 1.6, y * 0.22 + Math.sin(ph) * 1.6, o.seed);
+    const m = noise2(x * 0.5 + Math.sin(ph) * 2, y * 0.5 - Math.cos(ph) * 2, o.seed + 4);
+    const outer = 0.98 + 0.55 * n * up + 0.1 * m;
+    const inner = 0.7 + 0.1 * m;
+    if (d < inner || d > outer) return;
+    const t = (d - inner) / (outer - inner);
+    out.c = t < 0.35 ? yellow : t < 0.7 ? orange : red;
+    out.a = Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * 0.95;
+    out.l = orange;
+    out.k = 0.2;
+  });
+  // Brasas que suben por los lados.
+  for (let i = 0; i < 12; i++) {
     const s = (phase + rand(o.seed, i)) % 1;
-    p.dot((rand(o.seed, i, 3) - 0.5) * 26 + Math.sin(s * 8 + i) * 2, 6 - s * 40, i % 2 ? yellow : orange, Math.sin(Math.PI * s));
+    const side = i % 2 ? 1 : -1;
+    p.dot(side * (9 + rand(o.seed, i, 3) * 6) + Math.sin(s * 8 + i) * 2, 6 - s * 36, i % 3 ? orange : yellow, Math.sin(Math.PI * s));
   }
 }
