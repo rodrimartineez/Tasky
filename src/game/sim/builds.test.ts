@@ -474,15 +474,14 @@ describe('mecánicas propias de las armas', () => {
     expect(charger.state).not.toBe(2);
   });
 
-  it('los ataques del jugador parten las flechas de los enemigos normales, pero no los disparos de jefe', () => {
+  it('ningún ataque del jugador parte los proyectiles de los enemigos, flechas incluidas (solo la Égida los refleja)', () => {
     const w = createWorld(config('spark', tough));
     dummy(w, w.player.x + 90, w.player.y);
     w.player.weapons[0].timer = 0;
     enemyShot(w, w.player.x + 45, w.player.y, Math.PI, 65, 10, 'x_arrow', true);
     const arrow = w.projectiles[w.projectiles.length - 1];
     run(w, 0.4);
-    expect(arrow.dead).toBe(true);
-    expect(w.player.hp).toBe(w.player.stats.maxHp);
+    expect(arrow.dead).toBe(false);
     enemyShot(w, w.player.x + 45, w.player.y, Math.PI, 65, 10);
     const hard = w.projectiles[w.projectiles.length - 1];
     w.player.weapons[0].timer = 0;

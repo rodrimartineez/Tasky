@@ -2320,35 +2320,7 @@ export function updateProjectiles(w: World, dt: number) {
     }
     if (p.life <= 0) p.dead = true;
   }
-  interceptSoftShots(w);
   flush();
-}
-
-/** Proyectiles del jugador que destruyen los disparos blandos (flechas y espinas de enemigos normales) al cruzarse. */
-const INTERCEPTORS = new Set<ProjKind>(['bolt', 'lance', 'orbit', 'bounce', 'critter', 'flare', 'sting', 'slash', 'wave', 'ram']);
-
-/**
- * Contramedida a las lluvias de flechas: cualquier proyectil del jugador que se cruce con una flecha la parte (los
- * disparos de jefe no son blandos y no se ven afectados). Así atacar hacia los arqueros también defiende.
- */
-function interceptSoftShots(w: World) {
-  let soft = 0;
-  for (const p of w.projectiles) if (p.soft && !p.dead) soft++;
-  if (soft === 0) return;
-  for (const q of w.projectiles) {
-    if (q.dead || q.weapon < 0 || !INTERCEPTORS.has(q.kind)) continue;
-    const reach = q.kind === 'slash' ? q.radius * 0.5 : q.radius + 3;
-    for (const s of w.projectiles) {
-      if (!s.soft || s.dead) continue;
-      const dx = s.x - (q.kind === 'wave' ? q.sx : q.x);
-      const dy = s.y - (q.kind === 'wave' ? q.sy : q.y);
-      const hit = q.kind === 'wave' ? Math.abs(Math.hypot(dx, dy) - q.radius) < 6 : dx * dx + dy * dy < reach * reach;
-      if (!hit) continue;
-      s.dead = true;
-      emit(w, { type: 'puff', x: s.x, y: s.y, color: 0xe8e0d0, count: 3 });
-      if (--soft === 0) return;
-    }
-  }
 }
 
 /** Id del arma que lanzó un proyectil. */
@@ -2360,7 +2332,7 @@ const weaponOf = (w: World, p: Projectile) => w.player.weapons[p.weapon]?.id;
  */
 const ENEMY_SHOT_LIFE = { hard: 10, soft: 3.5 };
 
-/** Disparo de un enemigo hacia un ángulo. `soft`: lo destruyen los ataques del jugador (flechas, espinas). */
+/** Disparo de un enemigo hacia un ángulo. `soft`: de enemigo normal (flechas, espinas): dura menos. Solo la Égida Espejo y su evolución pueden destruir o devolver cualquier disparo enemigo. */
 export function enemyShot(w: World, x: number, y: number, angle: number, speed: number, damage: number, sprite = 'x_thorn', soft = false) {
   const p = spawnProjectile(w, 'enemyShot', sprite, -1, x, y);
   p.vx = Math.cos(angle) * speed;
