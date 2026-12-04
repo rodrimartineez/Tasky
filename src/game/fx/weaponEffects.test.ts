@@ -12,6 +12,7 @@ import { drawLashSlash } from './lashSlash';
 import { drawManaBeam } from './manaBeam';
 import { drawSparkBolt } from './sparkBolt';
 import { drawStinger } from './stinger';
+import { drawGust } from './gust';
 import { drawShieldOrbit } from './shieldOrbit';
 import { drawPentacle } from './pentacle';
 import { drawRuneCharge } from './runeCharge';
@@ -41,6 +42,7 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   runas: (p, u) => drawRuneCharge(p, u, { radius: 12, color: 0xffc46a }),
   sello: (p, u) => drawPentacle(p, u, { radius: 60, color: 0xd9b8ff }),
   escudo: (p, u) => drawShieldOrbit(p, u * 3, { charges: 2, slots: 3, next: 0.5, shroud: false }),
+  ráfaga: (p, u) => drawGust(p, u, { reach: 50, crimson: false, seed: 1 }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
   vórtice: (p, u) => drawBlackHole(p, u * 2, { radius: 40, color: 0xb58cff, accent: 0xffffff, arms: 3, angle: 0.4, fade: 1, collapse: 0, seed: 5 }),
 };

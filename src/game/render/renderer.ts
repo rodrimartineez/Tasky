@@ -16,6 +16,7 @@ import { drawBlackHole } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
+import { drawGust } from '../fx/gust';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawPentacle } from '../fx/pentacle';
 import { drawRuneCharge } from '../fx/runeCharge';
@@ -215,7 +216,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), shield: new PixelfxCanvas(), seal: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), gust: new PixelfxCanvas(), shield: new PixelfxCanvas(), seal: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -852,37 +853,15 @@ export class Renderer {
    * filo cian; el Vendaval la vuelve carmesí y rosa.
    */
   private drawGust(pool: Pool, shot: Projectile, s: Sprite, t: number, crimson: boolean) {
-    const [body, edgeTint, streakTint] = crimson ? [0xff2d6e, 0xff8cc0, 0xffd0e4] : [0x1fb8b0, 0x6ff6ff, 0xc8fff6];
-    const sweep = 1 - (1 - Math.min(1, t * 2.5)) ** 2;
-    const fade = (1 - t) ** 0.7 * (shot.radius > 60 ? 0.55 : 1);
-    const sx = (shot.radius * 1.2) / 20;
-    s.scale.set(sx * (0.5 + 0.5 * sweep), sx * (1.1 - 0.4 * t));
-    s.tint = body;
-    s.alpha = fade * 0.8;
-    s.blendMode = 'add';
-    const edge = pool.next(this.tex(shot.sprite));
-    edge.position.set(shot.x, shot.y);
-    edge.rotation = shot.angle;
-    edge.scale.set(s.scale.x * 1.15, s.scale.y * 0.7);
-    edge.tint = edgeTint;
-    edge.alpha = fade * 0.5;
-    edge.blendMode = 'add';
-    // Rachas: líneas finas que se adelantan al tajo y se estiran al irse.
-    const cos = Math.cos(shot.angle);
-    const sin = Math.sin(shot.angle);
-    const r = shot.radius * 0.5;
-    for (let i = 0; i < 4; i++) {
-      const lane = (i - 1.5) * r * 0.32;
-      const push = r * (0.1 + 0.9 * sweep) - Math.abs(lane) * 0.4 + (i % 2) * 6;
-      const len = r * (0.35 + 0.4 * t) * (i % 2 ? 0.7 : 1);
-      const line = pool.next(this.tex('px'));
-      line.position.set(shot.x + cos * push - sin * lane, shot.y + sin * push + cos * lane);
-      line.rotation = shot.angle;
-      line.scale.set(len / 2, 0.5);
-      line.tint = streakTint;
-      line.alpha = fade * 0.7;
-      line.blendMode = 'add';
-    }
+    s.visible = false;
+    const reach = shot.radius * 0.8;
+    const w = Math.ceil(reach * 1.3) + 16;
+    const h = Math.ceil(reach * 1.9) + 16;
+    const painted = this.pixelfx.gust.paint(w, h, 8, h / 2, (p) => drawGust(p, t, { reach, crimson, seed: Math.floor(shot.x * 3 + shot.y) & 0xffff }));
+    const g = pool.next(painted.texture);
+    g.anchor.set(painted.anchorX, painted.anchorY);
+    g.position.set(shot.x, shot.y);
+    g.rotation = shot.angle;
   }
 
   private spark(x: number, y: number, vx: number, vy: number, life: number, color: number, opts: Partial<Particle> = {}) {
