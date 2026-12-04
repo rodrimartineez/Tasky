@@ -166,9 +166,9 @@ interface Bolt {
 const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
 /** Duración de la bola de fuego de una explosión de fuego. */
-const FIRE_LIFE = 0.45;
+const FIRE_LIFE = 0.32;
 /** Fotogramas con que se precalcula esa bola de fuego. */
-const FIRE_FRAMES = 9;
+const FIRE_FRAMES = 7;
 /** Duración de la animación de resurrección (algo mayor que la pausa de la simulación). */
 const REVIVE_ANIM = 1.1;
 const BOLT_LIFE = 0.24;
@@ -2527,7 +2527,7 @@ export class Renderer {
       ring.life -= dt;
       if (ring.fire) {
         // Las explosiones de fuego son muchas: cada fotograma de cada tamaño se pinta una vez y se reutiliza.
-        const radius = Math.max(12, Math.round(ring.radius / 6) * 6);
+        const radius = Math.max(10, Math.round((ring.radius * 0.6) / 6) * 6);
         const half = Math.ceil(radius * 1.4) + 8;
         const frame = Math.min(FIRE_FRAMES - 1, Math.floor(clampUnit(1 - ring.life / FIRE_LIFE) * FIRE_FRAMES));
         const variant = Math.floor(ring.x * 5 + ring.y * 3) & 1;
