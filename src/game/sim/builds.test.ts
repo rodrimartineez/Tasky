@@ -345,7 +345,7 @@ describe('mecánicas propias de las armas', () => {
     expect(books().length).toBe(ws.stats.amount);
   });
 
-  it('el Vendaval Carmesí suelta un ciclón cada cierto número de tajos que golpea a todo lo que hay alrededor', () => {
+  it('la Danza del Vendaval suelta un ciclón cada cierto número de tajos que golpea a todo lo que hay alrededor', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     const ws = put(w, 'galedance');

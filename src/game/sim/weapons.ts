@@ -495,7 +495,7 @@ HOOKS.shieldBreak = (w, index) => {
 const ventoBonus = (w: World, ws: WeaponState) => Math.min(8 * Math.min(ws.level, 8), (w.player.moveTime ?? 0) * 8);
 
 /**
- * Vendaval Carmesí: cada `every` tajos, un ciclón carmesí: `damage` × el daño del tajo a todo lo que hay a `reach` × su
+ * Danza del Vendaval: cada `every` tajos, un ciclón carmesí: `damage` × el daño del tajo a todo lo que hay a `reach` × su
  * alcance, con empuje hacia fuera; `cuts` tajos que se suceden en espiral lo dibujan y cura `heal`.
  */
 export const GALE = { every: 16, cuts: 12, reach: 1.25, damage: 2.5, knockback: 70, heal: 4 };

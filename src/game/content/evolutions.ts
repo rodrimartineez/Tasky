@@ -179,7 +179,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'vento',
     { union: 'galewhip' },
-    { id: 'galedance', name: 'Vendaval Carmesí', description: 'Tajos delante y, cada pocos, un ciclón carmesí que arrasa a tu alrededor; los críticos te curan y estallan.', icon: 'w_galedance', proj: 'x_galedance', interval: 0.05, crit: 0.12 },
+    { id: 'galedance', name: 'Danza del Vendaval', description: 'Tajos delante y, cada pocos, un ciclón carmesí que arrasa a tu alrededor; los críticos te curan y estallan.', icon: 'w_galedance', proj: 'x_galedance', interval: 0.05, crit: 0.12 },
     { damage: 40, cooldown: 1.5, amount: 8, area: 110, duration: 0.4, knockback: 5 },
   ),
   evolution(

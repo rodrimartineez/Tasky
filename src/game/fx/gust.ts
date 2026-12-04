@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Ráfaga del Viento Sacro (turquesa, ondulante, con remolinos en el frente) y del Vendaval Carmesí (carmesí y rosa, vetas
+ * Ráfaga del Viento Sacro (turquesa, ondulante, con remolinos en el frente) y de la Danza del Vendaval (carmesí y rosa, vetas
  * rectas), mirando a la derecha con el origen en el jugador: una masa de aire en abanico surcada por vetas finas que
  * corren hacia delante. El frente no se corta: se deshace en motas dispersas. Función pura de `u` (0–1).
  */
@@ -35,11 +35,11 @@ export function drawGust(p: Painter, u: number, o: GustOptions) {
     // El frente se deshace: cuanto más cerca de la punta, menos píxeles sobreviven (disperso, sin corte recto).
     const gone = clamp((x - (front - R * 0.35)) / (R * 0.35 + 6));
     if (gone > 0 && noise2(x * 0.7, y * 0.7, o.seed + 9) < gone * 1.15) return;
-    const v = noise2(x * (sacred ? 0.07 : 0.045) - u * 5, yy * 0.55, o.seed);
-    const k = Math.pow(clamp((v - 0.45) * 3), 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
+    const v = noise2(x * (sacred ? 0.03 : 0.045) - u * 5, yy * (sacred ? 0.4 : 0.55), o.seed);
+    const k = Math.pow(clamp((v - (sacred ? 0.36 : 0.45)) * (sacred ? 3.6 : 3)), sacred ? 0.8 : 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
     if (k < 0.12) return;
     out.c = k > 0.7 ? WHITE : k > 0.4 ? streak : mix(body, edge, 0.4);
-    out.a = clamp(k * 1.1);
+    out.a = sacred ? 1 : clamp(k * 1.1);
   });
   // Motas que se lleva el viento, más allá del frente.
   for (let i = 0; i < 14; i++) {
