@@ -33,11 +33,19 @@ export function drawGust(p: Painter, u: number, o: GustOptions) {
     if (q > 1) return;
     const f = x / Math.max(1, front);
     // El frente se deshace: cuanto más cerca de la punta, menos píxeles sobreviven (disperso, sin corte recto).
-    const gone = clamp((x - (front - R * 0.35)) / (R * 0.35 + 6));
+    const span = R * (sacred ? 0.22 : 0.35);
+    const gone = clamp((x - (front - span)) / (span + 6));
     if (gone > 0 && noise2(x * 0.7, y * 0.7, o.seed + 9) < gone * 1.15) return;
     const v = noise2(x * (sacred ? 0.03 : 0.045) - u * 5, yy * (sacred ? 0.4 : 0.55), o.seed);
-    const k = Math.pow(clamp((v - (sacred ? 0.36 : 0.45)) * (sacred ? 3.6 : 3)), sacred ? 0.8 : 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
-    if (k < 0.12) return;
+    const k = Math.pow(clamp((v - (sacred ? 0.28 : 0.45)) * (sacred ? 4 : 3)), sacred ? 0.8 : 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
+    if (k < 0.12) {
+      // Viento Sacro: velo de aire entre las vetas, para que se lea como una masa y no como puntos.
+      if (sacred) {
+        out.c = body;
+        out.a = 0.5 * (1 - q) * (0.4 + 0.6 * Math.min(1, f));
+      }
+      return;
+    }
     out.c = k > 0.7 ? WHITE : k > 0.4 ? streak : mix(body, edge, 0.4);
     out.a = sacred ? 1 : clamp(k * 1.1);
   });
