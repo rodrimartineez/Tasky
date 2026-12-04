@@ -19,6 +19,9 @@ export interface GroundPoolOptions {
   seed: number;
 }
 
+/** Segundos de un ciclo completo: el dibujo es periódico, así que se puede precalcular en pocos fotogramas. */
+export const POOL_LOOP = 3;
+
 export function drawGroundPool(p: Painter, time: number, o: GroundPoolOptions) {
   const { radius: r, kind, seed } = o;
   const base = fromPixi(o.color);
@@ -26,10 +29,11 @@ export function drawGroundPool(p: Painter, time: number, o: GroundPoolOptions) {
   const deep = mix(base, 0, 0.6);
   const magma = kind === 'magma';
   p.fade = o.fade;
+  const ph = (time * TAU) / POOL_LOOP;
   const E = Math.ceil(r + 2);
 
   p.shade(-E, -E, E, E, (x, y, out) => {
-    const wobble = (noise2(Math.atan2(y, x) * 3 + seed, time * 0.8, seed) - 0.5) * 2.5;
+    const wobble = (noise2(Math.atan2(y, x) * 3 + seed + Math.cos(ph) * 1.2, Math.sin(ph) * 1.2, seed) - 0.5) * 2.5;
     const d = Math.hypot(x, y) - wobble;
     if (d > r) return;
     if (d > r - 1.5) {
@@ -40,8 +44,8 @@ export function drawGroundPool(p: Painter, time: number, o: GroundPoolOptions) {
       return;
     }
     // Reflejos: ondas que se cruzan y derivan (0–1).
-    const t = time * 0.9;
-    const n = 0.5 + 0.5 * (Math.sin(x * 0.19 + t + Math.sin(y * 0.15 + t * 0.7) * 1.8) * Math.sin(y * 0.21 - t * 0.8 + Math.sin(x * 0.17 - t * 0.5) * 1.5));
+    const t = ph;
+    const n = 0.5 + 0.5 * (Math.sin(x * 0.19 + t + Math.sin(y * 0.15 + t) * 1.8) * Math.sin(y * 0.21 - t + Math.sin(x * 0.17 - t) * 1.5));
     if (magma) {
       // Corteza oscura con grietas incandescentes.
       const crack = Math.abs(n - 0.5) < 0.05;
@@ -64,14 +68,14 @@ export function drawGroundPool(p: Painter, time: number, o: GroundPoolOptions) {
 
   // Ondas que nacen en el centro y se expanden.
   for (let k = 0; k < 2; k++) {
-    const f = (time * 0.45 + k * 0.5 + rand(seed, k) * 0.2) % 1;
+    const f = (time / POOL_LOOP + k * 0.5 + rand(seed, k) * 0.2) % 1;
     p.ring(0, 0, r * f, 1, magma ? base : hot, 0.55 * (1 - f));
   }
   // Motas (burbujas, brasas o destellos) que suben.
   const motes = kind === 'bubble' ? 7 : 5;
   for (let i = 0; i < motes; i++) {
-    const rise = (time * 0.7 + i * 0.37 + rand(seed, i, 3)) % 1;
-    const a = rand(seed, i, 4) * TAU + time * 0.15;
+    const rise = (time / POOL_LOOP + i * 0.37 + rand(seed, i, 3)) % 1;
+    const a = rand(seed, i, 4) * TAU + ph;
     const d = r * 0.7 * rand(seed, i, 5);
     const x = Math.cos(a) * d;
     const y = Math.sin(a) * d * 0.9 - rise * 14;

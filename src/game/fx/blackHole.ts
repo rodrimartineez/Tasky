@@ -23,6 +23,9 @@ export interface BlackHoleOptions {
 
 const VOID = 0x07040d;
 
+/** Segundos que dura un ciclo completo: el dibujo es periódico, así que se puede precalcular en pocos fotogramas. */
+export const HOLE_LOOP = 3;
+
 export function drawBlackHole(p: Painter, time: number, o: BlackHoleOptions) {
   const { arms, angle, seed } = o;
   const r = o.radius * (1 - 0.55 * o.collapse);
@@ -36,7 +39,7 @@ export function drawBlackHole(p: Painter, time: number, o: BlackHoleOptions) {
 
   // Brazos en espiral logarítmica que salen del núcleo y giran hacia fuera; entre ellos casi no hay nada.
   const twist = 4.4;
-  const spin = time * 2.2;
+  const spin = time * (TAU / HOLE_LOOP);
   p.shade(-E, -E, E, E, (x, y, out) => {
     const d = Math.hypot(x, y);
     if (d > r || d < core) return;
@@ -59,14 +62,14 @@ export function drawBlackHole(p: Painter, time: number, o: BlackHoleOptions) {
   // Borde exterior: tramos tenues que giran.
   const dashes = 12;
   for (let i = 0; i < dashes; i++) {
-    const a = (i / dashes) * TAU + time * 0.8;
+    const a = (i / dashes) * TAU + time * (TAU / HOLE_LOOP);
     p.line(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r, i % 3 ? base : WHITE, 0.55);
   }
 
   // Estrellas que fluyen por los brazos, del centro hacia fuera.
   const motes = 10 + arms * 5;
   for (let i = 0; i < motes; i++) {
-    const f = (time * 0.45 + i / motes + rand(seed, i) * 0.2) % 1;
+    const f = (time / HOLE_LOOP + i / motes + rand(seed, i) * 0.2) % 1;
     const d = core + (r - core) * f;
     const a = ((i % arms) * TAU + twist * Math.log(1 + d / 4) + spin + angle * arms) / arms;
     const c = i % 3 === 0 ? WHITE : i % 3 === 1 ? accent : hot;

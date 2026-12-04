@@ -23,7 +23,7 @@ export interface Painted {
 
 const STEP = 16;
 /** Máximo de dibujos guardados con `bake` (al llenarse se vacía y se vuelve a pintar lo que haga falta). */
-const BAKE_LIMIT = 300;
+const BAKE_LIMIT = 400;
 
 function createSlot(w: number, h: number): Slot {
   const canvas = document.createElement('canvas');
@@ -74,10 +74,19 @@ export class PixelfxCanvas {
    */
   bake(key: string, width: number, height: number, ax: number, ay: number, draw: (p: Painter) => void): Painted {
     const hit = this.baked.get(key);
-    if (hit) return hit.painted;
+    if (hit) {
+      // Se marca como usado el último: al llenarse, se descartan solo los más antiguos.
+      this.baked.delete(key);
+      this.baked.set(key, hit);
+      return hit.painted;
+    }
     if (this.baked.size >= BAKE_LIMIT) {
-      for (const b of this.baked.values()) b.slot.texture.destroy(true);
-      this.baked.clear();
+      let drop = BAKE_LIMIT >> 2;
+      for (const [k, b] of this.baked) {
+        if (drop-- <= 0) break;
+        b.slot.texture.destroy(true);
+        this.baked.delete(k);
+      }
     }
     const slot = createSlot(round(width), round(height));
     slot.painter.reset().place(ax, ay);

@@ -11,8 +11,8 @@ import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
 import { drawArcBolt } from '../fx/arcBolt';
-import { drawAura } from '../fx/aura';
-import { drawBlackHole } from '../fx/blackHole';
+import { AURA_LOOP, drawAura } from '../fx/aura';
+import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
@@ -29,7 +29,7 @@ import { drawCrystalArc } from '../fx/crystalArc';
 import { drawSparkBolt } from '../fx/sparkBolt';
 import { drawStinger } from '../fx/stinger';
 import { drawFireBurst } from '../fx/fireBurst';
-import { drawGroundPool, type PoolKind } from '../fx/groundPool';
+import { drawGroundPool, POOL_LOOP, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
 import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
@@ -176,6 +176,10 @@ interface Bolt {
 const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
 /** Duración de la bola de fuego de una explosión de fuego. */
+/** Fotogramas precalculados de un ciclo de los charcos, del agujero negro y del aura. */
+const POOL_FRAMES = 10;
+const HOLE_FRAMES = 10;
+const AURA_FRAMES = 10;
 const FIRE_LIFE = 0.45;
 /** Fotogramas con que se precalcula esa bola de fuego. */
 const FIRE_FRAMES = 9;
@@ -1668,21 +1672,24 @@ export class Renderer {
           core.tint = 0x0b0614;
           return;
         }
-        // Abierto (pixelfx): disco de acreción con brazos en espiral, materia que cae y un núcleo negro.
+        // Abierto (pixelfx): disco de acreción con brazos en espiral, materia que cae y un núcleo negro. Se precalcula un ciclo
+        // por tamaño, color y número de brazos; el giro de la partida, el desvanecido y el colapso se aplican al sprite.
         const r = shot.radius;
-        const half = r + 16;
-        const fade = Math.min(1, shot.life * 2.2 + 0.25) * this.yieldTo(shot.x, shot.y, r);
-        const options = {
-          radius: r,
-          color,
-          accent: tier > 0 ? OVER_TIER_COLORS[tier] : 0xffffff,
-          arms: 3 + tier,
-          angle: shot.angle,
-          fade,
-          collapse: Math.max(0, 1 - shot.life / 0.3),
-          seed: Math.floor(shot.sx) & 0xffff,
-        };
-        this.drawPixelfx(pool, this.pixelfx.hole, shot.x, shot.y, [half * 2, half * 2, half, half], (p) => drawBlackHole(p, this.clock, options));
+        const radius = Math.max(12, Math.round(r / 12) * 12);
+        const half = radius + 16;
+        const arms = 3 + tier;
+        const accent = tier > 0 ? OVER_TIER_COLORS[tier] : 0xffffff;
+        const frame = Math.floor(((this.clock % HOLE_LOOP) / HOLE_LOOP) * HOLE_FRAMES);
+        const painted = this.pixelfx.hole.bake(`${radius}:${color}:${accent}:${arms}:${frame}`, half * 2, half * 2, half, half, (p) =>
+          drawBlackHole(p, (frame / HOLE_FRAMES) * HOLE_LOOP, { radius, color, accent, arms, angle: 0, fade: 1, collapse: 0, seed: 5 }),
+        );
+        const collapse = Math.max(0, 1 - shot.life / 0.3);
+        const sprite = pool.next(painted.texture);
+        sprite.anchor.set(painted.anchorX, painted.anchorY);
+        sprite.position.set(shot.x, shot.y);
+        sprite.rotation = shot.angle;
+        sprite.scale.set((r / radius) * (1 - 0.7 * collapse));
+        sprite.alpha = Math.min(1, shot.life * 2.2 + 0.25) * this.yieldTo(shot.x, shot.y, r);
         return;
       }
       case 'bomb': {
@@ -1731,29 +1738,20 @@ export class Renderer {
       case 'cloud': {
         // Charco de zona (pixelfx): reflejos que derivan, ondas y motas que suben.
         const kind: PoolKind = shot.sprite === 'x_bubble' ? 'bubble' : shot.sprite === 'x_magma' ? 'magma' : 'water';
-        if (kind === 'magma') {
-          // Sendero de lava: cada tramo se pinta una vez por tamaño y fotograma y se reutiliza; se va apagando poco a poco.
-          const radius = Math.max(8, Math.round(shot.radius / 3) * 3);
-          const half = radius + 16;
-          const frame = Math.floor(this.clock * 6) % 8;
-          const painted = this.pixelfx.pool.bake(`magma:${radius}:${shot.color}:${frame}`, half * 2, half * 2, half, half, (p) =>
-            drawGroundPool(p, frame / 2, { radius, color: shot.color ?? 0xff5a1f, kind, fade: 1, seed: 7 }),
-          );
-          const sprite = pool.next(painted.texture);
-          sprite.anchor.set(painted.anchorX, painted.anchorY);
-          sprite.position.set(shot.x, shot.y);
-          sprite.alpha = Math.min(1, shot.life / 1.4) * this.yieldTo(shot.x, shot.y, shot.radius);
-          return;
-        }
-        const half = shot.radius + 16;
-        const options = {
-          radius: shot.radius,
-          color: shot.color ?? 0x6bc5ff,
-          kind,
-          fade: Math.min(1, shot.life * 2) * this.yieldTo(shot.x, shot.y, shot.radius),
-          seed: Math.floor(shot.x * 3 + shot.y) & 0xffff,
-        };
-        this.drawPixelfx(pool, this.pixelfx.pool, shot.x, shot.y, [half * 2, half * 2, half, half], (p) => drawGroundPool(p, this.clock, options));
+        // Cada tramo se pinta una vez por tamaño, color y fotograma (el dibujo es periódico) y se reutiliza.
+        const radius = Math.max(8, Math.round(shot.radius / 8) * 8);
+        const half = radius + 16;
+        const color = shot.color ?? (kind === 'magma' ? 0xff5a1f : 0x6bc5ff);
+        const variant = Math.floor(shot.x * 3 + shot.y) & 1;
+        const frame = (Math.floor(((this.clock % POOL_LOOP) / POOL_LOOP) * POOL_FRAMES) + variant * 5) % POOL_FRAMES;
+        const painted = this.pixelfx.pool.bake(`${kind}:${radius}:${color}:${variant}:${frame}`, half * 2, half * 2, half, half, (p) =>
+          drawGroundPool(p, (frame / POOL_FRAMES) * POOL_LOOP, { radius, color, kind, fade: 1, seed: 3 + variant * 4 }),
+        );
+        const sprite = pool.next(painted.texture);
+        sprite.anchor.set(painted.anchorX, painted.anchorY);
+        sprite.position.set(shot.x, shot.y);
+        sprite.scale.set(shot.radius / radius);
+        sprite.alpha = (kind === 'magma' ? Math.min(1, shot.life / 1.4) : Math.min(1, shot.life * 2)) * this.yieldTo(shot.x, shot.y, shot.radius);
         return;
       }
       case 'slash': {
@@ -2414,9 +2412,16 @@ export class Renderer {
    * que giran), no un disco plano. La evolución añade un segundo anillo y volutas que orbitan.
    */
   private drawGarlicAura(x: number, y: number, radius: number, color: number, evolved: boolean) {
-    const half = Math.ceil(radius) + 8;
-    const options = { radius, color, evolved, seed: 5 };
-    this.drawPixelfx(this.under, this.pixelfx.aura, x, y, [half * 2, half * 2, half, half], (p) => drawAura(p, this.clock, options));
+    const bucket = Math.max(16, Math.round(radius / 8) * 8);
+    const half = bucket + 8;
+    const frame = Math.floor(((this.clock % AURA_LOOP) / AURA_LOOP) * AURA_FRAMES);
+    const painted = this.pixelfx.aura.bake(`${bucket}:${color}:${evolved}:${frame}`, half * 2, half * 2, half, half, (p) =>
+      drawAura(p, (frame / AURA_FRAMES) * AURA_LOOP, { radius: bucket, color, evolved, seed: 5 }),
+    );
+    const sprite = this.under.next(painted.texture);
+    sprite.anchor.set(painted.anchorX, painted.anchorY);
+    sprite.position.set(x, y);
+    sprite.scale.set(radius / bucket);
   }
 
   /**
