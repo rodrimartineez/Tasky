@@ -11,7 +11,11 @@ import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
 import { drawArcBolt } from '../fx/arcBolt';
+import { drawAura } from '../fx/aura';
 import { drawBlackHole } from '../fx/blackHole';
+import { drawFlame } from '../fx/flame';
+import { drawFlameRing } from '../fx/flameRing';
+import { drawManaBeam } from '../fx/manaBeam';
 import { drawFireBurst } from '../fx/fireBurst';
 import { drawGroundPool, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
@@ -161,6 +165,8 @@ const NUMBER_LIFE = 0.6;
 const RING_LIFE = 0.3;
 /** Duración de la bola de fuego de una explosión de fuego. */
 const FIRE_LIFE = 0.45;
+/** Fotogramas con que se precalcula esa bola de fuego. */
+const FIRE_FRAMES = 9;
 /** Duración de la animación de resurrección (algo mayor que la pausa de la simulación). */
 const REVIVE_ANIM = 1.1;
 const BOLT_LIFE = 0.24;
@@ -199,7 +205,9 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas() };
+  /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
+  private ringsDrawn = new Set<string>();
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
@@ -1350,6 +1358,7 @@ export class Renderer {
     this.glows = p.weapons.map((ws) => WEAPON_BY_ID.get(ws.id)?.color ?? FAMILY_GLOW[hitFxOf(ws.id)?.slice(3, -4) ?? ''] ?? 0xffffff);
     this.heroAt = { x: p.x, y: p.y };
     this.shots.begin();
+    this.ringsDrawn.clear();
     for (const canvas of Object.values(this.pixelfx)) canvas.begin();
     for (const shot of w.projectiles) {
       // Los haces y la galaxia empiezan fuera de la pantalla o la cubren entera.
@@ -2006,11 +2015,15 @@ export class Renderer {
       }
       case 'flare': {
         if (shot.sprite === 'x_flare') {
-          this.drawSpellFlame(pool, shot);
+          this.drawSpellFlame(shot);
           return;
         }
         // Llamarada: crece, sube un poco y se apaga.
         const t = 1 - Math.max(0, shot.life) / shot.total;
+        if (this.weaponIds[shot.weapon] === 'muspell') {
+          this.drawInfernalRing(shot, t);
+          return;
+        }
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y - t * 4);
         s.rotation = Math.sin(shot.sx * 0.3) * 0.5;
@@ -2399,35 +2412,39 @@ export class Renderer {
   }
 
   /** Llamas de Hechizografía: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */
-  private drawSpellFlame(pool: Pool, shot: Projectile) {
+  /** Anillo Infernal: cada llama es una llama de pixelfx y, una vez por anillo, se dibuja la corona de fuego que las une. */
+  private drawInfernalRing(shot: Projectile, t: number) {
+    const key = `${shot.sx},${shot.sy}`;
+    if (!this.ringsDrawn.has(key)) {
+      this.ringsDrawn.add(key);
+      const r = Math.hypot(shot.x - shot.sx, shot.y - shot.sy);
+      const half = Math.ceil(r) + 30;
+      const options = { radius: r, thickness: 10, color: 0xff6a2a, seed: Math.floor(shot.sx + shot.sy) & 0xffff, time: this.clock };
+      this.drawPixelfx(this.shots, this.pixelfx.flameRing, shot.sx, shot.sy, [half * 2, half * 2, half, half], (p) => drawFlameRing(p, t, options));
+    }
+    this.drawBakedFlame(shot, Math.max(20, shot.radius * 3), 0xff4a1a, 1 - t * t);
+  }
+
+  /** Llama de pixelfx en bucle: pocos fotogramas precalculados por tamaño y color, reutilizados por todas las llamas. */
+  private drawBakedFlame(shot: Projectile, height: number, color: number, alpha: number) {
+    const H = Math.max(16, Math.round(height / 4) * 4);
+    const frames = 8;
+    const frame = Math.floor((this.clock * 11 + shot.sx * 0.37) % frames + frames) % frames;
+    const half = Math.ceil(H * 0.55) + 4;
+    const painted = this.pixelfx.flame.bake(`${H}:${color}:${frame}`, half * 2, H + 8, half, H + 3, (p) =>
+      drawFlame(p, frame / frames, { height: H, color, seed: 1 + (frame & 1) }),
+    );
+    const sprite = this.shots.next(painted.texture);
+    sprite.anchor.set(painted.anchorX, painted.anchorY);
+    sprite.position.set(shot.x, shot.y + H * 0.2);
+    sprite.alpha = alpha;
+  }
+
+  private drawSpellFlame(shot: Projectile) {
     const t = 1 - Math.max(0, shot.life) / shot.total;
     const R = shot.radius * 2.1 * (t > 0.8 ? 1 - (t - 0.8) * 2.5 : 1);
     const fade = 1 - t * t;
-    const speed = Math.hypot(shot.vx, shot.vy) || 1;
-    // La llama apunta hacia arriba y se inclina hacia atrás según avanza.
-    const lean = Math.max(-0.7, Math.min(0.7, (-shot.vx / speed) * 0.6));
-    const seed = shot.sx * 0.37 + shot.sy * 0.11;
-    const glow = pool.next(this.tex('disc'));
-    glow.position.set(shot.x, shot.y - R * 0.2);
-    glow.scale.set((R * 1.25) / CIRCLE_RADIUS);
-    glow.tint = 0xff4a1a;
-    glow.alpha = 0.3 * fade;
-    glow.blendMode = 'add';
-    for (const [size, tint, alpha, lift, wob] of [
-      [1, 0xd8301a, 0.85, 0.15, 18],
-      [0.78, 0xff8a2a, 0.9, 0.22, 23],
-      [0.52, 0xffd35a, 0.95, 0.3, 29],
-      [0.28, 0xfff4d0, 1, 0.36, 35],
-    ] as const) {
-      const f = pool.next(this.tex('x_flametongue'));
-      const flick = 1 + Math.sin(this.clock * wob + seed) * 0.12;
-      f.position.set(shot.x + Math.sin(this.clock * wob * 0.5 + seed) * R * 0.05, shot.y - R * lift);
-      f.rotation = lean + Math.sin(this.clock * 9 + seed + size) * 0.12;
-      f.scale.set((R * size * (2 - flick)) / 6, (R * size * flick) / 7);
-      f.tint = tint;
-      f.alpha = alpha * fade;
-      f.blendMode = 'add';
-    }
+    this.drawBakedFlame(shot, R * 1.5, 0xff7a2a, fade);
     if (Math.random() < 0.3 * fade) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
       this.spark(shot.x + (Math.random() - 0.5) * R, shot.y - R * 0.5, Math.cos(a) * 30, Math.sin(a) * 40, 0.4 + Math.random() * 0.3, Math.random() < 0.5 ? 0xffb347 : 0xff5a1f, { size: 1 + Math.random(), drag: 2, grav: -40 });
@@ -2459,53 +2476,9 @@ export class Renderer {
    * que giran), no un disco plano. La evolución añade un segundo anillo y volutas que orbitan.
    */
   private drawGarlicAura(x: number, y: number, radius: number, color: number, evolved: boolean) {
-    const layer = this.under;
-    const pulse = 1 + Math.sin(this.clock * 4) * 0.035;
-    const r = radius * pulse;
-    const glow = (scale: number, alpha: number, tint = color) => {
-      const d = layer.next(this.tex('disc'));
-      d.position.set(x, y);
-      d.scale.set((r * scale) / CIRCLE_RADIUS);
-      d.tint = tint;
-      d.alpha = alpha;
-      d.blendMode = 'add';
-    };
-    for (let i = 0; i < 4; i++) glow(1 - i * 0.2, 0.05 + i * 0.015);
-    if (evolved) glow(0.45, 0.14, 0xffffff);
-    for (let k = 0; k < 2; k++) {
-      const ring = layer.next(this.tex('ring'));
-      ring.position.set(x, y);
-      ring.scale.set((r * (1 - k * 0.07 + Math.sin(this.clock * 5 + k * 2) * 0.012)) / CIRCLE_RADIUS);
-      ring.tint = color;
-      ring.alpha = 0.34 - k * 0.14;
-      ring.blendMode = 'add';
-    }
-    // Borde ondulante: destellos que respiran sobre el perímetro.
-    const beads = evolved ? 24 : 16;
-    for (let k = 0; k < beads; k++) {
-      const a = (k / beads) * Math.PI * 2 + this.clock * (evolved ? 0.9 : 0.4);
-      const wob = 1 + Math.sin(this.clock * 6 + k * 1.9) * 0.035;
-      const bead = layer.next(this.tex('disc'));
-      bead.position.set(x + Math.cos(a) * r * wob, y + Math.sin(a) * r * wob);
-      bead.scale.set((1.6 + Math.sin(this.clock * 7 + k) * 0.7) / CIRCLE_RADIUS);
-      bead.tint = k % 3 === 0 ? 0xffffff : color;
-      bead.alpha = 0.5;
-      bead.blendMode = 'add';
-    }
-    if (evolved) {
-      // Volutas que orbitan por dentro, con estela.
-      for (let k = 0; k < 6; k++) {
-        for (let t = 0; t < 4; t++) {
-          const a = this.clock * 1.6 + (k / 6) * Math.PI * 2 - t * 0.16;
-          const wisp = layer.next(this.tex('disc'));
-          wisp.position.set(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62);
-          wisp.scale.set((4.5 - t) / CIRCLE_RADIUS);
-          wisp.tint = t === 0 ? 0xffffff : color;
-          wisp.alpha = 0.55 - t * 0.12;
-          wisp.blendMode = 'add';
-        }
-      }
-    }
+    const half = Math.ceil(radius) + 8;
+    const options = { radius, color, evolved, seed: 5 };
+    this.drawPixelfx(this.under, this.pixelfx.aura, x, y, [half * 2, half * 2, half, half], (p) => drawAura(p, this.clock, options));
   }
 
   /**
@@ -2513,62 +2486,15 @@ export class Renderer {
    * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {
-    const evolved = shot.sprite !== 'x_mana';
-    const fade = Math.min(1, shot.life * 4);
-    const color = evolved ? 0xffc86b : 0x8fb8ff;
-    const slices = 18;
-    const sliceHalf = COLUMN_HALF / slices;
-    const spread = evolved ? 1.05 : 1;
-    for (let i = 0; i < slices; i++) {
-      const t = (i + 0.5) / slices;
-      const taper = Math.pow(Math.sin(Math.PI * t), 0.45);
-      const wave = 1 + Math.sin(this.clock * 9 + i * 0.8) * 0.13;
-      const half = shot.radius * spread * taper * wave;
-      const y = shot.y - COLUMN_HALF + (i + 0.5) * sliceHalf * 2;
-      const strip = (width: number, tint: number, alpha: number, dx = 0) => {
-        const s = pool.next(this.tex('px'));
-        s.position.set(shot.x + dx, y);
-        s.scale.set(Math.max(0.3, width), sliceHalf + 0.4);
-        s.tint = tint;
-        s.alpha = alpha * fade * Math.min(1, taper * 1.4);
-        s.blendMode = 'add';
-      };
-      strip(half * 1.6, color, 0.09);
-      strip(half, color, 0.2);
-      strip(half * 0.32 * (1 + Math.sin(this.clock * 13 - i * 0.7) * 0.25), 0xffffff, 0.5);
-      // Bordes brillantes que ondulan: rompen la forma de rectángulo.
-      for (const side of [-1, 1]) strip(0.9, 0xffffff, 0.45, side * half);
-      if (evolved) {
-        // Dos hebras de energía que se trenzan a lo largo del haz.
-        for (const side of [-1, 1]) strip(1.4, 0xfff0c0, 0.7, Math.sin(this.clock * 6 + i * 0.55) * half * 0.7 * side);
-      }
-    }
-    if (evolved) {
-      // Himno Estelar: polvo dorado que fluye hacia el centro (la atracción) y un halo que late a los pies de la columna.
-      for (let i = 0; i < 14; i++) {
-        const phase = (this.clock * 0.9 + i / 14) % 1;
-        const side = i % 2 ? 1 : -1;
-        const dust = pool.next(this.tex('px'));
-        dust.position.set(shot.x + side * shot.radius * 2.4 * (1 - phase), shot.y + Math.sin(i * 12.9) * COLUMN_HALF * 0.8);
-        dust.scale.set(3 + phase * 2, 1);
-        dust.tint = 0xffe08a;
-        dust.alpha = fade * Math.sin(Math.PI * phase) * 0.9;
-        dust.blendMode = 'add';
-      }
-      const halo = pool.next(this.tex('ring'));
-      halo.position.set(shot.x, shot.y + 4);
-      halo.scale.set((shot.radius * (2 + Math.sin(this.clock * 5) * 0.25)) / CIRCLE_RADIUS, (shot.radius * 0.7) / CIRCLE_RADIUS);
-      halo.tint = 0xffd27a;
-      halo.alpha = fade * 0.7;
-      halo.blendMode = 'add';
-    }
-    // Notas que suben por el haz.
-    for (let i = 0; i < (evolved ? 7 : 4); i++) {
-      const rise = (this.clock * 0.6 + i * (evolved ? 0.143 : 0.25)) % 1;
-      const rune = pool.next(this.tex(shot.sprite));
-      rune.position.set(shot.x + Math.sin(this.clock * 3 + i * 1.7) * shot.radius * 0.55, shot.y + COLUMN_HALF * 0.85 - rise * COLUMN_HALF * 1.7);
-      rune.alpha = fade * Math.sin(Math.PI * rise);
-    }
+    const options = {
+      halfWidth: shot.radius,
+      halfHeight: COLUMN_HALF,
+      evolved: shot.sprite !== 'x_mana',
+      fade: Math.min(1, shot.life * 4),
+      seed: 3,
+    };
+    const hw = Math.ceil(shot.radius * 2.6) + 8;
+    this.drawPixelfx(pool, this.pixelfx.beam, shot.x, shot.y, [hw * 2, COLUMN_HALF * 2 + 4, hw, COLUMN_HALF + 2], (p) => drawManaBeam(p, this.clock, options));
   }
 
   private drawEffects(dt: number) {
@@ -2579,10 +2505,17 @@ export class Renderer {
     for (const ring of this.rings) {
       ring.life -= dt;
       if (ring.fire) {
-        const half = Math.ceil(ring.radius * 1.4) + 8;
-        const options = { radius: ring.radius, color: ring.color, seed: Math.floor(ring.x * 5 + ring.y * 3) & 0xffff };
-        const u = clampUnit(1 - ring.life / FIRE_LIFE);
-        this.drawPixelfx(fx, this.pixelfx.fire, ring.x, ring.y, [half * 2, half * 2, half, half], (p) => drawFireBurst(p, u, options));
+        // Las explosiones de fuego son muchas: cada fotograma de cada tamaño se pinta una vez y se reutiliza.
+        const radius = Math.max(12, Math.round(ring.radius / 6) * 6);
+        const half = Math.ceil(radius * 1.4) + 8;
+        const frame = Math.min(FIRE_FRAMES - 1, Math.floor(clampUnit(1 - ring.life / FIRE_LIFE) * FIRE_FRAMES));
+        const variant = Math.floor(ring.x * 5 + ring.y * 3) & 1;
+        const painted = this.pixelfx.fire.bake(`${radius}:${ring.color}:${variant}:${frame}`, half * 2, half * 2, half, half, (p) =>
+          drawFireBurst(p, (frame + 0.5) / FIRE_FRAMES, { radius, color: ring.color, seed: variant * 7 + 3 }),
+        );
+        const sprite = fx.next(painted.texture);
+        sprite.anchor.set(painted.anchorX, painted.anchorY);
+        sprite.position.set(ring.x, ring.y);
         continue;
       }
       const t = 1 - ring.life / RING_LIFE;

@@ -22,6 +22,8 @@ export interface Painted {
 }
 
 const STEP = 16;
+/** Máximo de dibujos guardados con `bake` (al llenarse se vacía y se vuelve a pintar lo que haga falta). */
+const BAKE_LIMIT = 300;
 
 function createSlot(w: number, h: number): Slot {
   const canvas = document.createElement('canvas');
@@ -39,6 +41,7 @@ const round = (n: number) => Math.ceil(n / STEP) * STEP;
 export class PixelfxCanvas {
   private slots: Slot[] = [];
   private used = 0;
+  private baked = new Map<string, { slot: Slot; painted: Painted }>();
 
   /** Empieza un fotograma: los lienzos se piden en orden y se reutilizan. */
   begin() {
@@ -65,8 +68,32 @@ export class PixelfxCanvas {
     return { texture: slot.texture, anchorX: ax / slot.w, anchorY: ay / slot.h };
   }
 
+  /**
+   * Como `paint`, pero el resultado se guarda con su `key` y se reutiliza: para efectos que se repiten muchas veces (explosiones),
+   * que así se pintan una sola vez en lugar de en cada fotograma.
+   */
+  bake(key: string, width: number, height: number, ax: number, ay: number, draw: (p: Painter) => void): Painted {
+    const hit = this.baked.get(key);
+    if (hit) return hit.painted;
+    if (this.baked.size >= BAKE_LIMIT) {
+      for (const b of this.baked.values()) b.slot.texture.destroy(true);
+      this.baked.clear();
+    }
+    const slot = createSlot(round(width), round(height));
+    slot.painter.reset().place(ax, ay);
+    draw(slot.painter);
+    composite(slot.frame, slot.image.data);
+    slot.ctx.putImageData(slot.image, 0, 0);
+    slot.texture.source.update();
+    const painted = { texture: slot.texture, anchorX: ax / slot.w, anchorY: ay / slot.h };
+    this.baked.set(key, { slot, painted });
+    return painted;
+  }
+
   destroy() {
     for (const s of this.slots) s.texture.destroy(true);
+    for (const b of this.baked.values()) b.slot.texture.destroy(true);
     this.slots = [];
+    this.baked.clear();
   }
 }
