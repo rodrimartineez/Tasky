@@ -334,4 +334,70 @@ describe('convertir proyecto en grupo (MCP)', () => {
     const loose = await service.createTask('wynot', { title: 'Nueva en grupo', groupId: result.created_group.id });
     expect(loose.created).toMatchObject({ group: 'Deep Lake', phase: null });
   });
+
+  it('crea tareas diarias (empiezan hoy) y log_daily_task marca los días y completa al llegar al objetivo', async () => {
+    const { service } = setup();
+    const { created } = await service.createTask('wynot', { title: 'Repasar vocabulario', dailyGoal: 2, scheduledDays: ['2026-11-09'] });
+    expect(created).toMatchObject({
+      daily_goal: 2,
+      daily_start: '2026-11-06',
+      daily_done: 0,
+      daily_log: [],
+      scheduled_days: [],
+      status: 'todo',
+    });
+    const id = created!.id;
+    const first = await service.logDailyTask(id, undefined, true);
+    expect(first.updated).toMatchObject({ daily_done: 1, daily_log: ['2026-11-06'], status: 'todo' });
+    expect((await service.logDailyTask(id, undefined, true)).updated.daily_done).toBe(1);
+    await expect(service.logDailyTask(id, '2026-11-07', true)).rejects.toBeInstanceOf(ToolError);
+    await expect(service.logDailyTask(id, '2026-11-05', true)).rejects.toBeInstanceOf(ToolError);
+    const unmarked = await service.logDailyTask(id, '2026-11-06', false);
+    expect(unmarked.updated.daily_done).toBe(0);
+    const normal = (await service.createTask('wynot', { title: 'Normal' })).created!;
+    await expect(service.logDailyTask(normal.id, undefined, true)).rejects.toBeInstanceOf(ToolError);
+
+    const converted = await service.updateTask(normal.id, { dailyGoal: 1 });
+    expect(converted.updated).toMatchObject({ daily_goal: 1, daily_start: '2026-11-06' });
+    const done = await service.logDailyTask(normal.id, undefined, true);
+    expect(done.updated).toMatchObject({ status: 'done', daily_done: 1 });
+    expect((await service.updateTask(normal.id, { dailyGoal: null })).updated).toMatchObject({ daily_goal: null, daily_log: [] });
+  });
+
+  it('complete_task en una diaria solo marca hoy', async () => {
+    const { service } = setup();
+    const { created } = await service.createTask('wynot', { title: 'Leer', dailyGoal: 3 });
+    const res = await service.completeTask(created!.id);
+    expect(res.updated).toMatchObject({ status: 'todo', daily_done: 1 });
+    expect(res).toHaveProperty('note');
+  });
+});
+
+describe('agenda y orden de proyectos (MCP)', () => {
+  it('get_agenda junta programadas, que vencen, diarias y vencidas, día a día', async () => {
+    const { service } = setup();
+    await service.createTask('wynot', { title: 'Programada mañana', scheduledDays: ['2026-11-07'], dueDate: '2026-11-10' });
+    await service.createTask('wynot', { title: 'Vence hoy', dueDate: '2026-11-06' });
+    await service.createTask('wynot', { title: 'Vencida', dueDate: '2026-11-01' });
+    await service.createTask('deep', { title: 'Diaria', dailyGoal: 5 });
+    await service.createTask('deep', { title: 'Los sábados', scheduledDays: ['2026-11-07'], repeatWeekly: true });
+    await service.createTask('gone', { title: 'De proyecto borrado', dueDate: '2026-11-01' }).catch(() => undefined);
+
+    const agenda = await service.getAgenda(undefined, 9);
+    const titles = (i: number) => agenda.days[i].tasks.map((t) => [t.title, t.reason]);
+    expect(agenda.days.map((d) => d.date)).toEqual(Array.from({ length: 9 }, (_, i) => `2026-11-${String(6 + i).padStart(2, '0')}`));
+    expect(titles(0)).toEqual(expect.arrayContaining([['Vence hoy', 'due'], ['Diaria', 'daily']]));
+    expect(titles(0)).toHaveLength(2);
+    expect(titles(1)).toEqual(expect.arrayContaining([['Programada mañana', 'scheduled'], ['Los sábados', 'scheduled'], ['Diaria', 'daily']]));
+    expect(titles(8).map(([t]) => t)).toContain('Los sábados');
+    expect(agenda.overdue.map((t) => t.title)).toEqual(['Vencida']);
+    expect((await service.getAgenda('2026-11-07', 1)).overdue).toEqual([]);
+  });
+
+  it('move_project reordena dentro de su sección', async () => {
+    const { service } = setup();
+    const res = await service.moveProject('deep', 1);
+    expect(res.order).toEqual(['Deep Lake', 'Wynot']);
+    expect((await service.moveProject('deep', 9)).order).toEqual(['Wynot', 'Deep Lake']);
+  });
 });

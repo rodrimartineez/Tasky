@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Ellipsis, GripVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import type { LocalDate, Task } from '../../core/model';
+import { isDaily, isDoneOn } from '../../core/daily';
 import { useTasky } from '../../state/store';
 import { Authorship } from '../collab/Authorship';
 import { Menu } from '../components/Menu';
@@ -10,6 +11,7 @@ import { previewText } from '../components/RichText';
 import { SwipeToDelete } from '../components/SwipeToDelete';
 import { toast } from '../components/Toaster';
 import { useLongPressMenu } from '../components/useLongPressMenu';
+import { DailyBadge } from './daily';
 import { DueBadge } from './DueBadge';
 import { ScheduleBadge } from './schedule';
 import { TaskCheckbox } from './TaskCheckbox';
@@ -97,28 +99,51 @@ function SwipeToDeleteTask({ task, children }: { task: Task; children: React.Rea
 
 function TaskBody({ task, today, menu, onOpen, onEdit, onDelete }: TaskItemProps & { menu: ReturnType<typeof useLongPressMenu>['menu'] }) {
   const updateTask = useTasky((s) => s.updateTask);
+  const setDailyDay = useTasky((s) => s.setDailyDay);
   const [completing, setCompleting] = useState(false);
   const done = task.status === 'done';
   const inProgress = task.status === 'in_progress';
+  // Una tarea diaria se marca por días: la casilla es la de hoy y solo se completa al llegar al objetivo.
+  const daily = isDaily(task) && !done;
+  const doneToday = daily && isDoneOn(task, today);
+  const startsLater = daily && task.dailyStart !== null && task.dailyStart > today;
 
   const toggleDone = () => {
     if (done) {
       updateTask(task.id, { status: 'todo' });
       return;
     }
+    if (daily) {
+      if (doneToday || task.dailyLog.length + 1 < task.dailyGoal!) return setDailyDay(task.id, !doneToday);
+      setCompleting(true);
+      setTimeout(() => setDailyDay(task.id, true), COMPLETE_DELAY_MS);
+      return;
+    }
     setCompleting(true);
     setTimeout(() => updateTask(task.id, { status: 'done' }), COMPLETE_DELAY_MS);
   };
+  const checkLabel = done
+    ? `Reabrir «${task.title}»`
+    : daily
+      ? doneToday
+        ? `Desmarcar «${task.title}» de hoy`
+        : `Marcar «${task.title}» como hecha hoy`
+      : `Completar «${task.title}»`;
 
   return (
     <>
       <TaskCheckbox
-        checked={done || completing}
+        checked={done || completing || doneToday}
         inProgress={inProgress}
-        label={done ? `Reabrir «${task.title}»` : `Completar «${task.title}»`}
+        disabled={startsLater}
+        label={startsLater ? `«${task.title}» empieza más adelante` : checkLabel}
         onToggle={toggleDone}
       />
-      <button type="button" className={`${styles.content} ${completing ? styles.completing : ''}`} onClick={() => onOpen(task)}>
+      <button
+        type="button"
+        className={`${styles.content} ${completing ? styles.completing : ''} ${doneToday ? styles.doneToday : ''}`}
+        onClick={() => onOpen(task)}
+      >
         <span className={styles.title}>{task.title}</span>
         {task.description && <span className={styles.description}>{previewText(task.description)}</span>}
       </button>
@@ -133,6 +158,7 @@ function TaskBody({ task, today, menu, onOpen, onEdit, onDelete }: TaskItemProps
             </span>
           )}
           <ScheduleBadge task={task} today={today} muted={done} />
+          <DailyBadge task={task} today={today} muted={done} />
           {task.dueDate && <DueBadge due={task.dueDate} today={today} muted={done} />}
         </span>
         <span className={styles.actions}>

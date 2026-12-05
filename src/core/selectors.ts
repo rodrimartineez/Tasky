@@ -1,4 +1,5 @@
 import type { Idea, IdeaGroup, LocalDate, Phase, Project, ProjectGroup, ProjectStatus, Task, TaskyData, TimeSlot } from './model';
+import { isDaily, isDoneOn } from './daily';
 import { isScheduledOn } from './dueDates';
 import { compareProjects } from './projects';
 import { compareRank } from './rank';
@@ -52,15 +53,22 @@ export interface TodayGroup {
   items: { task: Task; project: Project }[];
 }
 
+/** ¿Va en «Hoy»? Las diarias, cada día desde su inicio mientras no lleguen al objetivo (y hoy aún, si se acabó hoy). */
+function isForToday(t: Task, today: LocalDate): boolean {
+  if (isDaily(t)) return t.dailyStart !== null && t.dailyStart <= today && (t.status !== 'done' || isDoneOn(t, today));
+  return t.status !== 'done' && (t.dueDate === today || isScheduledOn(t, today));
+}
+
 /**
- * Tareas no completadas para hoy: programadas para hoy (incluida la repetición semanal) o que vencen hoy.
+ * Tareas para hoy: las no completadas programadas para hoy (incluida la repetición semanal) o que vencen hoy, y las
+ * diarias en curso (también si ya se han hecho hoy, para poder desmarcarlas).
  * Agrupadas por franja (solo las franjas con tareas); dentro de cada una, por proyecto y en su orden manual.
  */
 export function todayTasks(data: TaskyData, today: LocalDate): TodayGroup[] {
   const projects = new Map(data.projects.filter((p) => !p.deletedAt).map((p) => [p.id, p]));
   const order = taskOrder(data);
   const items = data.tasks
-    .filter((t) => !t.deletedAt && t.status !== 'done' && projects.has(t.projectId) && (t.dueDate === today || isScheduledOn(t, today)))
+    .filter((t) => !t.deletedAt && projects.has(t.projectId) && isForToday(t, today))
     .map((task) => ({ task, project: projects.get(task.projectId)! }))
     .sort(
       (a, b) => a.project.name.localeCompare(b.project.name, 'es') || a.project.id.localeCompare(b.project.id) || order(a.task, b.task),

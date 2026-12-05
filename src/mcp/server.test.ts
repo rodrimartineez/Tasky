@@ -52,7 +52,7 @@ async function rpc(mcp: ReturnType<typeof createTaskyMcpHandler>, method: string
 }
 
 describe('servidor MCP por HTTP', () => {
-  it('se presenta con instrucciones y expone las 20 herramientas con sus anotaciones', async () => {
+  it('se presenta con instrucciones y expone las 32 herramientas con sus anotaciones', async () => {
     const { mcp } = handler();
     const init = await rpc(mcp, 'initialize', {
       protocolVersion: '2025-06-18',
@@ -68,6 +68,9 @@ describe('servidor MCP por HTTP', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'complete_task',
+        'log_daily_task',
+        'get_agenda',
+        'move_project',
         'create_project',
         'create_tasks',
         'move_task',

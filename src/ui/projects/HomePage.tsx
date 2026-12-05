@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Archive, ChevronRight, FolderKanban, Hourglass, Lightbulb, Plus, Telescope } from 'lucide-react';
 import type { ProjectStatus } from '../../core/model';
-import { today } from '../../core/clock';
+import { useToday } from '../components/useToday';
 import { GENERAL_IDEAS_ID } from '../../core/ideas';
 import { projectIdeas, projectSummariesByStatus, todayTasks } from '../../core/selectors';
 import { useTasky } from '../../state/store';
@@ -135,13 +135,14 @@ export function HomePage() {
   useShortcut('p', () => setCreating(true));
   const { isCollapsed, toggle } = useCollapsedSections();
 
-  const { sections, todayGroups } = useMemo(() => {
-    const day = today();
-    return {
+  const day = useToday();
+  const { sections, todayGroups } = useMemo(
+    () => ({
       sections: SECTIONS.map((section) => ({ ...section, summaries: projectSummariesByStatus(data, section.status, day) })),
       todayGroups: todayTasks(data, day),
-    };
-  }, [data]);
+    }),
+    [data, day],
+  );
   const active = sections[0].summaries;
   const pendingTasks = active.reduce((sum, s) => sum + s.pending, 0);
   const generalIdeas = useMemo(() => projectIdeas(data, GENERAL_IDEAS_ID).length, [data]);
@@ -175,7 +176,7 @@ export function HomePage() {
       </div>
 
       {/* «Hoy» solo existe si hay algo para hoy. */}
-      {todayGroups.length > 0 && <TodaySection groups={todayGroups} />}
+      {todayGroups.length > 0 && <TodaySection groups={todayGroups} today={day} />}
 
       {sections.map((section) => {
         const featured = section.status === 'active';

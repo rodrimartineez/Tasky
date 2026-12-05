@@ -44,7 +44,18 @@
   flex-direction: column;
 }
 
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.row > button {
+  margin-left: var(--space-1);
+}
+
 .item {
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -57,6 +68,12 @@
 }
 .item:hover {
   background: var(--surface-2);
+}
+
+.doneToday .title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
 }
 
 .dot {

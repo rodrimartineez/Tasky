@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CalendarPlus, ChevronRight, Trash2, X } from 'lucide-react';
 import { today as getToday } from '../../core/clock';
 import { addDays, endOfWeek, isScheduledOn, weekday } from '../../core/dueDates';
-import type { LocalDate, Task, TaskStatus, TaskyData, TimeSlot } from '../../core/model';
+import { MAX_DAILY_GOAL, type LocalDate, type Task, type TaskStatus, type TaskyData, type TimeSlot } from '../../core/model';
 import { projectGroups } from '../../core/selectors';
 import { compareRank } from '../../core/rank';
 import { groupOfPlace, phasesIn, taskPlace, type TaskPlace } from '../../core/tasks';
@@ -13,6 +13,7 @@ import { Dialog } from '../components/Dialog';
 import { TextArea, TextField } from '../components/Field';
 import { Segmented, type SegmentedOption } from '../components/Segmented';
 import { dueLabel } from './DueBadge';
+import { dailySummary } from './daily';
 import { dayLabel, scheduleSummary } from './schedule';
 import { TASK_STATUS_LABEL } from './TaskDetailDialog';
 import { TIME_SLOT_OPTIONS } from './timeSlot';
@@ -24,6 +25,15 @@ const STATUS_OPTIONS: SegmentedOption<TaskStatus>[] = [
   { value: 'in_progress', label: TASK_STATUS_LABEL.in_progress, color: 'var(--orange-400)' },
   { value: 'done', label: TASK_STATUS_LABEL.done, color: 'var(--success)' },
 ];
+
+type PlanMode = 'days' | 'daily';
+const PLAN_OPTIONS: SegmentedOption<PlanMode>[] = [
+  { value: 'days', label: 'Días concretos', color: 'var(--text-faint)' },
+  { value: 'daily', label: 'Cada día, durante…', color: 'var(--orange-400)' },
+];
+/** Duraciones habituales de una tarea diaria, en días. */
+const DAILY_PRESETS = [7, 14, 21, 30];
+const DEFAULT_DAILY_GOAL = 14;
 
 /** Ventana en la que se buscan las próximas apariciones de una tarea semanal (una semana desde hoy). */
 const SCHEDULE_WINDOW = 7;
@@ -102,6 +112,9 @@ function TaskForm({
   const [description, setDescription] = useState(task?.description ?? '');
   const [scheduledDays, setScheduledDays] = useState<LocalDate[]>(() => initialDays(task, getToday()));
   const [repeatWeekly, setRepeatWeekly] = useState(task?.repeatWeekly ?? false);
+  const [planMode, setPlanMode] = useState<PlanMode>(task?.dailyGoal ? 'daily' : 'days');
+  const [dailyGoalText, setDailyGoalText] = useState(String(task?.dailyGoal ?? DEFAULT_DAILY_GOAL));
+  const [dailyStart, setDailyStart] = useState<LocalDate>(() => task?.dailyStart ?? getToday());
   const [timeSlot, setTimeSlot] = useState<TimeSlot>(task?.timeSlot ?? 'all_day');
   const [dueDate, setDueDate] = useState<LocalDate | null>(task?.dueDate ?? null);
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'todo');
@@ -130,13 +143,25 @@ function TaskForm({
   const createTask = useTasky((s) => s.createTask);
   const updateTask = useTasky((s) => s.updateTask);
   const deleteTask = useTasky((s) => s.deleteTask);
-  const canSubmit = title.trim().length > 0;
   const today = getToday();
+  const daily = planMode === 'daily';
+  const dailyGoal = Number(dailyGoalText);
+  const validGoal = Number.isInteger(dailyGoal) && dailyGoal >= 1 && dailyGoal <= MAX_DAILY_GOAL;
+  const canSubmit = title.trim().length > 0 && (!daily || validGoal);
+  // Días ya hechos que se perderían: al quitar el modo diario o al mover el inicio por detrás de ellos.
+  const loggedDays = task?.dailyGoal ? task.dailyLog : [];
+  const lostDays = daily ? loggedDays.filter((d) => d < dailyStart).length : loggedDays.length;
 
   const addDay = (day: LocalDate) => setScheduledDays((days) => (days.includes(day) ? days : [...days, day].sort()));
   const removeDay = (day: LocalDate) => setScheduledDays((days) => days.filter((d) => d !== day));
   const repeats = repeatWeekly && scheduledDays.length > 0;
-  const schedule = scheduleSummary({ scheduledDays, repeatWeekly: repeats }, today);
+  const schedule = daily
+    ? validGoal
+      ? `Cada día · ${
+          task?.dailyGoal ? dailySummary({ ...task, dailyGoal, dailyStart }, today) : `${dailyGoal} ${dailyGoal === 1 ? 'día' : 'días'}`
+        }`
+      : 'Cada día'
+    : scheduleSummary({ scheduledDays, repeatWeekly: repeats }, today);
 
   const quickDates: { label: string; value: LocalDate }[] = [
     { label: 'Hoy', value: today },
@@ -153,8 +178,10 @@ function TaskForm({
       description,
       dueDate,
       timeSlot,
-      scheduledDays: keepDays ? task.scheduledDays : scheduledDays,
-      repeatWeekly: repeats,
+      scheduledDays: daily ? [] : keepDays ? task.scheduledDays : scheduledDays,
+      repeatWeekly: !daily && repeats,
+      dailyGoal: daily ? dailyGoal : null,
+      ...(daily ? { dailyStart } : {}),
     };
     const moved = placeKey(place) !== placeKey(initialPlace);
     if (task) updateTask(task.id, { ...fields, status, ...(moved ? place : {}) });
@@ -226,7 +253,74 @@ function TaskForm({
           <span className={form.hint}>{schedule ?? 'Sin programar'}</span>
         </summary>
         <div className={styles.body}>
+        <Segmented label="Tipo de programación" value={planMode} options={PLAN_OPTIONS} onChange={setPlanMode} />
 
+        {daily ? (
+          <>
+            <div className={form.field}>
+              <span className={form.label}>
+                Días a cumplir
+                <span className={form.hint}>No hace falta que sean seguidos</span>
+              </span>
+              <div className={styles.chips}>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Número de días"
+                  className={`${styles.date} ${styles.number}`}
+                  min={1}
+                  max={MAX_DAILY_GOAL}
+                  value={dailyGoalText}
+                  onChange={(e) => setDailyGoalText(e.target.value)}
+                />
+                {DAILY_PRESETS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={dailyGoal === n}
+                    className={`${styles.chip} ${dailyGoal === n ? styles.chipSelected : ''}`}
+                    onClick={() => setDailyGoalText(String(n))}
+                  >
+                    {n === 7 ? '1 semana' : n === 14 ? '2 semanas' : n === 21 ? '3 semanas' : '1 mes'}
+                  </button>
+                ))}
+              </div>
+              {!validGoal && <span className={styles.warning}>Elige entre 1 y {MAX_DAILY_GOAL} días.</span>}
+              {task?.dailyGoal && validGoal && dailyGoal <= task.dailyLog.length && task.status !== 'done' && (
+                <span className={form.hint}>Ya llevas {task.dailyLog.length} días hechos: al guardar se completará.</span>
+              )}
+            </div>
+            <div className={form.field}>
+              <span className={form.label}>Empieza</span>
+              <div className={styles.chips}>
+                <input
+                  type="date"
+                  aria-label="Día de inicio"
+                  className={styles.date}
+                  value={dailyStart}
+                  required
+                  onChange={(e) => e.target.value && setDailyStart(e.target.value)}
+                />
+                {[today, addDays(today, 1)].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={dailyStart === d}
+                    className={`${styles.chip} ${dailyStart === d ? styles.chipSelected : ''}`}
+                    onClick={() => setDailyStart(d)}
+                  >
+                    {dayLabel(d, today)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className={styles.note}>
+              Aparecerá cada día en «Hoy» hasta que la hayas hecho {validGoal ? dailyGoal : 'esos'} {dailyGoal === 1 ? 'día' : 'días'}.
+              Si un día no la haces no pasa nada: solo cuenta llegar al total.
+            </p>
+          </>
+        ) : (
+        <>
         <div className={styles.chips} role="group" aria-label="Días programados">
           {scheduledDays.map((day) => (
             <button
@@ -266,11 +360,6 @@ function TaskForm({
           </label>
         </div>
 
-        <div className={form.field}>
-          <span className={form.label}>Franja horaria</span>
-          <Segmented label="Franja horaria" value={timeSlot} options={TIME_SLOT_OPTIONS} onChange={setTimeSlot} />
-        </div>
-
         <label className={`${styles.toggle} ${scheduledDays.length === 0 ? styles.toggleDisabled : ''}`}>
           <input
             type="checkbox"
@@ -286,6 +375,21 @@ function TaskForm({
             <span className={form.hint}>{scheduledDays.length === 0 ? 'Elige antes algún día' : 'Los mismos días de la semana'}</span>
           </span>
         </label>
+        </>
+        )}
+
+        <div className={form.field}>
+          <span className={form.label}>Franja horaria</span>
+          <Segmented label="Franja horaria" value={timeSlot} options={TIME_SLOT_OPTIONS} onChange={setTimeSlot} />
+        </div>
+
+        {lostDays > 0 && (
+          <span className={styles.warning}>
+            {daily
+              ? `Se borrarán ${lostDays === 1 ? '1 día hecho' : `${lostDays} días hechos`} anteriores al nuevo inicio.`
+              : `Dejará de ser diaria y se borrará su registro (${lostDays === 1 ? '1 día hecho' : `${lostDays} días hechos`}).`}
+          </span>
+        )}
         </div>
       </details>
 

@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const SCHEMA_VERSION = 1;
 
+/** Máximo de días de una tarea diaria (un año). */
+export const MAX_DAILY_GOAL = 365;
+
 /** Marca temporal ISO 8601 en UTC con milisegundos, p. ej. "2026-11-05T18:04:12.345Z". */
 const timestamp = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 /** Día del calendario sin hora ni zona horaria, p. ej. "2026-11-13". */
@@ -72,6 +75,15 @@ export const taskSchema = z.object({
   scheduledDays: z.array(localDate).default([]),
   /** Si está activa, se repite cada semana en los días de la semana de `scheduledDays`, desde el primero. */
   repeatWeekly: z.boolean().default(false),
+  /**
+   * Tarea diaria: días que hay que completarla (no hace falta que sean seguidos). null = tarea normal (los datos
+   * anteriores quedan así). Mientras no se llega al objetivo aparece cada día en «Hoy» desde `dailyStart`.
+   */
+  dailyGoal: z.number().int().min(1).max(MAX_DAILY_GOAL).nullable().default(null),
+  /** Primer día en que aparece una tarea diaria (null en las normales). */
+  dailyStart: localDate.nullable().default(null),
+  /** Días en que se ha hecho una tarea diaria (ordenados, sin repetir). */
+  dailyLog: z.array(localDate).default([]),
   rank: z.string().min(1),
   completedAt: timestamp.nullable(),
 });

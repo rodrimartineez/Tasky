@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, Task, TaskyData } from './model';
-import { projectSummariesByStatus } from './selectors';
+import { emptyData } from './data';
+import { createProject } from './projects';
+import { projectSummariesByStatus, todayTasks } from './selectors';
+import { createTask, setDailyDay } from './tasks';
 
 const base = { createdAt: '2026-01-01T00:00:00.000Z', deletedAt: null };
 
@@ -28,6 +31,9 @@ const task = (id: string, projectId: string, status: Task['status'], deletedAt: 
   timeSlot: 'all_day',
   scheduledDays: [],
   repeatWeekly: false,
+  dailyGoal: null,
+  dailyStart: null,
+  dailyLog: [],
   rank: 'a0',
   completedAt: null,
   updatedAt: base.createdAt,
@@ -68,3 +74,28 @@ describe('projectSummariesByStatus', () => {
     expect(fresh.pending).toBe(0);
   });
 });
+
+describe('todayTasks con tareas diarias', () => {
+  const T = '2026-11-05T10:00:00.000Z';
+  const ids = (d: TaskyData, day: string) => todayTasks(d, day).flatMap((g) => g.items.map((i) => i.task.id));
+  const setup = () => {
+    let d = createProject(emptyData(), { name: 'P', description: '' }, 'p', T);
+    d = createTask(d, 'p', { title: 'Diaria', description: '', dueDate: null, dailyGoal: 2, dailyStart: '2026-11-05' }, 'd', T);
+    return d;
+  };
+
+  it('aparece desde su inicio y no antes', () => {
+    const d = setup();
+    expect(ids(d, '2026-11-04')).toEqual([]);
+    expect(ids(d, '2026-11-05')).toEqual(['d']);
+    expect(ids(d, '2026-11-09')).toEqual(['d']); // los días sin hacer no la quitan
+  });
+
+  it('completada hoy sigue saliendo hoy y desaparece otro día', () => {
+    let d = setDailyDay(setup(), 'd', '2026-11-05', true, '2026-11-05', T);
+    d = setDailyDay(d, 'd', '2026-11-06', true, '2026-11-06', T);
+    expect(ids(d, '2026-11-06')).toEqual(['d']);
+    expect(ids(d, '2026-11-07')).toEqual([]);
+  });
+});
+

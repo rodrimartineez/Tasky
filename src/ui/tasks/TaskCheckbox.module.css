@@ -47,3 +47,10 @@
     inset: -12px;
   }
 }
+
+/* Tarea diaria que aún no ha empezado. */
+.box:disabled {
+  border-style: dashed;
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -23,19 +23,31 @@ Reglas:
 - Para localizar una tarea o idea por su texto, consulta primero get_tasks, get_project o get_ideas y usa su id. Si hay varias candidatas, pregunta.
 - "Dividir una tarea": crea las nuevas tareas en el mismo proyecto y después elimina la original solo si el usuario lo ha pedido o lo confirma.
 - Fechas en formato AAAA-MM-DD; el campo today de las respuestas indica la fecha actual del usuario.
-- Programación y fecha límite son independientes: scheduled_days = días en que se hará (uno o varios; repeat_weekly = true para repetir cada semana esos días de la semana); due_date = cuándo debe estar terminada. Usa la programación si el usuario dice cuándo la hará y due_date solo si da un plazo.
+- Fechas de una tarea (todas opcionales y combinables, en create_task, create_tasks y update_task):
+  · scheduled_days = días concretos en que se hará (uno o varios). «Lo haré el lunes» → scheduled_days=["AAAA-MM-DD del lunes"]. Con repeat_weekly=true se repite cada semana esos días de la semana («los martes y jueves»). Ese día aparece en Hoy.
+  · due_date = fecha límite: cuándo debe estar terminada («entregar antes del viernes» → due_date). Si el usuario da día de hacerla y plazo, pon los dos.
+  · time_slot = franja dentro del día.
+  · Calcula las fechas a partir del campo today de las respuestas; si una fecha relativa es ambigua, pregunta. Para quitar: due_date=null, scheduled_days=[].
+- get_agenda muestra lo que hay para hoy (o para varios días): programadas, que vencen y diarias, igual que la sección Hoy de la app, más las vencidas. Úsala cuando pregunten «qué tengo hoy / esta semana».
+- Tareas diarias: «repasar vocabulario 14 días» → create_task con daily_days=14 (daily_start opcional, por defecto hoy). Aparecen cada día en Hoy hasta completar ese número de días; los días sin hacer no cuentan en contra. Marca un día con log_daily_task (done=false lo desmarca; day permite apuntar un día pasado olvidado); complete_task en una diaria también marca solo el día de hoy. Al llegar al objetivo se completa. No lleva scheduled_days (puede llevar due_date y time_slot). update_task con daily_days convierte una tarea en diaria (null la vuelve normal y borra su registro).
 - Franja horaria (time_slot): morning = mañana, afternoon = tarde, evening = noche, all_day = día completo (por defecto).
+- Orden: move_task reordena tareas, move_phase fases, move_project_group grupos y move_project los proyectos dentro de su sección de Inicio.
 - Estados de proyecto: active = activo, on_hold = en espera, upcoming = próximo (previsto para más adelante), done = finalizado.
 - No hay herramienta para borrar proyectos: para retirar uno, cambia su estado a done (finalizado) o on_hold (en espera) con update_project.
 - Al terminar, confirma en una lista breve qué has creado o cambiado y en qué proyecto.`;
 
 const id = z.string().min(1);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato AAAA-MM-DD');
-const date = day.nullable();
+const dueDate = day.nullable().describe('Fecha límite: cuándo debe estar terminada (AAAA-MM-DD); null la quita');
 /** Programación: cuándo se hará (independiente de la fecha límite due_date). */
 const schedule = {
   scheduled_days: z.array(day).max(31).optional().describe('Días en que se hará (AAAA-MM-DD); [] para quitar la programación'),
   repeat_weekly: z.boolean().optional().describe('Repetir cada semana en esos días de la semana'),
+};
+/** Tarea diaria: se hace cada día durante un número de días (los fallados no cuentan). */
+const daily = {
+  daily_days: z.number().int().min(1).max(365).optional().describe('Tarea diaria: días que hay que hacerla (1-365)'),
+  daily_start: day.optional().describe('Tarea diaria: primer día (AAAA-MM-DD); por defecto, hoy'),
 };
 const taskStatus = z.enum(['todo', 'in_progress', 'done']).describe('todo = pendiente, in_progress = en curso, done = completada');
 const projectStatus = z
@@ -139,6 +151,17 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
       annotations: WRITE,
     },
     ({ project_id, name, description, status }) => run(() => service.updateProject(project_id, { name, description, status })),
+  );
+
+  server.registerTool(
+    'move_project',
+    {
+      title: 'Reordenar proyecto',
+      description: 'Mueve un proyecto a otra posición dentro de su sección de Inicio (la de su estado). 1 = el primero.',
+      inputSchema: z.object({ project_id: id, position: z.number().int().min(1) }),
+      annotations: WRITE,
+    },
+    ({ project_id, position }) => run(() => service.moveProject(project_id, position)),
   );
 
   // ── Grupos de proyecto ──
@@ -280,24 +303,40 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
     ({ project_id, which }) => run(() => service.getTasks(project_id, which)),
   );
   server.registerTool(
+    'get_agenda',
+    {
+      title: 'Ver agenda',
+      description:
+        'Tareas para hoy (o para varios días seguidos), como la sección Hoy de la app: programadas para ese día (también por repetición semanal), que vencen ese día y diarias en curso (con daily_done_that_day). Desde hoy incluye además las vencidas sin completar (overdue).',
+      inputSchema: z.object({
+        from: day.optional().describe('Primer día (AAAA-MM-DD); por defecto, hoy'),
+        days: z.number().int().min(1).max(31).default(1).describe('Número de días seguidos (1 = solo ese día, 7 = una semana)'),
+      }),
+      annotations: READ,
+    },
+    ({ from, days }) => run(() => service.getAgenda(from, days)),
+  );
+  server.registerTool(
     'create_task',
     {
       title: 'Crear tarea',
-      description: 'Crea una tarea al final de la lista del proyecto. Requiere el id real del proyecto.',
+      description:
+        'Crea una tarea al final de la lista del proyecto (o de su fase o grupo). Requiere el id real del proyecto. Puede llevar día(s) en que se hará (scheduled_days, con repeat_weekly), fecha límite (due_date), franja (time_slot) o ser diaria durante N días (daily_days).',
       inputSchema: z.object({
         project_id: id,
         title: z.string().min(1).max(200),
         description: z.string().max(2000).optional(),
-        due_date: date.optional(),
+        due_date: dueDate.optional(),
         time_slot: timeSlot.optional(),
         ...schedule,
+        ...daily,
         status: taskStatus.optional(),
         phase_id: phaseRef.optional(),
         project_group_id: projectGroupRef.optional().describe('Sin phase_id: grupo del proyecto donde crearla suelta'),
       }),
       annotations: WRITE,
     },
-    ({ project_id, due_date, time_slot, scheduled_days, repeat_weekly, phase_id, project_group_id, ...rest }) =>
+    ({ project_id, due_date, time_slot, scheduled_days, repeat_weekly, daily_days, daily_start, phase_id, project_group_id, ...rest }) =>
       run(() =>
         service.createTask(project_id, {
           ...rest,
@@ -307,6 +346,8 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
           timeSlot: time_slot,
           scheduledDays: scheduled_days,
           repeatWeekly: repeat_weekly,
+          dailyGoal: daily_days,
+          dailyStart: daily_start,
         }),
       ),
   );
@@ -323,9 +364,10 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
             z.object({
               title: z.string().min(1).max(200),
               description: z.string().max(2000).optional(),
-              due_date: date.optional(),
+              due_date: dueDate.optional(),
               time_slot: timeSlot.optional(),
               ...schedule,
+              ...daily,
               status: taskStatus.optional(),
               phase_id: phaseRef.optional(),
               project_group_id: projectGroupRef.optional().describe('Sin phase_id: grupo del proyecto donde crearla suelta'),
@@ -340,7 +382,7 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
       run(() =>
         service.createTasks(
           project_id,
-          tasks.map(({ due_date, time_slot, scheduled_days, repeat_weekly, phase_id, project_group_id, ...rest }) => ({
+          tasks.map(({ due_date, time_slot, scheduled_days, repeat_weekly, daily_days, daily_start, phase_id, project_group_id, ...rest }) => ({
             ...rest,
             phaseId: phase_id,
           groupId: project_group_id,
@@ -348,6 +390,8 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
             timeSlot: time_slot,
             scheduledDays: scheduled_days,
             repeatWeekly: repeat_weekly,
+            dailyGoal: daily_days,
+            dailyStart: daily_start,
           })),
         ),
       ),
@@ -368,14 +412,16 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
     {
       title: 'Modificar tarea',
       description:
-        'Cambia el título, la descripción, la fecha límite (null para quitarla), la programación (días y repetición semanal), la franja horaria, el estado o el lugar de una tarea: su fase (phase_id) o, sin fase, el grupo del proyecto donde queda suelta (project_group_id).',
+        'Cambia el título, la descripción, la fecha límite (null para quitarla), la programación (días y repetición semanal; [] la quita), la franja horaria, si es diaria (daily_days, daily_start), el estado o el lugar de una tarea: su fase (phase_id) o, sin fase, el grupo del proyecto donde queda suelta (project_group_id). Lo que no se indique se conserva.',
       inputSchema: z.object({
         task_id: id,
         title: z.string().min(1).max(200).optional(),
         description: z.string().max(2000).optional(),
-        due_date: date.optional(),
+        due_date: dueDate.optional(),
         time_slot: timeSlot.optional(),
         ...schedule,
+        daily_days: daily.daily_days.nullable().describe('Tarea diaria: días que hay que hacerla (1-365); null la vuelve tarea normal'),
+        daily_start: daily.daily_start,
         status: taskStatus.optional(),
         phase_id: phaseRef.nullable().optional().describe('Id de la fase a la que moverla (al final de ella); null para sacarla de su fase'),
         project_group_id: projectGroupRef
@@ -385,7 +431,7 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
       }),
       annotations: WRITE,
     },
-    ({ task_id, due_date, time_slot, scheduled_days, repeat_weekly, phase_id, project_group_id, ...rest }) =>
+    ({ task_id, due_date, time_slot, scheduled_days, repeat_weekly, daily_days, daily_start, phase_id, project_group_id, ...rest }) =>
       run(() =>
         service.updateTask(task_id, {
           ...rest,
@@ -395,6 +441,8 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
           timeSlot: time_slot,
           scheduledDays: scheduled_days,
           repeatWeekly: repeat_weekly,
+          dailyGoal: daily_days,
+          dailyStart: daily_start,
         }),
       ),
   );
@@ -408,6 +456,17 @@ export function createTaskyMcpServer(service: TaskyService): McpServer {
       annotations: { ...WRITE, idempotentHint: true },
     },
     ({ task_id }) => run(() => service.completeTask(task_id)),
+  );
+  server.registerTool(
+    'log_daily_task',
+    {
+      title: 'Marcar día de tarea diaria',
+      description:
+        'Marca como hecha una tarea diaria en un día (por defecto hoy); con done=false lo desmarca. Al llegar al número de días de la tarea se completa sola.',
+      inputSchema: z.object({ task_id: id, day: day.optional().describe('AAAA-MM-DD; por defecto, hoy'), done: z.boolean().default(true) }),
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    ({ task_id, day, done }) => run(() => service.logDailyTask(task_id, day, done)),
   );
   server.registerTool(
     'delete_task',

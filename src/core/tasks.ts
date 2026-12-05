@@ -1,4 +1,5 @@
 import type { LocalDate, Phase, Task, TaskStatus, TaskyData, TimeSlot, Timestamp } from './model';
+import { cleanDaily, isDoneOn, reachedGoal } from './daily';
 import { compareRank, rankBetween } from './rank';
 
 export interface TaskInput {
@@ -10,6 +11,10 @@ export interface TaskInput {
   /** Por defecto, sin programar. */
   scheduledDays?: LocalDate[];
   repeatWeekly?: boolean;
+  /** Tarea diaria: días que hay que completarla. Por defecto, ninguno (tarea normal). Anula la programación. */
+  dailyGoal?: number | null;
+  /** Primer día de la tarea diaria; por defecto, el día de creación. */
+  dailyStart?: LocalDate | null;
   /** Fase del mismo proyecto; por defecto, ninguna (tarea suelta). */
   phaseId?: string | null;
   /** Sin fase: grupo del mismo proyecto donde queda suelta; por defecto, el primer nivel del proyecto. */
@@ -23,6 +28,9 @@ export interface TaskPatch {
   timeSlot?: TimeSlot;
   scheduledDays?: LocalDate[];
   repeatWeekly?: boolean;
+  /** null la convierte en tarea normal (y borra su registro de días). */
+  dailyGoal?: number | null;
+  dailyStart?: LocalDate;
   status?: TaskStatus;
   /**
    * Cambiar de fase la lleva al final de su nuevo lugar. Con null sale de la fase y queda suelta en el grupo de esa fase
@@ -43,6 +51,19 @@ export interface TaskPlace {
 function cleanSchedule(days: LocalDate[], repeatWeekly: boolean): { scheduledDays: LocalDate[]; repeatWeekly: boolean } {
   const scheduledDays = [...new Set(days)].sort();
   return { scheduledDays, repeatWeekly: repeatWeekly && scheduledDays.length > 0 };
+}
+
+/** Programación y campos diarios coherentes: una tarea diaria no tiene días programados. */
+function cleanPlan(
+  days: LocalDate[],
+  repeatWeekly: boolean,
+  goal: number | null,
+  start: LocalDate | null,
+  log: LocalDate[],
+  now: Timestamp,
+): Pick<Task, 'scheduledDays' | 'repeatWeekly' | 'dailyGoal' | 'dailyStart' | 'dailyLog'> {
+  const daily = cleanDaily(goal, start, log, now.slice(0, 10));
+  return { ...(daily.dailyGoal === null ? cleanSchedule(days, repeatWeekly) : { scheduledDays: [], repeatWeekly: false }), ...daily };
 }
 
 const sameDays = (a: LocalDate[], b: LocalDate[]) => a.length === b.length && a.every((d, i) => d === b[i]);
@@ -170,7 +191,7 @@ export function createTask(data: TaskyData, projectId: string, input: TaskInput,
     status: 'todo',
     dueDate: input.dueDate,
     timeSlot: input.timeSlot ?? 'all_day',
-    ...cleanSchedule(input.scheduledDays ?? [], input.repeatWeekly ?? false),
+    ...cleanPlan(input.scheduledDays ?? [], input.repeatWeekly ?? false, input.dailyGoal ?? null, input.dailyStart ?? null, [], now),
     rank: rankBetween(lastRankIn(data, projectId, place), null),
     completedAt: null,
     createdAt: now,
@@ -191,13 +212,27 @@ function requestedPlace(data: TaskyData, t: Task, patch: TaskPatch): TaskPlace |
   return { phaseId: null, groupId: phase ? groupOfPhase(data, phase) : current.groupId };
 }
 
+/**
+ * Estado de una tarea diaria tras un cambio: al llegar al objetivo se completa; si se cambia el objetivo y ya no se
+ * llega, se reabre. Reabrir a mano una que llegó al objetivo quita su último día hecho (p. ej. el de hoy).
+ */
+function reconcileDaily(prev: Task, next: Task, patch: TaskPatch): Pick<Task, 'status' | 'dailyLog'> {
+  if (next.dailyGoal === null) return next;
+  if (patch.status !== undefined && patch.status !== 'done' && prev.status === 'done' && reachedGoal(next)) {
+    return { status: patch.status, dailyLog: next.dailyLog.slice(0, next.dailyGoal - 1) };
+  }
+  if (reachedGoal(next)) return { status: 'done', dailyLog: next.dailyLog };
+  const goalChanged = next.dailyGoal !== prev.dailyGoal;
+  if (goalChanged && next.status === 'done' && patch.status === undefined) return { status: 'todo', dailyLog: next.dailyLog };
+  return next;
+}
+
 /** Aplica cambios. Al completar se fija `completedAt`; al reabrir se limpia. Solo toca `updatedAt` si algo cambia. */
 export function updateTask(data: TaskyData, id: string, patch: TaskPatch, now: Timestamp): TaskyData {
   return {
     ...data,
     tasks: data.tasks.map((t) => {
       if (t.id !== id || t.deletedAt) return t;
-      const status = patch.status ?? t.status;
       const current = taskPlace(data, t);
       const wanted = requestedPlace(data, t, patch);
       const moved = wanted !== null && (wanted.phaseId !== current.phaseId || wanted.groupId !== current.groupId);
@@ -215,10 +250,18 @@ export function updateTask(data: TaskyData, id: string, patch: TaskPatch, now: T
         description: patch.description !== undefined ? patch.description.trim() : t.description,
         dueDate: patch.dueDate !== undefined ? patch.dueDate : t.dueDate,
         timeSlot: patch.timeSlot ?? t.timeSlot,
-        ...cleanSchedule(patch.scheduledDays ?? t.scheduledDays, patch.repeatWeekly ?? t.repeatWeekly),
-        status,
-        completedAt: status === 'done' ? (t.status === 'done' ? t.completedAt : now) : null,
+        ...cleanPlan(
+          patch.scheduledDays ?? t.scheduledDays,
+          patch.repeatWeekly ?? t.repeatWeekly,
+          patch.dailyGoal !== undefined ? patch.dailyGoal : t.dailyGoal,
+          patch.dailyStart ?? t.dailyStart,
+          t.dailyLog,
+          now,
+        ),
+        status: patch.status ?? t.status,
       };
+      Object.assign(next, reconcileDaily(t, next, patch));
+      next.completedAt = next.status === 'done' ? (t.status === 'done' ? t.completedAt : now) : null;
       const changed =
         next.title !== t.title ||
         next.description !== t.description ||
@@ -226,10 +269,32 @@ export function updateTask(data: TaskyData, id: string, patch: TaskPatch, now: T
         next.timeSlot !== t.timeSlot ||
         !sameDays(next.scheduledDays, t.scheduledDays) ||
         next.repeatWeekly !== t.repeatWeekly ||
+        next.dailyGoal !== t.dailyGoal ||
+        next.dailyStart !== t.dailyStart ||
+        !sameDays(next.dailyLog, t.dailyLog) ||
         next.status !== t.status ||
         moved;
       return changed ? { ...next, updatedAt: now } : t;
     }),
+  };
+}
+
+/**
+ * Marca (o desmarca) un día de una tarea diaria. Solo días desde su inicio hasta hoy. Al llegar al objetivo se completa;
+ * al desmarcar un día de una completada, se reabre.
+ */
+export function setDailyDay(data: TaskyData, id: string, day: LocalDate, done: boolean, today: LocalDate, now: Timestamp): TaskyData {
+  const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
+  if (!task || task.dailyGoal === null || task.dailyStart === null) throw new Error('La tarea no es diaria.');
+  if (day > today) throw new Error('No se puede marcar un día que aún no ha llegado.');
+  if (day < task.dailyStart) throw new Error('Ese día es anterior al inicio de la tarea.');
+  if (isDoneOn(task, day) === done) return data;
+  const dailyLog = done ? [...task.dailyLog, day].sort() : task.dailyLog.filter((d) => d !== day);
+  const status = dailyLog.length >= task.dailyGoal ? 'done' : task.status === 'done' ? 'todo' : task.status;
+  const completedAt = status === 'done' ? (task.status === 'done' ? task.completedAt : now) : null;
+  return {
+    ...data,
+    tasks: data.tasks.map((t) => (t.id === id ? { ...t, dailyLog, status, completedAt, updatedAt: now } : t)),
   };
 }
 

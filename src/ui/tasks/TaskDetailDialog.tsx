@@ -7,6 +7,7 @@ import { authorsOf, usePeople } from '../../state/people';
 import { Person, useIsShared } from '../collab/Authorship';
 import { Dialog } from '../components/Dialog';
 import { projectColor } from '../projects/projectColor';
+import { DailyTracker, dailySummary } from './daily';
 import { DueBadge } from './DueBadge';
 import { scheduleSummary } from './schedule';
 import { TIME_SLOT_INFO } from './timeSlot';
@@ -67,7 +68,10 @@ function TaskDetails({ task, project }: { task: Task; project: Project }) {
       </>,
     ],
     ['Estado', TASK_STATUS_LABEL[task.status]],
-    ['Cuándo', schedule ?? <span className={styles.muted}>Sin programar</span>],
+    [
+      'Cuándo',
+      task.dailyGoal !== null ? `Cada día · ${dailySummary(task, today)}` : (schedule ?? <span className={styles.muted}>Sin programar</span>),
+    ],
     [
       'Franja',
       <>
@@ -105,6 +109,7 @@ function TaskDetails({ task, project }: { task: Task; project: Project }) {
           </Fragment>
         ))}
       </dl>
+      <DailyTracker task={task} today={today} />
     </>
   );
 }

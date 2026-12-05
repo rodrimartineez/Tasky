@@ -225,3 +225,19 @@
     height: 36px;
   }
 }
+
+/* Tarea diaria */
+.number {
+  width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.warning {
+  color: var(--orange-300);
+  font-size: var(--fs-xs);
+}

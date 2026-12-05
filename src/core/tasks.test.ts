@@ -4,7 +4,7 @@ import { addDays, daysBetween, dueState, endOfWeek, isScheduledOn, nextScheduled
 import type { TaskyData } from './model';
 import { createProject } from './projects';
 import { projectSummariesByStatus, projectTasks, todayTasks } from './selectors';
-import { createTask, deleteTask, moveTask, updateTask } from './tasks';
+import { createTask, deleteTask, moveTask, setDailyDay, updateTask } from './tasks';
 
 const T0 = '2026-11-05T10:00:00.000Z';
 const T1 = '2026-11-05T11:00:00.000Z';
@@ -170,3 +170,68 @@ describe('programación y repetición semanal', () => {
     expect(todayTasks(d, '2026-11-07')).toEqual([]);
   });
 });
+
+describe('tareas diarias', () => {
+  const D1 = '2026-11-05';
+  const D2 = '2026-11-06';
+  const D3 = '2026-11-07';
+  const daily = (goal: number, extra: Partial<Parameters<typeof createTask>[2]> = {}) =>
+    createTask(
+      createProject(emptyData(), { name: 'P', description: '' }, 'p', T0),
+      'p',
+      { title: 'Vocabulario', description: '', dueDate: null, dailyGoal: goal, dailyStart: D1, ...extra },
+      'd',
+      T0,
+    );
+  const get = (d: TaskyData) => d.tasks.find((t) => t.id === 'd')!;
+
+  it('crear una diaria borra la programación y empieza hoy por defecto', () => {
+    const d = daily(3, { scheduledDays: [D2], repeatWeekly: true, dailyStart: null });
+    expect(get(d)).toMatchObject({ dailyGoal: 3, dailyStart: TODAY, dailyLog: [], scheduledDays: [], repeatWeekly: false });
+  });
+
+  it('setDailyDay marca, es idempotente y rechaza días futuros o anteriores al inicio', () => {
+    const d = daily(3);
+    const marked = setDailyDay(d, 'd', D1, true, D1, T1);
+    expect(get(marked)).toMatchObject({ dailyLog: [D1], status: 'todo', completedAt: null, updatedAt: T1 });
+    expect(setDailyDay(marked, 'd', D1, true, D1, T1)).toBe(marked);
+    expect(setDailyDay(d, 'd', D1, false, D1, T1)).toBe(d);
+    expect(() => setDailyDay(d, 'd', D2, true, D1, T1)).toThrow();
+    expect(() => setDailyDay(d, 'd', '2026-11-04', true, D1, T1)).toThrow();
+    expect(() => setDailyDay(setup(), 'a', D1, true, D1, T1)).toThrow();
+  });
+
+  it('al llegar al objetivo se completa con completedAt; desmarcar un día la reabre', () => {
+    let d = daily(2);
+    d = setDailyDay(d, 'd', D1, true, D2, T0);
+    d = setDailyDay(d, 'd', D3, true, D3, T1); // días no seguidos
+    expect(get(d)).toMatchObject({ status: 'done', completedAt: T1, dailyLog: [D1, D3] });
+    d = setDailyDay(d, 'd', D3, false, D3, T1);
+    expect(get(d)).toMatchObject({ status: 'todo', completedAt: null, dailyLog: [D1] });
+  });
+
+  it('bajar el objetivo a <= días hechos la completa; subirlo en una completada la reabre', () => {
+    let d = setDailyDay(daily(5), 'd', D1, true, D1, T0);
+    d = setDailyDay(d, 'd', D2, true, D2, T0);
+    d = updateTask(d, 'd', { dailyGoal: 2 }, T1);
+    expect(get(d)).toMatchObject({ status: 'done', completedAt: T1 });
+    d = updateTask(d, 'd', { dailyGoal: 4 }, T1);
+    expect(get(d)).toMatchObject({ status: 'todo', completedAt: null, dailyLog: [D1, D2] });
+  });
+
+  it('reabrir a mano una completada quita su último día hecho', () => {
+    let d = setDailyDay(daily(2), 'd', D1, true, D1, T0);
+    d = setDailyDay(d, 'd', D2, true, D2, T0);
+    d = updateTask(d, 'd', { status: 'todo' }, T1);
+    expect(get(d)).toMatchObject({ status: 'todo', completedAt: null, dailyLog: [D1] });
+  });
+
+  it('dailyGoal null la vuelve normal y borra el registro; una normal puede pasar a diaria', () => {
+    let d = setDailyDay(daily(3), 'd', D1, true, D1, T0);
+    d = updateTask(d, 'd', { dailyGoal: null }, T1);
+    expect(get(d)).toMatchObject({ dailyGoal: null, dailyStart: null, dailyLog: [] });
+    d = updateTask(setup(), 'a', { dailyGoal: 4, dailyStart: D2, scheduledDays: [D3] }, T1);
+    expect(d.tasks.find((t) => t.id === 'a')).toMatchObject({ dailyGoal: 4, dailyStart: D2, scheduledDays: [] });
+  });
+});
+

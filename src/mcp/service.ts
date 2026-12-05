@@ -26,7 +26,7 @@ import type {
 } from '../core/model';
 import { createPhase, deletePhase, movePhase, setPhaseGroup, updatePhase } from '../core/phases';
 import { createProjectGroup, deleteProjectGroup, moveProjectGroup, moveProjectIntoGroup, updateProjectGroup } from '../core/projectGroups';
-import { createProject, updateProject } from '../core/projects';
+import { compareProjects, createProject, reorderProject, updateProject } from '../core/projects';
 import {
   findPhase,
   findProjectGroup,
@@ -39,9 +39,12 @@ import {
   projectSummariesByStatus,
   projectTasks,
   taskGroup,
+  todayTasks,
 } from '../core/selectors';
+import { isDaily, isDoneOn } from '../core/daily';
+import { addDays } from '../core/dueDates';
 import { countRecords, pendingChanges, rememberVersions, type ServerVersions, type SyncRecords } from '../core/sync';
-import { createTask, deleteTask, looseTasksIn, moveTask, phasesIn, taskOrder, taskPlace, updateTask, type TaskPatch } from '../core/tasks';
+import { createTask, deleteTask, looseTasksIn, moveTask, phasesIn, setDailyDay, taskOrder, taskPlace, updateTask, type TaskPatch } from '../core/tasks';
 
 /**
  * Operaciones de Tasky para el asistente (servidor MCP). Toda la lógica de negocio es la de core/:
@@ -94,6 +97,9 @@ export interface TaskFields {
   timeSlot?: TimeSlot;
   scheduledDays?: LocalDate[];
   repeatWeekly?: boolean;
+  /** Tarea diaria: días que hay que completarla; empieza en `dailyStart` (por defecto, hoy). */
+  dailyGoal?: number | null;
+  dailyStart?: LocalDate;
   status?: TaskStatus;
   /** Fase del mismo proyecto; sin indicar, queda suelta. */
   phaseId?: string | null;
@@ -162,6 +168,8 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
       timeSlot: input.timeSlot,
       scheduledDays: input.scheduledDays,
       repeatWeekly: input.repeatWeekly,
+      dailyGoal: input.dailyGoal,
+      dailyStart: input.dailyGoal ? (input.dailyStart ?? env.today()) : null,
       phaseId: input.phaseId,
       groupId: input.groupId,
     };
@@ -169,6 +177,8 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
     return input.status && input.status !== 'todo' ? updateTask(created, id, { status: input.status }, env.now()) : created;
   }
 
+  /** La tarea es de un proyecto vivo. */
+  const inLiveProject = (data: TaskyData, t: Task) => data.projects.some((p) => p.id === t.projectId && !p.deletedAt);
   const projectName = (data: TaskyData, id: string) => data.projects.find((p) => p.id === id)?.name ?? '';
   function requirePhase(data: TaskyData, id: string): Phase {
     const phase = findPhase(data, id);
@@ -204,6 +214,10 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
     time_slot: t.timeSlot,
     scheduled_days: t.scheduledDays,
     repeat_weekly: t.repeatWeekly,
+    daily_goal: t.dailyGoal,
+    daily_start: t.dailyStart,
+    daily_done: t.dailyLog.length,
+    daily_log: t.dailyLog,
     completed_at: t.completedAt,
   });
 
@@ -346,6 +360,23 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
      * Crea un grupo en el primer nivel del proyecto e incorpora, si se indican, fases ya existentes del mismo proyecto.
      * Si ya hay un grupo con ese nombre, lo devuelve sin duplicarlo.
      */
+    /** Coloca un proyecto en la posición indicada de su sección (la de su estado) en Inicio; 1 = el primero. */
+    async moveProject(projectId: string, position: number) {
+      const data = await mutate((d) => {
+        const project = requireProject(d, projectId);
+        const section = d.projects.filter((p) => !p.deletedAt && p.status === project.status).sort(compareProjects);
+        const others = section.filter((p) => p.id !== projectId).map((p) => p.id);
+        const index = Math.min(Math.max(Math.round(position) - 1, 0), others.length);
+        if (section.findIndex((p) => p.id === projectId) === index) return d;
+        return reorderProject(d, [...others.slice(0, index), projectId, ...others.slice(index)], projectId, env.now());
+      });
+      const status = requireProject(data, projectId).status;
+      return {
+        moved: projectId,
+        order: data.projects.filter((p) => !p.deletedAt && p.status === status).sort(compareProjects).map((p) => p.name),
+      };
+    },
+
     async createProjectGroup(projectId: string, input: { name: string; description?: string; phaseIds?: string[] }) {
       const id = env.newId();
       let existing: ProjectGroup | undefined;
@@ -504,6 +535,34 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
     },
 
     /**
+     * Agenda día a día, como la sección «Hoy» de la app: tareas programadas para ese día (también por repetición
+     * semanal), que vencen ese día y diarias en curso. Si empieza hoy, añade las vencidas sin completar.
+     */
+    async getAgenda(from: LocalDate | undefined, days: number) {
+      const data = await load();
+      const today = env.today();
+      const start = from ?? today;
+      const agenda = Array.from({ length: days }, (_, i) => {
+        const date = addDays(start, i);
+        const tasks = todayTasks(data, date).flatMap((g) =>
+          g.items.map(({ task }) => ({
+            ...taskView(data, task),
+            reason: isDaily(task) ? 'daily' : task.dueDate === date ? 'due' : 'scheduled',
+            ...(isDaily(task) ? { daily_done_that_day: isDoneOn(task, date) } : {}),
+          })),
+        );
+        return { date, tasks };
+      });
+      const overdue =
+        start <= today
+          ? data.tasks
+              .filter((t) => !t.deletedAt && t.status !== 'done' && t.dueDate !== null && t.dueDate < today && inLiveProject(data, t))
+              .map((t) => taskView(data, t))
+          : [];
+      return { today, days: agenda, overdue };
+    },
+
+    /**
      * Crea varias tareas al final del proyecto, en el orden dado y en una sola escritura.
      * Las que ya existen abiertas con el mismo título no se duplican: se devuelven en already_existed.
      */
@@ -560,14 +619,32 @@ export function createTaskyService(repo: TaskyRepository, env: ServiceEnv) {
 
     async updateTask(taskId: string, patch: TaskPatch) {
       const data = await mutate((d) => {
-        requireTask(d, taskId);
-        return updateTask(d, taskId, patch, env.now());
+        const task = requireTask(d, taskId);
+        const start = patch.dailyGoal && !patch.dailyStart && !task.dailyStart ? env.today() : patch.dailyStart;
+        return updateTask(d, taskId, { ...patch, dailyStart: start }, env.now());
       });
       return { updated: taskView(data, requireTask(data, taskId)) };
     },
 
+    /** En una tarea diaria, completar = hacerla hoy (cuenta un día); el resto se completa del todo. */
     async completeTask(taskId: string) {
-      return this.updateTask(taskId, { status: 'done' });
+      const task = requireTask(await load(), taskId);
+      if (!isDaily(task) || task.status === 'done') return this.updateTask(taskId, { status: 'done' });
+      const result = await this.logDailyTask(taskId, undefined, true);
+      return { ...result, note: 'Es una tarea diaria: se ha marcado como hecha hoy. Se completa al llegar a su número de días.' };
+    },
+
+    /** Marca (o desmarca) un día de una tarea diaria; sin día, hoy. */
+    async logDailyTask(taskId: string, day: LocalDate | undefined, done: boolean) {
+      const data = await mutate((d) => {
+        requireTask(d, taskId);
+        try {
+          return setDailyDay(d, taskId, day ?? env.today(), done, env.today(), env.now());
+        } catch (e) {
+          throw new ToolError(e instanceof Error ? e.message : String(e));
+        }
+      });
+      return { updated: taskView(data, requireTask(data, taskId)) };
     },
 
     async deleteTask(taskId: string) {

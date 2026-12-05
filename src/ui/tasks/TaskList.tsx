@@ -13,7 +13,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { ChevronRight, CircleCheckBig, Layers, ListTodo, Plus } from 'lucide-react';
-import { today as getToday } from '../../core/clock';
+import { useToday } from '../components/useToday';
 import { findProjectGroup, outlineOf, phaseTasks, type OutlineEntry } from '../../core/selectors';
 import { useTasky } from '../../state/store';
 import { Button } from '../components/Button';
@@ -71,7 +71,7 @@ export function TaskList({
   }, [data, projectId, phaseId, groupId]);
   const place = phaseId ? 'esta fase' : groupId ? 'este grupo' : 'este proyecto';
   const [showDone, setShowDone] = useState(false);
-  const today = getToday();
+  const today = useToday();
 
   const sensors = useSensors(
     // Ratón: desde cualquier punto de la fila. Táctil: solo desde el asa y con pulsación breve, para no interferir con el scroll.

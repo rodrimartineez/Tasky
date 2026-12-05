@@ -4,18 +4,21 @@ import styles from './TaskCheckbox.module.css';
 interface TaskCheckboxProps {
   checked: boolean;
   inProgress?: boolean;
+  disabled?: boolean;
   label: string;
   onToggle: () => void;
 }
 
 /** Casilla circular: el check se dibuja al completar. «En curso» se indica con un semicírculo. */
-export function TaskCheckbox({ checked, inProgress, label, onToggle }: TaskCheckboxProps) {
+export function TaskCheckbox({ checked, inProgress, disabled, label, onToggle }: TaskCheckboxProps) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       aria-label={label}
+      title={disabled ? label : undefined}
+      disabled={disabled}
       className={`${styles.box} ${checked ? styles.checked : ''} ${inProgress && !checked ? styles.progress : ''}`}
       onClick={(e) => {
         e.stopPropagation();

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { now, today } from '../core/clock';
 import { DataError, emptyData, parseData } from '../core/data';
 import { newId } from '../core/ids';
-import type { TaskyData } from '../core/model';
+import type { LocalDate, TaskyData } from '../core/model';
 import type { FileExport, Storage } from '../core/ports';
 import { countRecords, mergeRemote, purgeRecords, type SyncRecords } from '../core/sync';
 import { createProject, deleteProject, reorderProject, updateProject, type ProjectInput, type ProjectPatch } from '../core/projects';
@@ -25,7 +25,7 @@ import {
   updateProjectGroup,
   type ProjectGroupInput,
 } from '../core/projectGroups';
-import { createTask, deleteTask, moveTask, updateTask, type TaskInput, type TaskPatch } from '../core/tasks';
+import { createTask, deleteTask, moveTask, setDailyDay, updateTask, type TaskInput, type TaskPatch } from '../core/tasks';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -72,6 +72,8 @@ interface TaskyState {
   deletePhase(id: string): void;
   createTask(projectId: string, input: TaskInput): string;
   updateTask(id: string, patch: TaskPatch): void;
+  /** Marca o desmarca un día (por defecto, hoy) de una tarea diaria. */
+  setDailyDay(id: string, done: boolean, day?: LocalDate): void;
   /** Coloca la tarea entre dos vecinas (null = extremo de la lista). */
   moveTask(id: string, beforeId: string | null, afterId: string | null): void;
   deleteTask(id: string): void;
@@ -217,6 +219,7 @@ export const useTasky = create<TaskyState>()((set, get) => {
       return id;
     },
     updateTask: (id, patch) => commit((d) => updateTask(d, id, patch, now())),
+    setDailyDay: (id, done, day = today()) => commit((d) => setDailyDay(d, id, day, done, today(), now())),
     moveTask: (id, beforeId, afterId) => commit((d) => moveTask(d, id, beforeId, afterId, now())),
     deleteTask: (id) => commit((d) => deleteTask(d, id, now())),
 
