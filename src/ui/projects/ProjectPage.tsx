@@ -31,6 +31,7 @@ import { TaskDetailDialog } from '../tasks/TaskDetailDialog';
 import { TaskFormDialog } from '../tasks/TaskFormDialog';
 import { TaskList } from '../tasks/TaskList';
 import { ProjectFormDialog } from './ProjectFormDialog';
+import { ClampedText } from '../components/ClampedText';
 import styles from './ProjectPage.module.css';
 
 type Tab = 'tasks' | 'ideas';
@@ -214,7 +215,11 @@ export function ProjectPage() {
               <Layers /> Fase
             </p>
             <h1 className={styles.title}>{phase.name}</h1>
-            {phase.description && <p className={styles.description}><RichText text={phase.description} /></p>}
+            {phase.description && (
+              <ClampedText className={styles.description}>
+                <RichText text={phase.description} />
+              </ClampedText>
+            )}
           </div>
           <div className={styles.actions}>
             {!isMobile && (
@@ -240,7 +245,11 @@ export function ProjectPage() {
               <FolderOpen /> Grupo
             </p>
             <h1 className={styles.title}>{group.name}</h1>
-            {group.description && <p className={styles.description}><RichText text={group.description} /></p>}
+            {group.description && (
+              <ClampedText className={styles.description}>
+                <RichText text={group.description} />
+              </ClampedText>
+            )}
           </div>
           <div className={styles.actions}>
             {!isMobile && (
@@ -270,7 +279,11 @@ export function ProjectPage() {
           <div className={styles.heading} {...headerPress}>
             <h1 className={styles.title}>{project.name}</h1>
             {people && people.length > 1 && <AvatarStack userIds={people} size={22} />}
-            {project.description && <p className={styles.description}><RichText text={project.description} /></p>}
+            {project.description && (
+              <ClampedText className={styles.description}>
+                <RichText text={project.description} />
+              </ClampedText>
+            )}
           </div>
           <div className={styles.actions}>
             <Segmented
