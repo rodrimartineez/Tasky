@@ -111,46 +111,29 @@ export function nearestEnemy(w: World, x: number, y: number, range: number, skip
 const minutes = (w: World) => (w.time * TIMELINE) / 60;
 /**
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
- * a subir durante sus 15 minutos). Ritmo del género (17/11/2026): los primeros minutos son un respiro para montar la
- * build, la presión llega sobre todo por número de enemigos y el personaje, bien mejorado, va por delante de la vida
- * de los enemigos a mitad de partida. Minutos reales, respecto al minuto 0:
- * - Vida: ×1,12 en el minuto 1, ×2,5 en el 7 y ×6 en el 15.
- * - Daño: ×1,1 / ×1,6 / ×2,5 (antes ×6 al final: un par de golpes bastaban para morir).
+ * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
+ * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
+ * - Vida: normales ×20 (+22 %/min), élites ×45 (+29 %/min) y jefes de escenario ×40 (+28 %/min). Los jefes de ciclo
+ *   solo escalan con el nivel.
+ * - Daño de todos: ×2,6 (+6,6 %/min). Sube siempre, pero al final no mata de pocos golpes.
+ * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
  * - Veteranos: desde el minuto 4, una parte creciente de las apariciones normales sale reforzada (hasta 1 de cada 8
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: [0.05, 0.004],
-  damage: [0.035, 0.0005],
+  hp: { normal: 20, big: 45, boss: 40 },
+  damage: 2.6,
+  density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
 };
-const ramp = ([a, b]: number[], m: number) => 1 + a * m + b * m * m;
-/** Multiplicador de vida por los minutos de partida (sin el del nivel). */
-export const timeHpScale = (w: World) => ramp(RAMP.hp, minutes(w));
+/** Crecimiento exponencial que vale `end` en el minuto real 15 (el 30 de las tablas). */
+const grow = (end: number, w: World) => Math.pow(end, minutes(w) / 30);
+/** Multiplicador de vida de los normales por los minutos de partida (sin el del nivel). */
+export const timeHpScale = (w: World) => grow(RAMP.hp.normal, w);
 export const hpScale = (w: World) => timeHpScale(w) * runHp(w.config);
-export const damageScale = (w: World) => ramp(RAMP.damage, minutes(w)) * runDamage(w.config);
-/**
- * Escalada extra de los enemigos normales (ni élites ni jefes), encima de `RAMP`: con la partida avanzada deben costar
- * de matar y hacer daño y salir en mucha más cantidad (los élites y jefes ya escalaban bien). Ambas curvas dependen solo del minuto,
- * sin techo: en el modo infinito siguen subiendo minuto a minuto (la cantidad en pantalla la frena `maxEnemies`).
- * - Vida extra: no sube hasta el minuto 5; luego ×1,1 en el 6, ×1,7 en el 9, ×2 en el 10 y ×4,2 en el 15.
- * - Daño extra (muy suave, para que no maten de un golpe): ×1,05 en el minuto 2, ×1,2 en el 9 y ×1,5 en el 15.
- * - Cantidad extra: ×1,5 en el minuto 5, ×2 en el 10, ×2,5 en el 15 y ×4 en el 30.
- */
-/** `hpFrom`: minuto de tabla (10 = minuto real 5) desde el que empieza a subir la vida extra de los normales. */
-export const NORMAL_RAMP = { hp: [0.04, 0.006], hpFrom: 10, damage: [0.006, 0.0003], density: 0.05 };
-export const normalHpScale = (w: World) => ramp(NORMAL_RAMP.hp, Math.max(0, minutes(w) - NORMAL_RAMP.hpFrom));
-/** Escalada extra de la vida de élites (los normales y los jefes tienen la suya): ×2 en el minuto 5, ×4,6 en el 10 y ×8 en el 15. */
-export const BIG_HP_RAMP = [0.04, 0.007];
-export const bigHpScale = (w: World) => ramp(BIG_HP_RAMP, minutes(w));
-/** Escalada de la vida de los jefes: el más grande (30 000 de base) llega a ~1,5 M en el minuto 15 con el nivel 32. */
-export const BOSS_HP_RAMP = [0.04, 0.0058];
-export const bossHpScale = (w: World) => ramp(BOSS_HP_RAMP, minutes(w));
-export const normalDamageScale = (w: World) => ramp(NORMAL_RAMP.damage, minutes(w));
-export const normalDensity = (w: World) => 1 + minutes(w) * NORMAL_RAMP.density;
-/** Los enemigos de la escalada normal: todos menos élites, jefes y la Parca. */
-const isNormal = (def: EnemyDef, elite: boolean) => !elite && def.ai !== 'boss' && def.ai !== 'reaper';
+export const damageScale = (w: World) => grow(RAMP.damage, w) * runDamage(w.config);
+export const normalDensity = (w: World) => 1 + minutes(w) * RAMP.density;
 
 /** Probabilidad de que una aparición normal sea un veterano. */
 export const championChance = (w: World) =>
@@ -189,7 +172,8 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
   const mod = modifierOf(w);
   const baseHp = elite ? def.hp * 45 : def.hp;
   // El jefe de ciclo (el que tiene `patterns`) solo escala con el nivel: su vida no depende del minuto.
-  const timed = def.patterns ? runHp(w.config) : hpScale(w) * (isNormal(def, elite) ? normalHpScale(w) : def.ai === 'reaper' ? 1 : def.ai === 'boss' ? bossHpScale(w) : bigHpScale(w));
+  const curve = elite ? RAMP.hp.big : def.ai === 'boss' ? RAMP.hp.boss : RAMP.hp.normal;
+  const timed = runHp(w.config) * (def.patterns ? 1 : grow(curve, w));
   const hp = baseHp * timed * curseOf(w) * (c?.hp ?? 1) * (mod?.enemyHp ?? 1);
   const e: Enemy = {
     uid: w.nextUid++,
@@ -198,7 +182,7 @@ export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite 
     y,
     hp,
     maxHp: hp,
-    damage: def.damage * damageScale(w) * (isNormal(def, elite) ? normalDamageScale(w) : 1) * (elite ? 1.5 : 1) * (c?.damage ?? 1) * (mod?.enemyDamage ?? 1),
+    damage: def.damage * damageScale(w) * (elite ? 1.5 : 1) * (c?.damage ?? 1) * (mod?.enemyDamage ?? 1),
     speed: def.speed * speedScale(w) * (1 + (curseOf(w) - 1) / 2) * (mod?.enemySpeed ?? 1),
     radius: def.radius * (elite ? 1.5 : c?.radius ?? 1) * (def.ai === 'boss' ? 1 : (mod?.enemySize ?? 1)),
     elite,
