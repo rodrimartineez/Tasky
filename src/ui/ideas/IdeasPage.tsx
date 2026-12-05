@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { useGoBack } from '../app/backNavigation';
 import { ArrowLeft, Ellipsis, Folder, FolderPlus, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react';
 import { findIdeaGroup, GENERAL_IDEAS_ID } from '../../core/ideas';
 import type { Idea, IdeaGroup } from '../../core/model';
@@ -32,7 +33,7 @@ const ideasLabel = (n: number) => `${n} ${n === 1 ? 'idea guardada' : 'ideas gua
  * con `groupId`, las ideas de ese grupo (I o el «+» crean una idea dentro).
  */
 export function IdeasPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { groupId } = useParams();
   const data = useTasky((s) => s.data);
   const deleteIdea = useTasky((s) => s.deleteIdea);
@@ -53,7 +54,8 @@ export function IdeasPage() {
   const newIdea = () => setDialog({});
   const newGroup = () => setGroupDialog({});
 
-  useShortcut('Escape', () => navigate(groupId ? '/ideas' : '/'));
+  const backTo = groupId ? '/ideas' : '/';
+  useShortcut('Escape', () => goBack(backTo));
   useShortcut('i', newIdea);
   useShortcut('g', newGroup, !groupId);
 
@@ -77,7 +79,14 @@ export function IdeasPage() {
 
   return (
     <div className={styles.page}>
-      <Link to={group ? '/ideas' : '/'} className={styles.back}>
+      <Link
+        to={backTo}
+        className={styles.back}
+        onClick={(e) => {
+          e.preventDefault();
+          goBack(backTo);
+        }}
+      >
         <ArrowLeft /> {group ? 'Ideas' : 'Proyectos'} <Kbd>Esc</Kbd>
       </Link>
 
@@ -187,7 +196,7 @@ export function IdeasPage() {
         onClose={() => setDeletingGroup(null)}
         onConfirm={() => {
           if (deletingGroup) deleteIdeaGroup(deletingGroup.id);
-          if (deletingGroup?.id === group?.id) navigate('/ideas');
+          if (deletingGroup?.id === group?.id) goBack('/ideas');
           setDeletingGroup(null);
           toast('Grupo eliminado.');
         }}

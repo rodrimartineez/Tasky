@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { useGoBack } from '../app/backNavigation';
 import { motion } from 'motion/react';
 import { ArrowLeft, Ellipsis, FolderOpen, Layers, Lightbulb, ListTodo, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import type { Idea, Phase, ProjectGroup, Task } from '../../core/model';
@@ -37,7 +38,7 @@ type Tab = 'tasks' | 'ideas';
 export function ProjectPage() {
   /** Con `phaseId` se muestra la vista de esa fase (sus tareas); con `groupId`, la de ese grupo (sus fases). Sin pestañas. */
   const { projectId = '', phaseId, groupId } = useParams();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const data = useTasky((s) => s.data);
   const updateProject = useTasky((s) => s.updateProject);
   const deleteProject = useTasky((s) => s.deleteProject);
@@ -65,7 +66,11 @@ export function ProjectPage() {
     if (parentGroup) return `/project/${projectId}/group/${parentGroup.id}`;
     return phaseId || groupId ? `/project/${projectId}` : '/';
   };
-  useShortcut('Escape', () => navigate(parentPath()));
+  useShortcut('Escape', () => goBack(parentPath()));
+  const backClick = (e: React.MouseEvent, to: string) => {
+    e.preventDefault();
+    goBack(to);
+  };
   /** Diálogo de fase: null = cerrado; { phase: undefined } = nueva fase. */
   const [phaseDialog, setPhaseDialog] = useState<{ phase?: Phase } | null>(null);
   const newPhase = () => {
@@ -134,7 +139,7 @@ export function ProjectPage() {
       confirmLabel: 'Eliminar fase',
       run: () => {
         deletePhase(target.id);
-        if (phase?.id === target.id) navigate(parentPath());
+        if (phase?.id === target.id) goBack(parentPath());
         toast('Fase eliminada.');
       },
     });
@@ -145,7 +150,7 @@ export function ProjectPage() {
       confirmLabel: 'Eliminar grupo',
       run: () => {
         deleteProjectGroup(target.id);
-        if (group?.id === target.id) navigate(`/project/${project.id}`);
+        if (group?.id === target.id) goBack(`/project/${project.id}`);
         toast('Grupo eliminado.');
       },
     });
@@ -193,11 +198,11 @@ export function ProjectPage() {
   return (
     <div className={`${styles.page} ${isMobile && !nested ? styles.withBottomBar : ''}`}>
       {nested ? (
-        <Link to={parentPath()} className={styles.back}>
+        <Link to={parentPath()} className={styles.back} onClick={(e) => backClick(e, parentPath())}>
           <ArrowLeft /> {parentGroup?.name ?? project.name} <Kbd>Esc</Kbd>
         </Link>
       ) : (
-        <Link to="/" className={styles.back}>
+        <Link to="/" className={styles.back} onClick={(e) => backClick(e, '/')}>
           <ArrowLeft /> Proyectos <Kbd>Esc</Kbd>
         </Link>
       )}
@@ -404,7 +409,7 @@ export function ProjectPage() {
         onConfirm={() => {
           setConfirmingDelete(false);
           deleteProject(project.id);
-          navigate('/');
+          goBack('/');
         }}
       />
     </div>

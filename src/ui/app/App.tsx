@@ -7,6 +7,7 @@ import { ConsentPage } from '../sync/ConsentPage';
 import { LoginPage } from '../sync/LoginPage';
 import { PasswordPage } from '../sync/PasswordPage';
 import { AppLayout } from './AppLayout';
+import { HistoryTracker } from './backNavigation';
 import { LoadError } from './LoadError';
 import { Splash } from './Splash';
 import { HomePage } from '../projects/HomePage';
@@ -40,6 +41,7 @@ export function App() {
       )}
       {!locked && status === 'ready' && !isConsentRoute() && (
         <HashRouter>
+          <HistoryTracker />
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />

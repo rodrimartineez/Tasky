@@ -6,6 +6,7 @@ import { Menu, type MenuItem } from '../../ui/components/Menu';
 import type { PeriodResult } from '../core/habits';
 import { addDays, mondayOf, periodKey, periodStart } from '../core/periods';
 import { SHIELD_EVERY } from '../core/rewards';
+import { useGoBack } from '../../ui/app/backNavigation';
 import { useHabits } from '../state/store';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
@@ -18,6 +19,7 @@ const WEEKS_SHOWN = 12;
 export function HabitPage() {
   const { habitId } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const view = useHabitViews().find((v) => v.habit.id === habitId);
   const today = useHabits((s) => s.today);
   const archiveHabit = useHabits((s) => s.archiveHabit);
@@ -44,7 +46,14 @@ export function HabitPage() {
   return (
     <div className={styles.page}>
       <div className={styles.top}>
-        <Link to="/habits" className={styles.back}>
+        <Link
+          to="/habits"
+          className={styles.back}
+          onClick={(e) => {
+            e.preventDefault();
+            goBack('/habits');
+          }}
+        >
           <ArrowLeft /> Hábitos
         </Link>
         <Menu label="Acciones del hábito" trigger={<Ellipsis />} items={items} triggerClassName={styles.menu} />
