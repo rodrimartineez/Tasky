@@ -748,7 +748,7 @@ const PHOTON_COLORS = [0xff5a4a, 0xff9f3a, 0xf6c945, 0x5ee08a, 0x6bc5ff, 0xb58cf
  * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con probabilidad `extra` lanza de
  * 1 a 3 estrellas más.
  */
-export const PHOTON = { lines: 4, length: 230, turn: 0.31, flash: 1.5, core: 24, extra: 0.15 };
+export const PHOTON = { lines: 3, length: 230, turn: 0.31, flash: 1.5, core: 24, extra: 0.1 };
 
 function photonStar(w: World, ws: WeaponState, index: number) {
   const { player } = w;
@@ -826,7 +826,7 @@ const phaser: Fire = (w, ws, index) => {
  * `hit` uids ya poseídos, `radius` alcance de salto, `orbitR` segundos de posesión, `sx` los que quedan, `vx` velocidad
  * de vuelo, `vy` cuenta atrás del siguiente golpe (o espera antes de saltar: `jumpDelay`) y `tx`/`ty` última posición del poseído.
  */
-export const WRAITH = { range: 170, cap: 12, tick: 0.5, haunt: 0.3, jumpDelay: 0.8, burst: 2, burstRadius: 16, phantoms: 4, phantomLife: 3, phantomSpeed: 95, phantomTick: 0.5, phantomDamage: 1.5, phantomRadius: 11, phantomFear: 0.4 };
+export const WRAITH = { range: 170, cap: 12, tick: 0.5, haunt: 0.3, jumpDelay: 0.8, burst: 2, burstRadius: 16, phantoms: 4, phantomLife: 3, phantomSpeed: 95, phantomTick: 0.5, phantomDamage: 1.8, phantomRadius: 11, phantomFear: 0.4 };
 
 let uidWorld: World | null = null;
 let uidStamp = -1;

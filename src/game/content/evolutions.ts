@@ -211,7 +211,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xc9a0ff,
       interval: 0.1,
     },
-    { damage: 30, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
+    { damage: 34, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
   ),
   evolution(
     'ammo',
