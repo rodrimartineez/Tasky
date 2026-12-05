@@ -63,7 +63,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     {
       id: 'dawnlance',
       name: 'Colmena Estallante',
-      description: 'Un enjambre de aguijones sale en ocho direcciones y persigue enemigos; con dos pinchazos estallan y sueltan más aguijones.',
+      description: 'Un enjambre de aguijones sale en ocho direcciones y persigue enemigos; por donde pasa deja aguijones clavados, y con dos pinchazos estallan y sueltan más aguijones.',
       icon: 'w_hive',
       proj: 'x_hivesting',
       color: 0xffd24a,

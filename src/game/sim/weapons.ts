@@ -1304,10 +1304,14 @@ const stinger: Fire = (w, ws, index, n) => {
   const { player } = w;
   if (ws.id === 'dawnlance') {
     // Colmena: cada aguijón de la ráfaga sale en la siguiente de las ocho direcciones (N, NE, E, SE, S, SO, O y NO).
+    // Además siembra un aguijón clavado por cada uno, donde pasa el jugador (la misma cantidad que el arma base).
+    let planted = 0;
+    for (const q of w.projectiles) if (q.kind === 'sting' && q.total === 2 && !q.dead) planted++;
     for (let i = 0; i < n; i++) {
       const dir = (ws.step ?? 0) % STING.directions;
       ws.step = dir + 1;
       sting(w, ws, index, player.x, player.y - 2, -Math.PI / 2 + (dir / STING.directions) * Math.PI * 2);
+      if (planted++ < STING.sow.cap) sting(w, ws, index, player.x, player.y - 2, rand(w) * Math.PI * 2, false, true);
     }
     return;
   }
