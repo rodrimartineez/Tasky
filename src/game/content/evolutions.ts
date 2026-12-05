@@ -82,7 +82,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       proj: 'x_press',
       color: 0x8afff0,
     },
-    { damage: 55, cooldown: 1.6, amount: 2, pierce: 999, area: 14, speed: 0, duration: 0.55, knockback: 0 },
+    { damage: 55, cooldown: 1.8, amount: 2, pierce: 999, area: 14, speed: 0, duration: 0.55, knockback: 0 },
   ),
   evolution(
     'boomerang',

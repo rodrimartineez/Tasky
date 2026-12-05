@@ -85,7 +85,7 @@ export const WEAPONS: WeaponDef[] = [
     proj: 'x_ram',
     color: 0xffc46a,
     // `area` = radio del ariete; `speed` = lo que corre; `duration` = segundos de carga; `knockback` = empuje del golpe final.
-    base: s({ damage: 19, cooldown: 1.7, amount: 1, pierce: 999, area: 14, speed: 75, duration: 1.5, knockback: 115 }),
+    base: s({ damage: 19, cooldown: 2.0, amount: 1, pierce: 999, area: 14, speed: 75, duration: 1.5, knockback: 115 }),
     levels: [
       L('Ariete un 20 % mayor', { area: 2.4 }),
       L('+6 de daño', { damage: 6 }),

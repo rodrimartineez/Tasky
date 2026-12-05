@@ -135,10 +135,10 @@ export const damageScale = (w: World) => ramp(RAMP.damage, minutes(w)) * runDama
  * de matar y hacer daño y salir en mucha más cantidad (los élites y jefes ya escalaban bien). Ambas curvas dependen solo del minuto,
  * sin techo: en el modo infinito siguen subiendo minuto a minuto (la cantidad en pantalla la frena `maxEnemies`).
  * - Vida extra: ×1,3 en el minuto 2, ×4,5 en el 9, ×5 en el 10 y ×10 en el 15 (respecto al minuto 0).
- * - Daño extra: ×1,2 en el minuto 2, ×2,3 en el 9 y ×4 en el 15.
+ * - Daño extra (muy suave, para que no maten de un golpe): ×1,05 en el minuto 2, ×1,2 en el 9 y ×1,5 en el 15.
  * - Cantidad extra: ×1,5 en el minuto 5, ×2 en el 10, ×2,5 en el 15 y ×4 en el 30.
  */
-export const NORMAL_RAMP = { hp: [0.05, 0.008], damage: [0.03, 0.0025], density: 0.05 };
+export const NORMAL_RAMP = { hp: [0.05, 0.008], damage: [0.006, 0.0003], density: 0.05 };
 export const normalHpScale = (w: World) => ramp(NORMAL_RAMP.hp, minutes(w));
 /** Escalada extra de la vida de élites y jefes (los normales tienen la suya): ×2 en el minuto 5, ×4,6 en el 10 y ×8 en el 15. */
 export const BIG_HP_RAMP = [0.04, 0.007];
