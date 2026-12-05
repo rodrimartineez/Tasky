@@ -163,7 +163,7 @@ export const REAPER: EnemyDef = {
 /** Niveles por ciclo: el último de cada ciclo es el del jefe. */
 export const CYCLE_LENGTH = 7;
 /** Segundos reales entre los que aparece, al azar, el jefe de ciclo (minutos 9 a 12 de la partida). */
-export const CYCLE_BOSS_WINDOW = { from: 9 * 60, to: 12 * 60 };
+export const CYCLE_BOSS_WINDOW = { from: 8 * 60, to: 13 * 60 };
 
 export const isBossLevel = (level: number) => level > 0 && level % CYCLE_LENGTH === 0;
 /** Jefe de un nivel de jefe (o null) y en qué vuelta de la rotación está. */

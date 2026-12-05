@@ -64,7 +64,6 @@ export const STREAK_TIERS: { at: number; name: string }[] = [
   { at: 250, name: '¡Imparable!' },
   { at: 500, name: '¡Devastador!' },
 ];
-const STREAK_COLORS = [0x5ee08a, 0xffc93d, 0xff9f3a, 0xff7ac3];
 const streakTierOf = (streak: number) => STREAK_TIERS.filter((t) => streak >= t.at).length - 1;
 
 const shrineOffers = (w: World) => (w.shrineOffers ?? []).map((id) => SHRINE_BY_ID.get(id)).filter((o): o is ShrineOffer => !!o);
@@ -114,7 +113,6 @@ export class Game {
   private destroyed = false;
   private ended = false;
   private sound: GameAudio;
-  private streakTier = -1;
 
   private constructor(
     host: HTMLElement,
@@ -175,7 +173,6 @@ export class Game {
         this.acc -= STEP;
       }
       if (this.acc > STEP) this.acc = 0;
-      this.updateStreak();
     }
 
     if (w.chestRewards.length > 0) {
@@ -224,14 +221,6 @@ export class Game {
       this.dying === null ? null : Math.min(1, this.dying / deathDuration(w)),
     );
   };
-
-  /** Racha: al subir de escalón, una columna de luz celebra el momento (solo visual). */
-  private updateStreak() {
-    const w = this.world;
-    const tier = streakTierOf(w.streak ?? 0);
-    if (tier > this.streakTier) w.fx.push({ type: 'surge', x: w.player.x, y: w.player.y, color: STREAK_COLORS[tier], power: 1 + Math.min(2, tier) });
-    this.streakTier = tier;
-  }
 
   private sendHud() {
     const w = this.world;

@@ -277,14 +277,14 @@ describe('variedad: rachas y furia', () => {
     expect(1000 - e.hp).toBe(Math.round(10 * FURY.might));
     run(w, FURY.duration + 0.1);
     expect(FURY_ACTIVE(w)).toBe(false);
-    // Las bajas hechas durante la furia no cuentan, y con los minutos pide más bajas.
+    // Las bajas hechas durante la furia no cuentan, y a partir del minuto 7 piden 350.
     w.furyUntil = w.time + 5;
     for (let i = 0; i < need; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     w.furyUntil = 0;
     killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(FURY_ACTIVE(w)).toBe(false);
     w.time += 600;
-    expect(furyKills(w)).toBeGreaterThan(need * 2);
+    expect(furyKills(w)).toBe(350);
   });
 });
 

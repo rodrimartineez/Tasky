@@ -184,6 +184,17 @@ export const TRAITS = {
 // ── 10. Rachas y furia ──────────────────────────────────────────────────────────────────────────
 
 /**
- * Cada `kills` bajas seguidas sin recibir daño (recibir daño reinicia la racha) dan `duration` s de furia (las bajas hechas durante la furia no cuentan, y cada minuto de partida piden un `growth` más: `kills` · (1 + `growth` · minutos), para que no se encadene sin parar): `might` × daño y `speed` × velocidad, además de inmunidad al daño.
+ * Cada vez que se llega a las bajas seguidas que piden la furia (recibir daño reinicia la racha) se activa durante `duration` s:
+ * `might` × daño y `speed` × velocidad, además de inmunidad al daño. Las bajas hechas durante la furia no cuentan.
+ * Las bajas que piden crecen por tramos de minuto real: `kills` hasta el minuto `steps[0].from`, luego `steps[i].kills`.
  */
-export const FURY = { kills: 250, growth: 0.25, duration: 6, might: 1.5, speed: 1.2 };
+export const FURY = {
+  kills: 250,
+  steps: [
+    { from: 4, kills: 300 },
+    { from: 7, kills: 350 },
+  ],
+  duration: 6,
+  might: 1.5,
+  speed: 1.2,
+};
