@@ -221,12 +221,13 @@ function TaskForm({
       />
 
       {places.length > 1 && (
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>
+        <details className={styles.group}>
+          <summary className={styles.legend}>
+            <ChevronRight />
             Ubicación
-            <span className={form.hint}>Opcional</span>
-          </legend>
-          <div className={styles.chips} role="group" aria-label="Ubicación">
+            <span className={form.hint}>{places.find((o) => placeKey(o.place) === placeKey(place))?.label ?? 'Sin fase'}</span>
+          </summary>
+          <div className={`${styles.chips} ${styles.bodyRow}`} role="group" aria-label="Ubicación">
             {places.map((o) => {
               const selected = placeKey(o.place) === placeKey(place);
               return (
@@ -242,7 +243,7 @@ function TaskForm({
               );
             })}
           </div>
-        </fieldset>
+        </details>
       )}
 
       {/* Programación: cuándo se va a hacer. */}
