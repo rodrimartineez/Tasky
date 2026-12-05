@@ -19,7 +19,7 @@ export const DIFFICULTY = {
   exp: 0.84,
   /** Densidad de aparición: crece con la dureza hasta un techo (el límite real es el rendimiento). */
   densityA: 0.004,
-  densityMax: 1.6,
+  densityMax: 1.3,
   /** Oro: los niveles altos pagan más, para que avanzar siempre compense. */
   goldA: 0.013,
   goldExp: 0.8,
@@ -38,7 +38,7 @@ export const levelGold = (level: number) => 1 + DIFFICULTY.goldA * Math.pow(Math
 const damageFor = (hp: number) => (hp >= 1 ? 1 + (hp - 1) / 2 : hp);
 /**
  * Densidad según la dureza: equivale a +0,4 % por cada nivel de la curva anterior a la Fase 5d (con la que se midió
- * la frontera), hasta ×1,6.
+ * la frontera), hasta ×1,3.
  */
 const densityFor = (hp: number) =>
   hp <= 1 ? 1 : Math.min(DIFFICULTY.densityMax, 1 + DIFFICULTY.densityA * Math.pow((hp - 1) / 0.012, 1 / 0.86));

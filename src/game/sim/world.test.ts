@@ -228,7 +228,7 @@ describe('escalada dentro de la partida (Fase 8)', () => {
 
   it('la vida y el daño de los enemigos suben con los minutos sobre la base del nivel', () => {
     expect(timeHpScale(at(0))).toBe(1);
-    // Exponencial: el mismo porcentaje cada minuto, ×20 de vida y ×2,6 de daño en el minuto 15.
+    // Exponencial: el mismo porcentaje cada minuto, ×12 de vida y ×2,6 de daño en el minuto 15.
     expect(timeHpScale(at(15))).toBeCloseTo(RAMP.hp.normal, 5);
     expect(timeHpScale(at(6)) / timeHpScale(at(5))).toBeCloseTo(timeHpScale(at(11)) / timeHpScale(at(10)), 5);
     expect(damageScale(at(15)) / damageScale(at(0))).toBeCloseTo(RAMP.damage, 5);

@@ -113,15 +113,15 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
  * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
  * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
- * - Vida: normales ×20 (+22 %/min), élites ×45 (+29 %/min) y jefes de escenario ×40 (+28 %/min). Los jefes de ciclo
- *   solo escalan con el nivel.
+ * - Vida: normales ×12 (+15 %/min), élites ×25 (+19 %/min) y jefes de escenario ×24 (+18 %/min). Los jefes de ciclo
+ *   solo escalan con el nivel (y tienen menos vida base).
  * - Daño de todos: ×2,6 (+6,6 %/min). Sube siempre, pero al final no mata de pocos golpes.
  * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
  * - Veteranos: desde el minuto 4, una parte creciente de las apariciones normales sale reforzada (hasta 1 de cada 8
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: { normal: 20, big: 45, boss: 40 },
+  hp: { normal: 12, big: 25, boss: 24 },
   damage: 2.6,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
