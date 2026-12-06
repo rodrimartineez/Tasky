@@ -72,7 +72,7 @@ describe('jefes de ciclo', () => {
     const w = createWorld({ ...bossLevel(2), cycleBoss: undefined });
     const def = ENEMIES.find((e) => e.id === 'slime')!;
     const elite = spawnEnemy(w, def, w.player.x + 120, w.player.y, true);
-    expect(elite.maxHp).toBeCloseTo(def.hp * 45 * hpScale(w));
+    expect(elite.maxHp).toBeCloseTo(def.hp * 25 * hpScale(w));
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {

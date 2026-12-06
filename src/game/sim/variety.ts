@@ -7,6 +7,7 @@ import {
   MODIFIERS,
   RUN_EVENT_NAMES,
   RUN_EVENTS,
+  SHRINE_BY_ID,
   SHRINE_OFFERS,
   SHRINES,
   TRAITS,
@@ -15,7 +16,7 @@ import {
 } from '../content/variety';
 import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, relocateOffScreen, ringPoint, seededRandom, spawnEnemy } from './core';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
-import { grantBonusWeapon, openChest, recomputeStats } from './upgrades';
+import { grantBonusWeapon, hasReadyEvolution, openChest, pickChoices, recomputeStats, startPicks } from './upgrades';
 
 /**
  * Variedad de las partidas (content/variety.ts): modificador, sucesos por sorpresa, santuarios, variantes de los jefes
@@ -188,8 +189,15 @@ function updateShrines(w: World) {
   if (Math.hypot(w.player.x - s.x, w.player.y - s.y) >= SHRINES.radius || w.player.hp <= 0) return;
   // Dos ofertas distintas (la ofrenda solo si hay oro que ofrecer).
   // Los huecos extra salen con poca probabilidad y solo mientras no se tengan.
-  const taken = (id: string) => (id === 'slotweapon' ? w.extraWeaponSlot : id === 'slotpassive' ? w.extraPassiveSlot : false);
-  const pool = SHRINE_OFFERS.filter((o) => (o.id !== 'offering' || w.gold >= 10) && (!o.rare || (!taken(o.id) && rand(w) < SHRINES.slotChance))).map((o) => o.id);
+  const taken = (id: string) =>
+    id === 'slotweapon' ? !!w.extraWeaponSlot : id === 'slotpassive' ? !!w.extraPassiveSlot : (w.rareShrinesUsed ?? []).includes(id);
+  const pool = SHRINE_OFFERS.filter(
+    (o) =>
+      (o.id !== 'offering' || w.gold >= 10) &&
+      (o.id !== 'bonusevo' || hasReadyEvolution(w)) &&
+      (o.id !== 'bonusweapon' || pickChoices(w, 'weapon').length > 0) &&
+      (!o.rare || (!taken(o.id) && rand(w) < SHRINES.slotChance)),
+  ).map((o) => o.id);
   const first = pool.splice(Math.floor(rand(w) * pool.length), 1)[0];
   const second = pool[Math.floor(rand(w) * pool.length)];
   w.shrineOffers = [first, second];
@@ -211,6 +219,18 @@ const SHRINE_TRADES: Record<string, (s: Stats) => void> = {
     s.might *= 1.3;
     s.maxHp *= 0.75;
   },
+  might: (s) => {
+    s.might *= 1.15;
+    s.maxHp *= 0.9;
+  },
+  vigor: (s) => {
+    s.maxHp *= 1.25;
+    s.might *= 0.85;
+  },
+  regen: (s) => {
+    s.regen += 2;
+    s.area *= 0.9;
+  },
   iron: (s) => {
     s.armor += 2;
     s.moveSpeed *= 0.9;
@@ -219,9 +239,22 @@ const SHRINE_TRADES: Record<string, (s: Stats) => void> = {
     s.cooldown *= 0.85;
     s.maxHp *= 0.85;
   },
-  gambler: (s) => {
-    s.luck *= 1.3;
+  cadence: (s) => {
+    s.cooldown *= 0.8;
     s.might *= 0.9;
+  },
+  bulwark: (s) => {
+    s.armor += 1;
+    s.maxHp *= 1.1;
+    s.moveSpeed *= 0.9;
+  },
+  reach: (s) => {
+    s.area *= 1.2;
+    s.projSpeed *= 0.9;
+  },
+  eye: (s) => {
+    s.critChance += 0.1;
+    s.maxHp *= 0.9;
   },
   thirst: (s) => {
     s.leech += 0.03;
@@ -281,6 +314,20 @@ function applyShrine(w: World, id: string) {
     case 'slotpassive':
       w.extraPassiveSlot = true;
       break;
+    case 'treasure':
+      w.gold += 5000;
+      changeStats(w, (s) => void (s.curse = (s.curse ?? 1) * 1.1));
+      break;
+    // Elecciones fuera del inventario: se abren en el menú de mejoras al terminar el santuario.
+    case 'bonuspassive':
+      (w.pendingPicks ??= []).push('passive');
+      break;
+    case 'bonusweapon':
+      (w.pendingPicks ??= []).push('weapon');
+      break;
+    case 'bonusevo':
+      (w.pendingPicks ??= []).push('evolution');
+      break;
     case 'cursed':
       changeStats(w, (s) => void (s.curse = (s.curse ?? 1) * 1.15));
       openChest(w, true);
@@ -314,10 +361,16 @@ function applyShrine(w: World, id: string) {
 export function chooseShrine(w: World, index: number) {
   if (w.phase !== 'shrine') return;
   const id = w.shrineOffers?.[index];
-  if (id) applyShrine(w, id);
+  if (id) {
+    applyShrine(w, id);
+    if (SHRINE_BY_ID.get(id)?.rare) (w.rareShrinesUsed ??= []).push(id);
+  }
   w.shrineOffers = undefined;
-  w.phase = 'playing';
   w.player.hurtTimer = Math.max(w.player.hurtTimer, 1);
+  // Elección pendiente (pasiva, arma o evolución fuera del inventario): se abre ya; si no hay opciones, se pierde.
+  if (startPicks(w)) return;
+  w.pendingPicks = [];
+  w.phase = 'playing';
 }
 
 /** Un paso de la variedad (tras los objetos del suelo). */

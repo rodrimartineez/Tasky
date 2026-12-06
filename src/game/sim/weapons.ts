@@ -1476,13 +1476,8 @@ const dice: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Tirada: con suerte por encima de 1 se puede repetir y quedarse con la mejor. */
-function rollFace(w: World): number {
-  const roll = () => 1 + Math.floor(rand(w) * 6);
-  const face = roll();
-  const reroll = Math.min(0.6, (w.player.stats.luck - 1) * 0.8);
-  return reroll > 0 && rand(w) < reroll ? Math.max(face, roll()) : face;
-}
+/** Tirada: una cara al azar del 1 al 6. */
+const rollFace = (w: World): number => 1 + Math.floor(rand(w) * 6);
 
 /** El dado cae: estalla según su cara (el 5 salta a otros enemigos; el 6 hace temblar la pantalla). */
 function land(w: World, p: Projectile) {

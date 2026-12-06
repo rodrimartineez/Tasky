@@ -113,16 +113,16 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
  * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
  * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
- * - Vida: normales ×9, élites ×20 y jefes de escenario ×20 en el minuto 15. Los jefes de ciclo solo escalan con el
- *   nivel (y tienen menos vida base).
- * - Daño de todos: ×2,0 en el minuto 15, sube poco a poco para que el daño medio de la partida sea casi el inicial.
+ * - Vida: normales ×7, élites (vida base ×25, y luego ×12) y jefes de escenario ×15 en el minuto 15. Los jefes de ciclo
+ *   solo escalan con el nivel (y tienen menos vida base).
+ * - Daño de todos: ×1,7 en el minuto 15, sube poco a poco para que el daño medio de la partida sea casi el inicial.
  * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
  * - Veteranos: desde el minuto 4, una parte creciente de las apariciones normales sale reforzada (hasta 1 de cada 8
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: { normal: 9, big: 20, boss: 20 },
-  damage: 2,
+  hp: { normal: 7, big: 12, boss: 15 },
+  damage: 1.7,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
@@ -172,7 +172,7 @@ const TRAIT_IDS = Object.keys(ELITE_TRAITS) as EliteTrait[];
 export function spawnEnemy(w: World, def: EnemyDef, x: number, y: number, elite = false, champion = false): Enemy {
   const c = champion && !elite ? RAMP.champion : null;
   const mod = modifierOf(w);
-  const baseHp = elite ? def.hp * 45 : def.hp;
+  const baseHp = elite ? def.hp * 25 : def.hp;
   // El jefe de ciclo (el que tiene `patterns`) solo escala con el nivel: su vida no depende del minuto.
   const curve = elite ? RAMP.hp.big : def.ai === 'boss' ? RAMP.hp.boss : RAMP.hp.normal;
   const timed = runHp(w.config) * (def.patterns ? 1 : grow(curve, w));
@@ -252,7 +252,6 @@ export function killEnemy(w: World, e: Enemy) {
   e.dead = true;
   w.kills += 1;
   if (e.burn && e.burn > 0) HOOKS.burnt?.(w, e);
-  const luck = w.player.stats.luck;
   const boss = e.def.ai === 'boss';
   // En niveles con más densidad salen más enemigos: cada uno da menos experiencia para que el ritmo de subida sea parecido.
   dropPickup(w, 'xp', e.x, e.y, (e.def.xp * (e.elite ? 10 : e.champion ? RAMP.champion.xp : 1)) / runDensity(w.config));
@@ -270,7 +269,7 @@ export function killEnemy(w: World, e: Enemy) {
     dropPickup(w, 'coin', e.x - 6, e.y, ELITE_COIN * (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
   } else {
     const roll = rand(w);
-    if (roll < 0.05 * luck) dropPickup(w, 'coin', e.x + 4, e.y, (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
+    if (roll < 0.05) dropPickup(w, 'coin', e.x + 4, e.y, (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
     else if (roll > 0.996) dropPickup(w, 'heart', e.x, e.y, HEART_HEAL_FRACTION);
     else if (roll > 0.9945) dropPickup(w, 'magnet', e.x, e.y, 1);
   }
@@ -403,7 +402,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   const stats = w.player.stats;
   const ws = w.player.weapons[weapon];
   const extra = ws && !secondary ? (WEAPON_BY_ID.get(ws.id)?.crit ?? 0) + (HOOKS.crit?.(w, weapon) ?? 0) : 0;
-  const crit = rand(w) < stats.critChance * stats.luck + extra;
+  const crit = rand(w) < stats.critChance + extra;
   const mult = crit ? stats.critMult : 1;
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;

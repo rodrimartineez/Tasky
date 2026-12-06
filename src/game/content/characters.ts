@@ -223,10 +223,10 @@ export const CHARACTERS: CharacterDef[] = [
     sprite: 'c_bard',
     price: 100_000,
     weapon: 'mana',
-    trait: '+25 % de duración y +20 % de suerte, pero −15 % de daño.',
+    trait: '+25 % de duración y +20 % de área, pero −15 % de daño.',
     apply: (s) => {
       s.duration *= 1.25;
-      s.luck *= 1.2;
+      s.area *= 1.2;
       s.might *= 0.85;
     },
   },
@@ -262,10 +262,10 @@ export const CHARACTERS: CharacterDef[] = [
     sprite: 'c_thief',
     price: 190_000,
     weapon: 'ammo',
-    trait: '+50 % de oro y +30 % de suerte, pero −25 % de vida.',
+    trait: '+50 % de oro y +30 % de velocidad de proyectiles, pero −25 % de vida.',
     apply: (s) => {
       s.greed *= 1.5;
-      s.luck *= 1.3;
+      s.projSpeed *= 1.3;
       s.maxHp *= 0.75;
     },
   },
@@ -391,10 +391,10 @@ export const CHARACTERS: CharacterDef[] = [
     legendary: true,
     weapon: 'storm',
     bonusWeapons: ['phaser', 'ember', 'spark'],
-    trait: 'Empieza con cuatro armas: Anillo Relámpago, Fasor, Ajo y Varita Mágica. +50 % de oro y +30 % de suerte.',
+    trait: 'Empieza con cuatro armas: Anillo Relámpago, Fasor, Ajo y Varita Mágica. +50 % de oro y +20 % de velocidad de ataque.',
     apply: (s) => {
       s.greed *= 1.5;
-      s.luck *= 1.3;
+      s.cooldown *= 0.8;
     },
   },
   {

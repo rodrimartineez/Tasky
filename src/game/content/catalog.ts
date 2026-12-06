@@ -22,7 +22,6 @@ const STAT_INFO: Record<keyof Stats, { label: string; format: StatFormat; unit?:
   duration: { label: 'Duración de los efectos', format: 'relative' },
   amount: { label: 'Proyectiles en cada arma', format: 'absolute' },
   pickup: { label: 'Alcance de recogida', format: 'relative' },
-  luck: { label: 'Suerte', format: 'relative' },
   growth: { label: 'Experiencia', format: 'relative' },
   greed: { label: 'Oro', format: 'relative' },
   critChance: { label: 'Probabilidad de crítico', format: 'fraction' },

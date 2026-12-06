@@ -25,7 +25,7 @@ export function mulberry(seed: number) {
 }
 
 /** Mejoras que el usuario quiere, en orden de preferencia (todas las de combate). */
-const WANTED = UPGRADES.map((u) => u.id).filter((id) => !['greed', 'luck', 'pickup', 'growth', 'projSpeed'].includes(id));
+const WANTED = UPGRADES.map((u) => u.id).filter((id) => !['greed', 'fury', 'pickup', 'growth', 'projSpeed'].includes(id));
 
 export interface DaySnapshot {
   day: number;

@@ -28,8 +28,6 @@ export interface Stats {
   amount: number;
   /** Radio de recogida, en píxeles. */
   pickup: number;
-  /** Multiplicador de suerte (cofres, opciones extra, objetos). */
-  luck: number;
   /** Multiplicador de experiencia. */
   growth: number;
   /** Multiplicador de oro. */
@@ -64,7 +62,6 @@ export const BASE_STATS: Stats = {
   duration: 1,
   amount: 0,
   pickup: 30,
-  luck: 1,
   growth: 1,
   greed: 1,
   critChance: 0.05,
@@ -367,7 +364,8 @@ export interface Player {
   xpNext: number;
   stats: Stats;
   weapons: WeaponState[];
-  passives: { id: string; level: number }[];
+  /** `bonus`: pasiva de un santuario; no ocupa hueco de pasiva. */
+  passives: { id: string; level: number; bonus?: boolean }[];
   /** Repeticiones y descartes que quedan en la partida (las partidas guardadas antiguas no los tienen). */
   rerolls: number;
   banishes: number;
@@ -578,6 +576,9 @@ export interface Hazard {
   enemyDamage?: number;
 }
 
+/** Elección fuera del inventario de un santuario: pasiva, arma nueva o evolución lista. */
+export type PickKind = 'passive' | 'weapon' | 'evolution';
+
 export interface UpgradeChoice {
   /** `form`: forma del Atún Cambiante que se elige tras su evolución. */
   kind: 'weapon' | 'passive' | 'gold' | 'heal' | 'evolution' | 'purge' | 'form';
@@ -589,6 +590,8 @@ export interface UpgradeChoice {
   text: string;
   /** Si al elegirla se completa una evolución (arma al máximo + pasiva): nombre del arma evolucionada. */
   evolves?: string;
+  /** Pasiva extra de un santuario: se elige fuera del inventario (no ocupa hueco). */
+  bonus?: boolean;
 }
 
 /** `purge`: eligiendo qué armas y pasivas eliminar (mejora especial). `shrine`: eligiendo la oferta de un santuario. */
@@ -625,6 +628,10 @@ export interface World {
   waves?: number;
   /** Nivel del personaje desde el que se ofrece una vez la mejora de eliminar (solo en ~1 de cada 5 partidas). */
   purgeAt?: number;
+  /** Elecciones fuera del inventario pendientes (santuarios), en orden. */
+  pendingPicks?: PickKind[];
+  /** Santuarios raros ya usados en esta partida (solo se ofrecen una vez). */
+  rareShrinesUsed?: string[];
   /** Acumuladores de aparición por regla y siguiente evento del escenario. */
   spawnAcc: number[];
   nextEvent: number;

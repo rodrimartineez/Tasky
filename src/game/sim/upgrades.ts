@@ -3,7 +3,7 @@ import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
 import { maxLevelOf, PENTAGRAM_COOLDOWN_MIN, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
 import { emit, heal, rand } from './core';
 import { runGold } from './difficulty';
-import { MAX_PASSIVES, MAX_WEAPONS, passiveLimit, weaponLimit, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
+import { MAX_PASSIVES, MAX_WEAPONS, passiveLimit, weaponLimit, type PickKind, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
 
 /** Subidas de nivel, evoluciones, cofres y cálculo de estadísticas. */
 
@@ -108,9 +108,12 @@ export const slotsUsed = (w: World) => w.player.weapons.filter((x) => !x.bonus).
  */
 export const buildComplete = (w: World) =>
   slotsUsed(w) >= MAX_WEAPONS &&
-  w.player.passives.length >= MAX_PASSIVES &&
+  slottedPassives(w.player) >= MAX_PASSIVES &&
   w.player.weapons.every((x) => x.level >= maxLevelOf(x.id)) &&
   w.player.passives.every((x) => x.level >= (PASSIVE_BY_ID.get(x.id)?.maxLevel ?? 1));
+
+/** Pasivas que ocupan hueco (las de santuario «Libro antiguo» no). */
+const slottedPassives = (p: { passives: { bonus?: boolean }[] }) => p.passives.filter((x) => !x.bonus).length;
 
 const TIER_NAMES = ['', 'dorado', 'celeste', 'prismático'];
 
@@ -118,7 +121,7 @@ const pct = (v: number) => `+${Math.round(v * 100)} %`;
 const OVER_TEXT: Record<OverKind, string> = {
   damage: `${pct(OVERLEVEL.damage)} de daño`,
   area: `${pct(OVERLEVEL.area)} de área`,
-  haste: `${pct(OVERLEVEL.haste)} de cadencia`,
+  haste: `${pct(OVERLEVEL.haste)} de velocidad de ataque`,
   speed: `${pct(OVERLEVEL.speed)} de velocidad`,
   duration: `${pct(OVERLEVEL.duration)} de duración`,
   knockback: `${pct(OVERLEVEL.knockback)} de empuje`,
@@ -308,7 +311,7 @@ function pool(w: World): { choice: UpgradeChoice; weight: number }[] {
     if (banished.includes(def.id) || p.spentPassives?.includes(def.id)) continue;
     const owned = p.passives.find((x) => x.id === def.id);
     const level = (owned?.level ?? 0) + 1;
-    if (level > def.maxLevel || (!owned && p.passives.length >= passiveLimit(w))) continue;
+    if (level > def.maxLevel || (!owned && slottedPassives(p) >= passiveLimit(w))) continue;
     // Una pasiva que completa una receta (nueva, o al máximo si la receta lo pide) se avisa en la opción.
     const completes = EVOLUTIONS.find((evo) => evo.passives.includes(def.id) && !recipeMet(w, evo) && recipeMet(w, evo, { id: def.id, level }));
     out.push({
@@ -350,15 +353,12 @@ const FALLBACKS: UpgradeChoice[] = [
   { kind: 'heal', id: 'heal', name: 'Poción', icon: 'i_heart', level: 1, text: 'Recupera 40 de vida' },
 ];
 
-/** Opciones de una subida de nivel: 3, o 4 con suerte. Con todo al máximo, oro o curación. */
+/** Opciones de una subida de nivel: 3. Con todo al máximo, oro o curación. */
 export function rollChoices(w: World): UpgradeChoice[] {
   const options = pool(w);
   const choices: UpgradeChoice[] = [];
   if (options.length === 0) choices.push(...FALLBACKS);
-  else {
-    const count = rand(w) < Math.min(0.5, 0.1 * w.player.stats.luck) ? 4 : 3;
-    while (choices.length < count && options.length > 0) choices.push(pickWeighted(w, options));
-  }
+  else while (choices.length < 3 && options.length > 0) choices.push(pickWeighted(w, options));
   // Mejora especial de eliminar: sustituye a la última opción (también con el inventario lleno o todo al máximo).
   if (w.purgeAt !== undefined && w.player.level >= w.purgeAt) choices[choices.length - 1] = PURGE_CHOICE;
   return choices;
@@ -422,7 +422,7 @@ export function applyChoice(w: World, choice: UpgradeChoice) {
   else if (choice.kind === 'heal') heal(w, 40);
   else if (choice.kind === 'weapon') {
     const owned = p.weapons.find((x) => x.id === choice.id);
-    if (!owned) p.weapons.push(newWeapon(choice.id));
+    if (!owned) p.weapons.push(choice.bonus ? Object.assign(newWeapon(choice.id), { bonus: true }) : newWeapon(choice.id));
     else {
       owned.level = choice.level;
       owned.stats = statsAt(WEAPON_BY_ID.get(owned.id)!, owned.level, owned.carry);
@@ -435,13 +435,65 @@ export function applyChoice(w: World, choice: UpgradeChoice) {
         if (big) emit(w, { type: 'hitstop', seconds: 0.12 });
       }
     }
+  } else if (choice.kind === 'evolution') {
+    const ws = p.weapons.find((x) => x.id === choice.id);
+    const evo = ws && evolutionReady(w, ws);
+    if (ws && evo && 'weapon' in evo) evolve(w, ws, evo);
   } else if (choice.kind === 'passive') {
     const owned = p.passives.find((x) => x.id === choice.id);
     if (owned) owned.level = choice.level;
-    else p.passives.push({ id: choice.id, level: 1 });
+    else p.passives.push({ id: choice.id, level: 1, ...(choice.bonus ? { bonus: true } : {}) });
     recomputeStats(w);
   }
 }
+
+/** Tres opciones al azar de una elección de santuario: no ocupan hueco de arma ni de pasiva. */
+export function pickChoices(w: World, kind: PickKind): UpgradeChoice[] {
+  const p = w.player;
+  const options: { choice: UpgradeChoice; weight: number }[] = [];
+  if (kind === 'passive') {
+    for (const def of PASSIVES) {
+      if (p.banished?.includes(def.id) || p.spentPassives?.includes(def.id)) continue;
+      const level = (p.passives.find((x) => x.id === def.id)?.level ?? 0) + 1;
+      if (level > def.maxLevel) continue;
+      options.push({ choice: { kind, id: def.id, name: def.name, icon: def.icon, level, text: def.text, bonus: true }, weight: 1 });
+    }
+  } else if (kind === 'weapon') {
+    for (const def of WEAPONS) {
+      if (p.banished?.includes(def.id) || p.weapons.some((x) => x.id === def.id) || !canAddWeapon(w, def)) continue;
+      options.push({ choice: { kind, id: def.id, name: def.name, icon: def.icon, level: 1, text: def.description, bonus: true }, weight: 1 });
+    }
+  } else {
+    for (const ws of p.weapons) {
+      const evo = evolutionReady(w, ws);
+      if (evo && 'weapon' in evo)
+        options.push({ choice: { kind, id: ws.id, name: evo.def.name, icon: evo.def.icon, level: ws.level, text: evo.def.description, bonus: true }, weight: 1 });
+    }
+  }
+  const choices: UpgradeChoice[] = [];
+  while (choices.length < 3 && options.length > 0) choices.push(pickWeighted(w, options));
+  return choices;
+}
+
+/** Empieza la siguiente elección de santuario pendiente (si la hay): deja la partida en el menú de mejoras. */
+export function startPicks(w: World): boolean {
+  while ((w.pendingPicks?.length ?? 0) > 0) {
+    const choices = pickChoices(w, w.pendingPicks![0]);
+    if (choices.length > 0) {
+      w.phase = 'levelup';
+      w.choices = choices;
+      return true;
+    }
+    w.pendingPicks!.shift();
+  }
+  return false;
+}
+
+/** Evoluciones listas que se pueden elegir desde un santuario (sin las de la forma del atún). */
+export const hasReadyEvolution = (w: World) => w.player.weapons.some((ws) => {
+  const evo = evolutionReady(w, ws);
+  return !!evo && 'weapon' in evo;
+});
 
 /**
  * Cofres: la cantidad de oro es aleatoria y crece con las mejoras, como en Vampire Survivors. Los rangos son para
@@ -464,13 +516,12 @@ export const CHEST = {
 
 /** Cofre: evoluciona las armas que lo tengan listo y, si no, mejora al azar objetos que ya tengas; da oro. */
 export function openChest(w: World, boss = false, levelBoss = false) {
-  const luck = w.player.stats.luck;
   const roll = rand(w);
-  // Probabilidades acumuladas de 5, 4, 3 y 2 mejoras (escalan con la suerte); si no, 1.
+  // Probabilidades acumuladas de 5, 4, 3 y 2 mejoras; si no, 1.
   let count = 1;
   let acc = 0;
   for (let i = 0; i < CHEST.odds.length; i++) {
-    acc += CHEST.odds[i] * luck;
+    acc += CHEST.odds[i];
     if (roll < acc) {
       count = 5 - i;
       break;

@@ -7,7 +7,7 @@ import { runDensity, survivalBonus } from './difficulty';
 import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type Phase, type RunConfig, type RunResult, type World } from './types';
 import { isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
 import { PASSIVE_BY_ID } from '../content/passives';
-import { applyChoice, applyForm, formChoices, newWeapon, openChest, recomputeStats, rollChoices, statsAt } from './upgrades';
+import { applyChoice, applyForm, formChoices, newWeapon, openChest, recomputeStats, rollChoices, startPicks, statsAt } from './upgrades';
 import { enemyShot, updateProjectiles, updateWeapons } from './weapons';
 import { FURY } from '../content/variety';
 import { initVariety, rollBossVariant, rollModifier, updateVariety, varietyDensity, withModifier } from './variety';
@@ -596,6 +596,13 @@ export function chooseUpgrade(w: World, index: number) {
     continueLevelUps(w);
     return;
   }
+  if (choice.bonus) {
+    w.pendingPicks?.shift();
+    applyChoice(w, choice);
+    graceAfterChoice(w);
+    continueLevelUps(w);
+    return;
+  }
   if (w.choices.some((c) => c.kind === 'purge')) w.purgeAt = undefined;
   w.pendingLevels -= 1;
   if (choice.kind === 'purge') {
@@ -611,6 +618,12 @@ export function chooseUpgrade(w: World, index: number) {
 /** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del atún). */
 export function skipUpgrade(w: World) {
   if (w.phase !== 'levelup' || w.choices.some((c) => c.kind === 'form')) return;
+  if (w.choices.some((c) => c.bonus)) {
+    w.pendingPicks?.shift();
+    graceAfterChoice(w);
+    continueLevelUps(w);
+    return;
+  }
   // La Purga se ofrece una sola vez: si se salta, no vuelve a salir.
   if (w.choices.some((c) => c.kind === 'purge')) w.purgeAt = undefined;
   w.pendingLevels -= 1;
@@ -628,10 +641,13 @@ function continueLevelUps(w: World) {
   if ((w.pendingForms?.length ?? 0) > 0) {
     w.phase = 'levelup';
     w.choices = formChoices(w, w.pendingForms![0]);
+  } else if (startPicks(w)) {
+    // Elección de santuario (fuera del inventario) en curso.
   } else if (w.pendingLevels > 0) {
     w.phase = 'levelup';
     w.choices = rollChoices(w);
   } else {
+    w.pendingPicks = [];
     w.choices = [];
     w.phase = 'playing';
   }

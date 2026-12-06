@@ -99,7 +99,7 @@ export const PASSIVES: PassiveDef[] = [
     apply: (s, n) => void (s.amount += n),
   },
   {
-    // Id histórico «clover» (antes Trébol de cuatro hojas, +10 % de suerte): así las recetas y partidas lo conservan.
+    // Id histórico «clover» (antes Trébol de cuatro hojas): así las recetas y partidas lo conservan.
     id: 'clover',
     name: 'Corazón volátil',
     icon: 'p_volatile',
