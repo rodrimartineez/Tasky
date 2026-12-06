@@ -101,16 +101,17 @@ export const ECLIPSE = { duration: 20, elites: 3, density: 1.3, vision: 150 };
 /**
  * Santuarios por partida: uno en cada tramo igual entre `from` y `to` (s reales; nunca en el primer minuto), a `distance`
  * px del jugador. Duran `duration` s y se activan en cuanto el jugador entra en su círculo (`radius`). Los huecos extra
- * (`rare`) solo se ofrecen con una probabilidad `slotChance` cada uno y una vez por partida.
+ * (`rare`) solo se ofrecen con su propia probabilidad en cada santuario y una vez por partida.
  */
-export const SHRINES = { count: 4, from: 75, to: 14 * 60, duration: 45, distance: 130, radius: 24, slotChance: 0.12 };
+export const SHRINES = { count: 4, from: 75, to: 14 * 60, duration: 45, distance: 130, radius: 24 };
 
 export interface ShrineOffer {
   id: string;
   name: string;
   /** Lo que se gana y lo que cuesta. */
   text: string;
-  rare?: boolean;
+  /** Solo para huecos y objetos raros: probabilidad de que se ofrezca en cada santuario (una vez por partida). */
+  rare?: number;
 }
 
 export const SHRINE_OFFERS: ShrineOffer[] = [
@@ -132,8 +133,8 @@ export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'vigor', name: 'Sangre vigorosa', text: '+25 % de vida máxima, pero −15 % de daño.' },
   { id: 'regen', name: 'Aliento vital', text: '+2 de regeneración por segundo, pero −10 % de área.' },
   { id: 'bonuspassive', name: 'Libro antiguo', text: 'Eliges una pasiva extra que no ocupa hueco en tu inventario.' },
-  { id: 'bonusweapon', name: 'Arsenal oculto', text: 'Eliges un arma nueva que no ocupa hueco en tu inventario.', rare: true },
-  { id: 'bonusevo', name: 'Pergamino de evolución', text: 'Eliges una evolución de las que ya tienes listas.', rare: true },
+  { id: 'bonusweapon', name: 'Arsenal oculto', text: 'Eliges un arma nueva que no ocupa hueco en tu inventario.', rare: 0.07 },
+  { id: 'bonusevo', name: 'Pergamino de evolución', text: 'Eliges una evolución cualquiera: se añade en un hueco extra, sin necesitar el arma ni sus pasivas.', rare: 0.02 },
   { id: 'thirst', name: 'Sed de sangre', text: 'Recuperas un 3 % del daño causado como vida, pero −10 % de velocidad.' },
   { id: 'fever', name: 'Fiebre del oro', text: '+40 % de oro, pero +10 % de maldición.' },
   { id: 'scholar', name: 'Mente aguda', text: '+25 % de experiencia, pero −15 % de área.' },
@@ -143,8 +144,8 @@ export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'echo', name: 'Eco duradero', text: '+25 % de duración de los efectos, pero −15 % de velocidad de proyectiles.' },
   { id: 'bloom', name: 'Savia viva', text: '+1,5 de vida por segundo, pero −10 % de daño.' },
   { id: 'tithe', name: 'Diezmo', text: '+2 repeticiones de opciones al subir de nivel, pero −15 % de experiencia.' },
-  { id: 'slotweapon', name: 'Hueco de arma', text: 'Un séptimo hueco para armas el resto de la partida.', rare: true },
-  { id: 'slotpassive', name: 'Hueco de pasiva', text: 'Un séptimo hueco para pasivas el resto de la partida.', rare: true },
+  { id: 'slotweapon', name: 'Hueco de arma', text: 'Un séptimo hueco para armas el resto de la partida.', rare: 0.12 },
+  { id: 'slotpassive', name: 'Hueco de pasiva', text: 'Un séptimo hueco para pasivas el resto de la partida.', rare: 0.12 },
 ];
 
 export const SHRINE_BY_ID = new Map(SHRINE_OFFERS.map((o) => [o.id, o]));

@@ -436,9 +436,8 @@ export function applyChoice(w: World, choice: UpgradeChoice) {
       }
     }
   } else if (choice.kind === 'evolution') {
-    const ws = p.weapons.find((x) => x.id === choice.id);
-    const evo = ws && evolutionReady(w, ws);
-    if (ws && evo && 'weapon' in evo) evolve(w, ws, evo);
+    // Arma evolucionada extra, en un hueco extra (no ocupa ninguno de los normales).
+    p.weapons.push(Object.assign(newWeapon(choice.id), { bonus: true }));
   } else if (choice.kind === 'passive') {
     const owned = p.passives.find((x) => x.id === choice.id);
     if (owned) owned.level = choice.level;
@@ -464,10 +463,10 @@ export function pickChoices(w: World, kind: PickKind): UpgradeChoice[] {
       options.push({ choice: { kind, id: def.id, name: def.name, icon: def.icon, level: 1, text: def.description, bonus: true }, weight: 1 });
     }
   } else {
-    for (const ws of p.weapons) {
-      const evo = evolutionReady(w, ws);
-      if (evo && 'weapon' in evo)
-        options.push({ choice: { kind, id: ws.id, name: evo.def.name, icon: evo.def.icon, level: ws.level, text: evo.def.description, bonus: true }, weight: 1 });
+    // Cualquier evolución que aún no se tenga: no hace falta el arma base ni sus pasivas.
+    for (const evo of EVOLUTIONS) {
+      if (p.weapons.some((x) => x.id === evo.def.id)) continue;
+      options.push({ choice: { kind, id: evo.def.id, name: evo.def.name, icon: evo.def.icon, level: 1, text: evo.def.description, bonus: true }, weight: 1 });
     }
   }
   const choices: UpgradeChoice[] = [];
@@ -488,12 +487,6 @@ export function startPicks(w: World): boolean {
   }
   return false;
 }
-
-/** Evoluciones listas que se pueden elegir desde un santuario (sin las de la forma del atún). */
-export const hasReadyEvolution = (w: World) => w.player.weapons.some((ws) => {
-  const evo = evolutionReady(w, ws);
-  return !!evo && 'weapon' in evo;
-});
 
 /**
  * Cofres: la cantidad de oro es aleatoria y crece con las mejoras, como en Vampire Survivors. Los rangos son para

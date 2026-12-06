@@ -127,8 +127,12 @@ export const RAMP = {
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
 };
-/** Oro de un élite: monedas de un enemigo normal de su minuto multiplicadas por esto. */
+/** Oro de un élite: veces el valor de una moneda del suelo en ese momento. */
 const ELITE_COIN = 4;
+/** Valor de una moneda del suelo: empieza en 1 y llega a 15 en el minuto 15 (por `grow`), además de la dificultad. */
+export const coinGold = (w: World) => grow(15, w) * TIMELINE * runGold(w.config);
+/** Probabilidad de crítico: sube muy poco a poco durante la partida, hasta +2 puntos en el minuto 15. */
+export const CRIT_GROWTH = 0.02;
 /** Crecimiento exponencial que vale `end` en el minuto real 15 (el 30 de las tablas). */
 const grow = (end: number, w: World) => Math.pow(end, minutes(w) / 30);
 /** Multiplicador de vida de los normales por los minutos de partida (sin el del nivel). */
@@ -266,10 +270,10 @@ export function killEnemy(w: World, e: Enemy) {
     emit(w, { type: 'shake', power: 6 });
   } else if (e.elite) {
     dropPickup(w, 'chest', e.x, e.y + 6, 1);
-    dropPickup(w, 'coin', e.x - 6, e.y, ELITE_COIN * (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
+    dropPickup(w, 'coin', e.x - 6, e.y, ELITE_COIN * coinGold(w));
   } else {
     const roll = rand(w);
-    if (roll < 0.05) dropPickup(w, 'coin', e.x + 4, e.y, (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
+    if (roll < 0.05) dropPickup(w, 'coin', e.x + 4, e.y, coinGold(w));
     else if (roll > 0.996) dropPickup(w, 'heart', e.x, e.y, HEART_HEAL_FRACTION);
     else if (roll > 0.9945) dropPickup(w, 'magnet', e.x, e.y, 1);
   }
@@ -402,7 +406,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   const stats = w.player.stats;
   const ws = w.player.weapons[weapon];
   const extra = ws && !secondary ? (WEAPON_BY_ID.get(ws.id)?.crit ?? 0) + (HOOKS.crit?.(w, weapon) ?? 0) : 0;
-  const crit = rand(w) < stats.critChance + extra;
+  const crit = rand(w) < stats.critChance + CRIT_GROWTH * (minutes(w) / 30) + extra;
   const mult = crit ? stats.critMult : 1;
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;

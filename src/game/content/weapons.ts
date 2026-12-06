@@ -100,7 +100,7 @@ export const WEAPONS: WeaponDef[] = [
     // Id histórico «boomerang» (antes Cruz; rediseño completo el 01/12/2026).
     id: 'boomerang',
     name: 'Dados del Destino',
-    description: 'Lanza dados sobre los enemigos: cuanto más alta la cara, mayor el estallido; un 5 rebota y un 6 arrasa.',
+    description: 'Lanza dados sobre los enemigos: cuanto más alta la cara, mayor el estallido; un 5 rebota y un 6 arrasa. A veces tira otra vez y se queda con la mejor cara.',
     attack: 'Estallidos al azar según la cara',
     icon: 'w_dice',
     color: 0xfff0c8,

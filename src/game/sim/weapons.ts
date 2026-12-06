@@ -1419,6 +1419,8 @@ function press(w: World, ws: WeaponState, index: number, pairs: number, first: E
  * salto y lluvia de monedas del Gran Jackpot (× daño). Caras: radio (× área) y daño (× el del arma).
  */
 export const DICE = {
+  /** Probabilidad de tirar otra vez y quedarse con la cara más alta. */
+  reroll: 0.25,
   linger: 0.45,
   hops: 2,
   hopRange: 110,
@@ -1476,8 +1478,12 @@ const dice: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Tirada: una cara al azar del 1 al 6. */
-const rollFace = (w: World): number => 1 + Math.floor(rand(w) * 6);
+/** Tirada: una cara al azar del 1 al 6; a veces se tira otra vez y se queda con la mejor (`DICE.reroll`). */
+function rollFace(w: World): number {
+  const roll = () => 1 + Math.floor(rand(w) * 6);
+  const face = roll();
+  return rand(w) < DICE.reroll ? Math.max(face, roll()) : face;
+}
 
 /** El dado cae: estalla según su cara (el 5 salta a otros enemigos; el 6 hace temblar la pantalla). */
 function land(w: World, p: Projectile) {

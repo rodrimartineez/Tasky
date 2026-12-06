@@ -16,7 +16,7 @@ import {
 } from '../content/variety';
 import { damageScale, dropPickup, emit, heal, hpScale, modifierOf, near, queryNear, rand, relocateOffScreen, ringPoint, seededRandom, spawnEnemy } from './core';
 import { TIMELINE, type Enemy, type EnemyDef, type RunConfig, type Stats, type World } from './types';
-import { grantBonusWeapon, hasReadyEvolution, openChest, pickChoices, recomputeStats, startPicks } from './upgrades';
+import { grantBonusWeapon, openChest, pickChoices, recomputeStats, startPicks } from './upgrades';
 
 /**
  * Variedad de las partidas (content/variety.ts): modificador, sucesos por sorpresa, santuarios, variantes de los jefes
@@ -194,9 +194,8 @@ function updateShrines(w: World) {
   const pool = SHRINE_OFFERS.filter(
     (o) =>
       (o.id !== 'offering' || w.gold >= 10) &&
-      (o.id !== 'bonusevo' || hasReadyEvolution(w)) &&
       (o.id !== 'bonusweapon' || pickChoices(w, 'weapon').length > 0) &&
-      (!o.rare || (!taken(o.id) && rand(w) < SHRINES.slotChance)),
+      (!o.rare || (!taken(o.id) && rand(w) < o.rare)),
   ).map((o) => o.id);
   const first = pool.splice(Math.floor(rand(w) * pool.length), 1)[0];
   const second = pool[Math.floor(rand(w) * pool.length)];
