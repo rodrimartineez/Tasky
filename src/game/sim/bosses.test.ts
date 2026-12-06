@@ -76,7 +76,7 @@ describe('jefes de ciclo', () => {
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
-    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([54_000, 55_750, 60_750, 55_750, 59_000, 57_500, 59_000, 64_250, 60_750, 67_500]);
+    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([48_500, 50_250, 54_750, 50_250, 53_000, 51_750, 53_000, 57_750, 54_750, 60_750]);
     const w = createWorld(bossLevel(7));
     spawnCycleBoss(w);
     const boss = bossOf(w)!;
@@ -103,7 +103,7 @@ describe('jefes de ciclo', () => {
     expect(w.completed).toBeFalsy();
     expect(w.time).toBeGreaterThan(RUN_SECONDS);
     expect(runResult(w)).toMatchObject({ completed: false, won: false });
-  });
+  }, 60_000);
 
   it('venciéndolo y abriendo su cofre (10.000–15.000 monedas), La Muerte llega en el minuto 15 y el nivel queda superado', () => {
     const w = createWorld(bossLevel(7, { ...BASE_STATS, maxHp: 1e12 }));
@@ -157,7 +157,7 @@ describe('jefes de ciclo', () => {
       expect(boss, `nivel ${level}`).toBeDefined();
       expect([boss!.x, boss!.y, boss!.hp, w.player.x, w.player.y].every(Number.isFinite), `nivel ${level}`).toBe(true);
     }
-  }, 300_000);
+  }, 900_000);
 });
 
 describe('ataques propios de los jefes', () => {

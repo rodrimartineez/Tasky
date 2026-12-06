@@ -22,7 +22,7 @@ const purgeLevel = (seed: number) =>
  * `to`. Antes del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado
  * ese minuto sí pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
  */
-export const MAP_BOSSES = { count: [4, 7], maxAlive: 3, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
+export const MAP_BOSSES = { count: [4, 7], maxAlive: 2, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
 
 /** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
 export function bossSchedule(seed: number, loop = 0): number[] {

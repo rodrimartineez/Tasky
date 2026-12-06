@@ -113,20 +113,22 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
  * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
  * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
- * - Vida: normales ×12 (+15 %/min), élites ×25 (+19 %/min) y jefes de escenario ×24 (+18 %/min). Los jefes de ciclo
- *   solo escalan con el nivel (y tienen menos vida base).
- * - Daño de todos: ×2,6 (+6,6 %/min). Sube siempre, pero al final no mata de pocos golpes.
+ * - Vida: normales ×9, élites ×20 y jefes de escenario ×20 en el minuto 15. Los jefes de ciclo solo escalan con el
+ *   nivel (y tienen menos vida base).
+ * - Daño de todos: ×2,0 en el minuto 15, sube poco a poco para que el daño medio de la partida sea casi el inicial.
  * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
  * - Veteranos: desde el minuto 4, una parte creciente de las apariciones normales sale reforzada (hasta 1 de cada 8
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: { normal: 12, big: 25, boss: 24 },
-  damage: 2.6,
+  hp: { normal: 9, big: 20, boss: 20 },
+  damage: 2,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
 };
+/** Oro de un élite: monedas de un enemigo normal de su minuto multiplicadas por esto. */
+const ELITE_COIN = 4;
 /** Crecimiento exponencial que vale `end` en el minuto real 15 (el 30 de las tablas). */
 const grow = (end: number, w: World) => Math.pow(end, minutes(w) / 30);
 /** Multiplicador de vida de los normales por los minutos de partida (sin el del nivel). */
@@ -265,6 +267,7 @@ export function killEnemy(w: World, e: Enemy) {
     emit(w, { type: 'shake', power: 6 });
   } else if (e.elite) {
     dropPickup(w, 'chest', e.x, e.y + 6, 1);
+    dropPickup(w, 'coin', e.x - 6, e.y, ELITE_COIN * (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));
   } else {
     const roll = rand(w);
     if (roll < 0.05 * luck) dropPickup(w, 'coin', e.x + 4, e.y, (1 + Math.floor(minutes(w) / 8)) * TIMELINE * runGold(w.config));

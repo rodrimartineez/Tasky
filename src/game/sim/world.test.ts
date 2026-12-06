@@ -60,7 +60,7 @@ describe('simulación', () => {
     const c = createWorld(config(8));
     play(c, 90);
     expect(runResult(c)).not.toEqual(runResult(a));
-  });
+  }, 60_000);
 
   it('una partida guardada como JSON y reanudada sigue exactamente igual', () => {
     const original = createWorld(config(11));

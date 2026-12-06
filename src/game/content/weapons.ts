@@ -105,7 +105,7 @@ export const WEAPONS: WeaponDef[] = [
     icon: 'w_dice',
     color: 0xfff0c8,
     // `area` = radio del estallido de un 4 (las demás caras, en proporción); `duration` = segundos de vuelo.
-    base: s({ damage: 15, cooldown: 1.6, amount: 2, area: 24, duration: 0.55, knockback: 30 }),
+    base: s({ damage: 12, cooldown: 1.6, amount: 2, area: 24, duration: 0.55, knockback: 30 }),
     levels: [
       L('Un dado más', { amount: 1 }),
       L('+6 de daño', { damage: 6 }),

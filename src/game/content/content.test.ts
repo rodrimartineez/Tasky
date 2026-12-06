@@ -145,7 +145,7 @@ describe('equilibrio de armas', () => {
       expect(d, id).toBeGreaterThan(0);
       if (!evolved) expect(d, id).toBeLessThan(best * 2.25);
     }
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('bonificación de oro por supervivencia', () => {

@@ -2,12 +2,16 @@ import type { SpawnRule, StageDef, StageEvent } from '../sim/types';
 
 const MIN = 60;
 
-/** Un enemigo de élite (con cofre) cada 90 s; el tipo cambia con el avance de la partida (tramos: <6, <14, <22 min y el resto). */
+/**
+ * Élites (con cofre y oro) cada 60 s de tabla (30 s reales), así nunca se tarda mucho en conseguir un cofre. Cada
+ * tercera tanda sale de a dos (desde el minuto 4 de tabla). El tipo cambia con el avance (tramos: <6, <14, <22 min y el resto).
+ */
 function elites(types: [string, string, string, string]): StageEvent[] {
   const out: StageEvent[] = [];
-  for (let at = 90; at < 30 * MIN; at += 90) {
+  for (let i = 1, at = 60; at < 30 * MIN; i++, at += 60) {
     const enemy = at < 6 * MIN ? types[0] : at < 14 * MIN ? types[1] : at < 22 * MIN ? types[2] : types[3];
-    out.push({ at, kind: 'elite', enemy, count: 1 });
+    const count = i % 3 === 0 && at >= 4 * MIN ? 2 : 1;
+    out.push({ at, kind: 'elite', enemy, count });
   }
   return out;
 }

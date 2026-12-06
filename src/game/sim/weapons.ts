@@ -284,7 +284,7 @@ const holyWater: Fire = (w, ws, index, n) => {
 };
 
 /** Tormenta Eléctrica: saltos de cada rayo a enemigos cercanos, su alcance y la parte del daño que hacen. */
-export const TEMPEST = { arcs: 2, range: 70, damage: 0.5 };
+export const TEMPEST = { arcs: 2, range: 70, damage: 0.35 };
 /**
  * Anillo Relámpago: rayos del cielo sobre enemigos al azar, con daño en un área pequeña. Tormenta: caen dos veces y
  * cada rayo salta después a los enemigos más cercanos.

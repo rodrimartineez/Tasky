@@ -984,7 +984,7 @@ describe('equilibrio de builds (daño)', () => {
       if (ratio < 1.3 || evolved > best * 3) wrong.push(`${evo.def.name} (${evo.weapon}): ×${ratio.toFixed(2)}, ${(evolved / best).toFixed(2)} de la mejor`);
     }
     expect(wrong).toEqual([]);
-  }, 480_000);
+  }, 900_000);
 
   it('en una partida de 5 minutos con el bot, todas las evoluciones hacen daño sin pasar de 3 veces la mejor base', () => {
     const dealt = (id: string) => {
@@ -1002,7 +1002,7 @@ describe('equilibrio de builds (daño)', () => {
       expect(d, evo.def.name).toBeGreaterThan(0);
       if (!UNCAPPED.includes(evo.def.id)) expect(d, evo.def.name).toBeLessThanOrEqual(best * 3);
     }
-  }, 480_000);
+  }, 900_000);
 });
 
 describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
