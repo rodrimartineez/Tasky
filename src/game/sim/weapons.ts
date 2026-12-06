@@ -1550,7 +1550,6 @@ function land(w: World, p: Projectile) {
       emit(w, { type: 'puff', x: e.x, y: e.y - 6, color: 0xffd75e, count: 3 });
       damageEnemy(w, e, damage * DICE.jackpot, weapon, 0, 0, true);
     }
-    emit(w, { type: 'ring', x: w.player.x, y: w.player.y, radius: VIEW.hw, color: 0xffd75e });
     emit(w, { type: 'shake', power: 2.5 });
   });
 }
