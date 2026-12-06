@@ -121,7 +121,7 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: { normal: 7, big: 12, boss: 15 },
+  hp: { normal: 7.5, big: 12.8, boss: 16 },
   damage: 1.7,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */

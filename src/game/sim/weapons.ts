@@ -826,7 +826,7 @@ const phaser: Fire = (w, ws, index) => {
  * `hit` uids ya poseídos, `radius` alcance de salto, `orbitR` segundos de posesión, `sx` los que quedan, `vx` velocidad
  * de vuelo, `vy` cuenta atrás del siguiente golpe (o espera antes de saltar: `jumpDelay`) y `tx`/`ty` última posición del poseído.
  */
-export const WRAITH = { range: 170, cap: 12, tick: 0.5, haunt: 0.3, jumpDelay: 0.8, burst: 2, burstRadius: 16, phantoms: 4, phantomLife: 3, phantomSpeed: 95, phantomTick: 0.5, phantomDamage: 1.8, phantomRadius: 11, phantomFear: 0.4 };
+export const WRAITH = { range: 170, cap: 12, tick: 0.5, allyChance: 0.5, haunt: 0.3, jumpDelay: 0.8, burst: 2, burstRadius: 16, phantoms: 4, phantomLife: 3, phantomSpeed: 95, phantomTick: 0.5, phantomDamage: 1.8, phantomRadius: 11, phantomFear: 0.4 };
 
 let uidWorld: World | null = null;
 let uidStamp = -1;
@@ -940,6 +940,7 @@ function updateWisp(w: World, p: Projectile, dt: number) {
     p.tx = e.x;
     p.ty = e.y;
   }
+  if (!e && p.total === 3) return void (p.dead = true);
   if (!e) {
     // El poseído ha muerto: la Legión levanta un espectro y el ánima busca otro.
     if (p.total === 1 && legion) raise(w, p);
@@ -961,15 +962,43 @@ function updateWisp(w: World, p: Projectile, dt: number) {
       p.y += (dy / d) * step;
       return;
     }
-    // Llega: posee al enemigo.
-    p.total = 1;
-    p.sx = p.orbitR;
-    p.vy = 0.15;
+    // Llega: a un élite lo posee como aliado la mitad de las veces; si no, lo posee como a cualquier enemigo.
+    if (e.elite && rand(w) < WRAITH.allyChance) {
+      p.total = 3;
+      e.ally = true;
+      p.sx = p.orbitR;
+      p.vy = WRAITH.tick;
+    } else {
+      p.total = 1;
+      p.sx = p.orbitR;
+      p.vy = 0.15;
+    }
     emit(w, { type: 'ring', x: e.x, y: e.y, radius: 14, color });
     return;
   }
   p.x = e.x;
   p.y = e.y - e.radius * 0.6;
+  if (p.total === 3) {
+    // Élite aliado: el ánima dura lo que la posesión y golpea a los enemigos que tiene cerca.
+    p.sx -= dt;
+    p.vy -= dt;
+    if (p.vy <= 0 || p.sx <= 0) {
+      p.vy += WRAITH.tick;
+      const count = queryNear(e.x, e.y, p.radius);
+      for (let i = 0; i < count; i++) {
+        const o = near[i];
+        if (o === e || o.ally) continue;
+        damageEnemy(w, o, p.damage, p.weapon, 0, 0);
+        if (i < 3) hitFx(w, p, o.x, o.y);
+      }
+    }
+    if (p.sx <= 0) {
+      e.ally = false;
+      emit(w, { type: 'puff', x: e.x, y: e.y, color, count: 6 });
+      p.dead = true;
+    }
+    return;
+  }
   if (!e.elite) e.fear = Math.max(e.fear ?? 0, WRAITH.haunt);
   p.sx -= dt;
   p.vy -= dt;

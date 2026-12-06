@@ -96,7 +96,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xffd75e,
       crit: 0.1,
     },
-    { damage: 50, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
+    { damage: 46, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
   ),
   evolution(
     'orbs',
@@ -139,7 +139,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 30, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
+    { damage: 33, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
   ),
   evolution(
     'storm',
@@ -223,13 +223,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'chain',
     'horn',
     { id: 'judgement', name: 'Juicio en Cadena', description: 'Cada salto del rayo se bifurca en dos y sus golpes suelen ser críticos.', icon: 'w_judgement', color: 0xfff0a0, crit: 0.1 },
-    { damage: 34, cooldown: 1, amount: 2, pierce: 12, area: 80, knockback: 6 },
+    { damage: 36, cooldown: 1, amount: 2, pierce: 12, area: 80, knockback: 6 },
   ),
   evolution(
     'quake',
     'scales',
     { id: 'sunquake', name: 'Cataclismo Solar', description: 'Ondas enormes que aturden; al llegar a su borde estallan columnas de luz.', icon: 'w_sunquake', color: 0xffe08a, interval: 0.3 },
-    { damage: 80, cooldown: 2.3, amount: 3, area: 90, duration: 0.4, knockback: 75 },
+    { damage: 84, cooldown: 2.3, amount: 3, area: 90, duration: 0.4, knockback: 75 },
   ),
   evolution(
     'vortex',

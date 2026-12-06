@@ -104,7 +104,7 @@ export const XP_SCALE = 1.05 / TIMELINE;
  * Cuanto más alto el nivel, más cuesta el siguiente: ×(1 + (nivel − 1) / XP_SLOWDOWN) (×1,9 en el nivel 60). Así no se
  * sube tan deprisa a mitad de partida y se llega a unos 70 al acabar los 15 minutos (antes pasaba de 80).
  */
-export const XP_SLOWDOWN = 70;
+export const XP_SLOWDOWN = 55;
 
 /** Experiencia necesaria para pasar del nivel `level` al siguiente. */
 export const xpForLevel = (level: number) =>
@@ -206,6 +206,10 @@ const PLAYER_RADIUS = 5;
 /** Un enemigo que queda muy lejos (el jugador huyó) reaparece al otro lado en vez de perderse. */
 const RECYCLE_DISTANCE = 480;
 
+/** Élite aliado (poseído por un ánima): alcance para buscar enemigos y velocidad relativa a la suya. */
+const ALLY_RANGE = 240;
+const ALLY_SPEED = 1.2;
+
 function updateEnemy(w: World, e: Enemy, dt: number) {
   const { player } = w;
   e.flash -= dt;
@@ -221,6 +225,29 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
     e.ky *= decay;
     return;
   }
+  if (e.ally) {
+    // Élite poseído: va a por el enemigo hostil más cercano y no hace daño al jugador (lo hace el ánima, sim/weapons.ts).
+    let foe: Enemy | null = null;
+    let best = ALLY_RANGE * ALLY_RANGE;
+    for (const o of w.enemies) {
+      if (o === e || o.dead || o.ally) continue;
+      const d2 = (o.x - e.x) ** 2 + (o.y - e.y) ** 2;
+      if (d2 < best) {
+        best = d2;
+        foe = o;
+      }
+    }
+    if (foe) {
+      const d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
+      e.x += ((foe.x - e.x) / d) * e.speed * ALLY_SPEED * dt + e.kx * dt;
+      e.y += ((foe.y - e.y) / d) * e.speed * ALLY_SPEED * dt + e.ky * dt;
+    }
+    const decay = Math.exp(-9 * dt);
+    e.kx *= decay;
+    e.ky *= decay;
+    return;
+  }
+
   let dx = player.x - e.x;
   let dy = player.y - e.y;
   let dist = Math.hypot(dx, dy) || 1;
@@ -411,7 +438,7 @@ function separate(w: World) {
 function collideWithPlayer(w: World) {
   const p = w.player;
   for (const e of w.enemies) {
-    if (e.dead || e.def.ai === 'reaper') continue;
+    if (e.dead || e.ally || e.def.ai === 'reaper') continue;
     const dx = e.x - p.x;
     const dy = e.y - p.y;
     const d = Math.hypot(dx, dy);

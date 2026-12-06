@@ -8,7 +8,7 @@ const MIN = 60;
  */
 function elites(types: [string, string, string, string]): StageEvent[] {
   const out: StageEvent[] = [];
-  for (let i = 1, at = 60; at < 30 * MIN; i++, at += 60) {
+  for (let i = 1, at = 60; at < 30 * MIN; i++, at += 75) {
     const enemy = at < 6 * MIN ? types[0] : at < 14 * MIN ? types[1] : at < 22 * MIN ? types[2] : types[3];
     const count = i % 3 === 0 && at >= 4 * MIN ? 2 : 1;
     out.push({ at, kind: 'elite', enemy, count });

@@ -386,6 +386,8 @@ export interface Enemy {
   elite: boolean;
   /** Veterano (Fase 8): aparición normal reforzada, cada vez más frecuente con los minutos. */
   champion?: boolean;
+  /** Élite poseído por un ánima (Almas en Pena): lucha por el jugador contra los enemigos. */
+  ally?: boolean;
   /** Retroceso pendiente. */
   kx: number;
   ky: number;

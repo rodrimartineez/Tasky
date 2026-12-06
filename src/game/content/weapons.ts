@@ -204,7 +204,7 @@ export const WEAPONS: WeaponDef[] = [
     // jugador). Siempre alzados (desde el 01/12/2026; antes duraban 0,9 s y se alzaban cada `cooldown`): las mejoras de
     // duración y de recarga pasaron a ser de daño y de empuje.
     // Desde el 02/12/2026 el daño es siempre el del nivel máximo; las mejoras dan espejos (4 al máximo), empuje, tamaño y distancia.
-    base: s({ damage: 34, cooldown: 2.2, amount: 1, area: 24, knockback: 40 }),
+    base: s({ damage: 37, cooldown: 2.2, amount: 1, area: 24, knockback: 40 }),
     levels: [
       L('Un espejo más', { amount: 1 }),
       L('+25 % de empuje', { knockback: 10 }),
