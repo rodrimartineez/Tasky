@@ -4,7 +4,6 @@ import { clearFrame, composite, createFrame } from './frame';
 import { drawBlackHole } from './blackHole';
 import { drawArcBolt } from './arcBolt';
 import { drawFireBurst } from './fireBurst';
-import { drawAura } from './aura';
 import { drawFlame } from './flame';
 import { drawFlameRing } from './flameRing';
 import { drawGroundPool } from './groundPool';
@@ -35,7 +34,6 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   explosión: (p, u) => drawFireBurst(p, u, { radius: 30, color: 0xff8a3a, seed: 6 }),
   llama: (p, u) => drawFlame(p, u, { height: 36, color: 0xff8a3a, seed: 1 }),
   anillo: (p, u) => drawFlameRing(p, u, { radius: 50, thickness: 12, color: 0xff6a2a, seed: 1, time: u * 2 }),
-  aura: (p, u) => drawAura(p, u * 3, { radius: 40, color: 0xdff0b0, evolved: true, seed: 2 }),
   haz: (p, u) => drawManaBeam(p, u * 3, { halfWidth: 12, halfHeight: 80, evolved: true, fade: 1, seed: 3 }),
   orbe: (p, u) => drawSparkBolt(p, u, { color: 0x9fd8ff, star: false, seed: 1 }),
   estrella: (p, u) => drawSparkBolt(p, u, { color: 0xfff0a0, star: true, seed: 1 }),

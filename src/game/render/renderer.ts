@@ -11,7 +11,6 @@ import type { Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
 import { drawArcBolt } from '../fx/arcBolt';
-import { AURA_LOOP, drawAura } from '../fx/aura';
 import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
@@ -54,6 +53,8 @@ const ARROW_TOP = 30;
 const AMBIENT_COUNT = 28;
 /** Niebla y eclipse (variedad): radio despejado de la textura de penumbra, en px de la textura (lado `SHADE_SIZE`). */
 const SHADE_SIZE = 256;
+/** Lado (px) de las texturas de degradado del Ajo. */
+const GLOW_SIZE = 256;
 const SHADE_CLEAR = 52;
 
 /** Altura en pantalla de los jefes (de ciclo y del escenario), sea cual sea el tamaño de su sprite. */
@@ -182,7 +183,6 @@ const RING_LIFE = 0.3;
 /** Fotogramas precalculados de un ciclo de los charcos, del agujero negro y del aura. */
 const POOL_FRAMES = 10;
 const HOLE_FRAMES = 10;
-const AURA_FRAMES = 10;
 const INFERNAL_FRAMES = 12;
 const TELEGRAPH_FRAMES = 8;
 const GUST_FRAMES = 12;
@@ -211,6 +211,8 @@ function hash(a: number, b: number) {
 
 export class Renderer {
   private textures = new Map<string, Texture>();
+  private garlicHalo: Texture = Texture.WHITE;
+  private garlicRipple: Texture = Texture.WHITE;
   private world = new Container();
   private ground!: TilingSprite;
   /** Velo de color del escenario (niebla, penumbra), por encima de todo lo dibujado. */
@@ -222,12 +224,16 @@ export class Renderer {
   private groundKey = '';
   private props: Pool;
   private under: Pool;
+  /** Charcos del jugador (agua bendita, magma…): sobre el aura, bajo los charcos de los élites. */
+  private floor: Pool;
+  /** Charcos de los élites: encima de los efectos del jugador en el suelo, pero bajo enemigos y personaje. */
+  private puddles: Pool;
   private pickups: Pool;
   private enemies: Pool;
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), aura: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -287,6 +293,8 @@ export class Renderer {
     const layer = () => new Pool(this.world.addChild(new Container()));
     this.props = layer();
     this.under = layer();
+    this.floor = layer();
+    this.puddles = layer();
     this.pickups = layer();
     this.enemies = layer();
     this.shots = layer();
@@ -400,6 +408,9 @@ export class Renderer {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, SHADE_SIZE, SHADE_SIZE);
     this.shadeHole = new Sprite(Texture.from(canvas));
+    // Ajo: halo y onda suaves (degradados con filtrado lineal, sin pixelar), blancos para teñirlos con el color del arma.
+    this.garlicHalo = this.radialTexture([[0, 0.1], [0.55, 0.13], [0.8, 0.24], [0.93, 0.5], [0.975, 0.32], [1, 0]]);
+    this.garlicRipple = this.radialTexture([[0.7, 0], [0.9, 0.45], [0.97, 0.7], [1, 0]]);
     this.shadeHole.anchor.set(0.5);
     this.shadeEdges = Array.from({ length: 4 }, () => new Sprite(Texture.WHITE));
     this.shade.addChild(this.shadeHole, ...this.shadeEdges);
@@ -458,6 +469,19 @@ export class Renderer {
     const tile = Texture.from(buildGroundTile(g));
     tile.source.scaleMode = 'nearest';
     return tile;
+  }
+
+  /** Disco blanco de GLOW_SIZE px con un degradado radial de opacidad: pares [distancia 0‒1, alfa]. */
+  private radialTexture(stops: [number, number][]): Texture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = GLOW_SIZE;
+    const ctx = canvas.getContext('2d')!;
+    const half = GLOW_SIZE / 2;
+    const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+    for (const [at, alpha] of stops) gradient.addColorStop(at, `rgba(255,255,255,${alpha})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
+    return Texture.from(canvas);
   }
 
   private tex(name: string, white = false): Texture {
@@ -987,6 +1011,7 @@ export class Renderer {
     for (const ws of p.weapons) if (ws.trail?.length) this.drawPowder(ws.trail, ws.id === 'hellfire');
     // Zonas marcadas por los jefes: el relleno va en el suelo; bordes y rayos, en la capa de amenazas (sim/bosses.ts).
     this.threats.begin();
+    this.puddles.begin();
     this.zones = (w.hazards ?? []).filter((h) => (h.kind ?? 'blast') !== 'beam').map((h) => ({ x: h.x, y: h.y, r: h.radius }));
     for (const h of w.hazards ?? []) {
       const kind = h.kind ?? 'blast';
@@ -1033,11 +1058,11 @@ export class Renderer {
           const painted = this.pixelfx.pool.bake(`zone:${kind}:${radius}:${color}:${frame}`, half * 2, half * 2, half, half, (p) =>
             drawGroundPool(p, (frame / POOL_FRAMES) * POOL_LOOP, { radius, color, kind: kind === 'zone' ? 'bubble' : 'water', fade: 1, seed: 11 }),
           );
-          const sprite = this.under.next(painted.texture);
+          const sprite = this.puddles.next(painted.texture);
           sprite.anchor.set(painted.anchorX, painted.anchorY);
           sprite.position.set(h.x, h.y);
           sprite.scale.set(h.radius / radius);
-          sprite.alpha = armed ? 0.9 : 0.35;
+          sprite.alpha = armed ? 0.72 : 0.3;
         } else {
           const zone = this.under.next(this.tex('disc'));
           zone.position.set(h.x, h.y);
@@ -1047,8 +1072,16 @@ export class Renderer {
         }
       }
       const rimTint = kind === 'zone' ? (h.color ?? 0x9fd94a) : kind === 'slow' ? 0xd8fffb : 0xff8a6a;
-      if (lasting) this.threatRing(h.x, h.y, h.radius, rimTint, 0.8);
+      if (lasting) {
+        // Borde suave en el suelo, sin contorno negro: los enemigos y el personaje pasan por encima.
+        const rim = this.puddles.next(this.tex('ring'));
+        rim.position.set(h.x, h.y);
+        rim.scale.set(h.radius / CIRCLE_RADIUS);
+        rim.tint = rimTint;
+        rim.alpha = armed ? 0.5 : 0.3;
+      }
     }
+    this.puddles.end();
     this.under.end();
     // Arqueros tensando: el abanico de sus tres flechas, cada vez más marcado (sim/world.ts, VOLLEY).
     for (const e of w.enemies) {
@@ -1304,6 +1337,7 @@ export class Renderer {
     this.glows = p.weapons.map((ws) => WEAPON_BY_ID.get(ws.id)?.color ?? FAMILY_GLOW[hitFxOf(ws.id)?.slice(3, -4) ?? ''] ?? 0xffffff);
     this.heroAt = { x: p.x, y: p.y };
     this.shots.begin();
+    this.floor.begin();
     this.ringsDrawn.clear();
     for (const canvas of Object.values(this.pixelfx)) canvas.begin();
     for (const shot of w.projectiles) {
@@ -1323,6 +1357,7 @@ export class Renderer {
       }
     }
     this.shots.end();
+    this.floor.end();
     this.threats.end();
 
     this.drawEffects(dt);
@@ -1689,7 +1724,8 @@ export class Renderer {
         const painted = this.pixelfx.pool.bake(`${kind}:${radius}:${color}:${variant}:${frame}`, half * 2, half * 2, half, half, (p) =>
           drawGroundPool(p, (frame / POOL_FRAMES) * POOL_LOOP, { radius, color, kind, fade: 1, seed: 3 + variant * 4 }),
         );
-        const sprite = pool.next(painted.texture);
+        // Va en el suelo: bajo los enemigos y bajo los charcos de los élites.
+        const sprite = this.floor.next(painted.texture);
         sprite.anchor.set(painted.anchorX, painted.anchorY);
         sprite.position.set(shot.x, shot.y);
         sprite.scale.set(shot.radius / radius);
@@ -2359,20 +2395,35 @@ export class Renderer {
   }
 
   /**
-   * Ajo / Engullealmas: aura que late como un halo suave (discos concentrales aditivos, borde ondulante y destellos
-   * que giran), no un disco plano. La evolución añade un segundo anillo y volutas que orbitan.
+   * Ajo / Engullealmas: halo translúcido y suave (degradado, no pixelado) que respira, con un borde más claro y ondas
+   * que salen del centro. La evolución es más intensa, brilla en aditivo y lanza dos ondas desfasadas.
    */
   private drawGarlicAura(x: number, y: number, radius: number, color: number, evolved: boolean) {
-    const bucket = Math.max(16, Math.round(radius / 8) * 8);
-    const half = bucket + 8;
-    const frame = Math.floor(((this.clock % AURA_LOOP) / AURA_LOOP) * AURA_FRAMES);
-    const painted = this.pixelfx.aura.bake(`${bucket}:${color}:${evolved}:${frame}`, half * 2, half * 2, half, half, (p) =>
-      drawAura(p, (frame / AURA_FRAMES) * AURA_LOOP, { radius: bucket, color, evolved, seed: 5 }),
-    );
-    const sprite = this.under.next(painted.texture);
-    sprite.anchor.set(painted.anchorX, painted.anchorY);
-    sprite.position.set(x, y);
-    sprite.scale.set(radius / bucket);
+    const toScale = 2 / GLOW_SIZE;
+    const breath = 1 + Math.sin(this.clock * 3) * 0.025;
+    const halo = this.under.next(this.garlicHalo);
+    halo.position.set(x, y);
+    halo.scale.set(radius * breath * toScale);
+    halo.tint = color;
+    halo.alpha = evolved ? 0.85 : 0.75;
+    if (evolved) {
+      const glow = this.under.next(this.garlicHalo);
+      glow.position.set(x, y);
+      glow.scale.set(radius * breath * toScale);
+      glow.tint = color;
+      glow.alpha = 0.35;
+      glow.blendMode = 'add';
+    }
+    const waves = evolved ? 2 : 1;
+    for (let i = 0; i < waves; i++) {
+      const u = (this.clock * 0.7 + i / waves) % 1;
+      const ripple = this.under.next(this.garlicRipple);
+      ripple.position.set(x, y);
+      ripple.scale.set(radius * (0.3 + 0.7 * u) * toScale);
+      ripple.tint = color;
+      ripple.alpha = Math.sin(Math.PI * u) * (evolved ? 0.45 : 0.3);
+      ripple.blendMode = 'add';
+    }
   }
 
   /**
