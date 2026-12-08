@@ -493,8 +493,11 @@ HOOKS.shieldBreak = (w, index) => {
 
 /** Daño extra de Viento Sacro por caminar sin parar: +8 por segundo, hasta 8 por nivel. */
 /** Viento Sacro y Danza del Vendaval: daño extra mientras te mueves, `VENTO_RUN` por nivel (y por segundo andando). */
-const VENTO_RUN = 5;
-const ventoBonus = (w: World, ws: WeaponState) => Math.min(VENTO_RUN * Math.min(ws.level, 8), (w.player.moveTime ?? 0) * VENTO_RUN);
+const VENTO_RUN: Record<string, number> = { vento: 4.5, galedance: 3.5 };
+const ventoBonus = (w: World, ws: WeaponState) => {
+  const run = VENTO_RUN[ws.id] ?? 0;
+  return Math.min(run * Math.min(ws.level, 8), (w.player.moveTime ?? 0) * run);
+};
 
 /**
  * Danza del Vendaval: cada `every` tajos, un ciclón carmesí: `damage` × el daño del tajo a todo lo que hay a `reach` × su

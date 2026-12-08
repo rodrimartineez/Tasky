@@ -49,13 +49,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'whip',
     'oakheart',
     { id: 'galewhip', name: 'Látigo de Sangre', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
-    { damage: 109, cooldown: 0.9, amount: 2, area: 100, duration: 0.25, knockback: 50 },
+    { damage: 184, cooldown: 0.9, amount: 2, area: 100, duration: 0.25, knockback: 50 },
   ),
   evolution(
     'spark',
     'hourglass',
     { id: 'constellation', name: 'Varita Sagrada', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
-    { damage: 26, cooldown: 1.8, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 15 },
+    { damage: 38, cooldown: 1.8, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 15 },
   ),
   evolution(
     'lance',
@@ -69,7 +69,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xffd24a,
       interval: 0.05,
     },
-    { damage: 18, cooldown: 0.8, amount: 5, pierce: 1, area: 34, speed: 300, duration: 1.4, knockback: 8 },
+    { damage: 11, cooldown: 0.8, amount: 5, pierce: 1, area: 34, speed: 300, duration: 1.4, knockback: 8 },
   ),
   evolution(
     'axe',
@@ -82,7 +82,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       proj: 'x_press',
       color: 0x8afff0,
     },
-    { damage: 55, cooldown: 1.8, amount: 2, pierce: 999, area: 14, speed: 0, duration: 0.55, knockback: 0 },
+    { damage: 48, cooldown: 1.8, amount: 2, pierce: 999, area: 14, speed: 0, duration: 0.55, knockback: 0 },
   ),
   evolution(
     'boomerang',
@@ -96,13 +96,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xffd75e,
       crit: 0.1,
     },
-    { damage: 46, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
+    { damage: 42, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
   ),
   evolution(
     'orbs',
     'candle',
     { id: 'eclipse', name: 'Ritos Impíos', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
-    { damage: 76, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
+    { damage: 129, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
   ),
   evolution(
     'firewand',
@@ -115,19 +115,19 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xff5a1f,
     },
     // Largo (`pierce`) = el de la Mecha Detonante al nivel máximo; su área es propia (no hereda las mejoras de la base).
-    { damage: 49, cooldown: 1.6, amount: 3, pierce: 40, area: 24, speed: 330, duration: 8, knockback: 22 },
+    { damage: 82, cooldown: 1.6, amount: 3, pierce: 40, area: 24, speed: 330, duration: 8, knockback: 22 },
   ),
   evolution(
     'ember',
     'herb',
     { id: 'pyre', name: 'Engullealmas', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
-    { damage: 54, cooldown: 0.7, area: 90, knockback: 18 },
+    { damage: 91, cooldown: 0.7, area: 90, knockback: 18 },
   ),
   evolution(
     'cloud',
     'lodestone',
     { id: 'plague', name: 'Brebaje Santo', description: 'Grandes charcos que crecen y te siguen allá donde vas, con un daño muy superior al del agua bendita.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
-    { damage: 113, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
+    { damage: 72, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
   ),
   evolution(
     'ricochet',
@@ -139,13 +139,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 61, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
+    { damage: 90, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
   ),
   evolution(
     'storm',
     'horn',
     { id: 'tempest', name: 'Tormenta Eléctrica', description: 'Cada rayo cae dos veces y después salta a los dos enemigos más cercanos, con más área y daño.', icon: 'w_tempest', color: 0xe3b8ff },
-    { damage: 74, cooldown: 2.6, amount: 5, area: 80 },
+    { damage: 47, cooldown: 2.6, amount: 5, area: 80 },
   ),
   evolution(
     'pentagram',
@@ -157,7 +157,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'mana',
     'skull',
     { id: 'cataract', name: 'Himno Estelar', description: 'Columna enorme que atrae lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona con gran daño.', icon: 'w_cataract', proj: 'x_cataract' },
-    { damage: 100, cooldown: 3, area: 48, duration: 2.5 },
+    { damage: 72, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
     'clock',
@@ -168,7 +168,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       description: 'Un reloj gigante que detiene el tiempo: el eco devuelve todo el daño recibido, los congelados se hacen añicos al reanudarse y te curan.',
       icon: 'w_eternal',
     },
-    { damage: 135, cooldown: 4, amount: 1, area: 95, speed: 110, duration: 2.4 },
+    { damage: 201, cooldown: 4, amount: 1, area: 95, speed: 110, duration: 2.4 },
   ),
   evolution(
     'laurel',
@@ -180,13 +180,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'vento',
     { union: 'galewhip' },
     { id: 'galedance', name: 'Danza del Vendaval', description: 'Tajos delante y, cada pocos, un ciclón carmesí que arrasa a tu alrededor; los críticos te curan y estallan.', icon: 'w_galedance', proj: 'x_galedance', interval: 0.05, crit: 0.12 },
-    { damage: 9, cooldown: 1.5, amount: 8, area: 110, duration: 0.4, knockback: 5 },
+    { damage: 6, cooldown: 1.5, amount: 8, area: 110, duration: 0.4, knockback: 5 },
   ),
   evolution(
     'victory',
     { passives: ['puzzlebox'], maxed: true },
     { id: 'sole', name: 'Solución Única', description: 'Cada 20 s, una galaxia arrasa la pantalla durante 10 s y te vuelve intocable.', icon: 'w_sole', color: 0x8f7bff },
-    { damage: 29, cooldown: 20, area: 400, duration: 10 },
+    { damage: 19, cooldown: 20, area: 400, duration: 10 },
   ),
   evolution(
     'misspell',
@@ -198,7 +198,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'phaser',
     { passives: ['hourglass'], maxed: true },
     { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Una estrella de seis haces de colores cruza a un enemigo en todas las direcciones y estalla en su centro; a veces lanza estrellas extra.', icon: 'w_photonstorm', interval: 0.15 },
-    { damage: 34, cooldown: 3, amount: 4, area: 6, knockback: 2 },
+    { damage: 21, cooldown: 3, amount: 4, area: 6, knockback: 2 },
   ),
   evolution(
     'wraith',
@@ -211,19 +211,19 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xc9a0ff,
       interval: 0.1,
     },
-    { damage: 60, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
+    { damage: 88, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
   ),
   evolution(
     'ammo',
     { passives: ['feather'], maxed: true },
     { id: 'gunastrophe', name: 'Lluvia de Plomo', description: 'Diez postas rebotan por la pantalla; cada rebote contra un borde las divide en dos y las hace más fuertes.', icon: 'w_gunastrophe', proj: 'x_slug' },
-    { damage: 24, cooldown: 1.8, amount: 1, pierce: 3, area: 6, speed: 200, duration: 3.2, knockback: 5 },
+    { damage: 40, cooldown: 1.8, amount: 1, pierce: 3, area: 6, speed: 200, duration: 3.2, knockback: 5 },
   ),
   evolution(
     'chain',
     'horn',
     { id: 'judgement', name: 'Juicio en Cadena', description: 'Cada salto del rayo se bifurca en dos y sus golpes suelen ser críticos.', icon: 'w_judgement', color: 0xfff0a0, crit: 0.1 },
-    { damage: 72, cooldown: 1, amount: 2, pierce: 12, area: 80, knockback: 6 },
+    { damage: 122, cooldown: 1, amount: 2, pierce: 12, area: 80, knockback: 6 },
   ),
   evolution(
     'quake',
@@ -235,7 +235,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'vortex',
     'lodestone',
     { id: 'eventhorizon', name: 'Horizonte de Sucesos', description: 'Vórtices que engullen todo, incluida la experiencia, y acaban en una implosión devastadora.', icon: 'w_eventhorizon', color: 0xff7ac3 },
-    { damage: 28, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
+    { damage: 45, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
   ),
 ];
 

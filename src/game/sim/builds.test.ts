@@ -234,9 +234,9 @@ describe('Atún Cambiante', () => {
     chooseUpgrade(w, 1);
     const ws = w.player.weapons[0];
     expect(ws).toMatchObject({ id: 'tuna2', level: 1, evos: 1 });
-    // Atún Exprés al máximo: +60 de velocidad, +16 de daño y un atún más, que pasan a la nueva forma.
+    // Atún Exprés al máximo: +60 de velocidad, +21 de daño y un atún más, que pasan a la nueva forma.
     expect(ws.stats.speed).toBeCloseTo(WEAPON_BY_ID.get('tuna2')!.base.speed + 60);
-    expect(ws.stats.damage).toBe(WEAPON_BY_ID.get('tuna2')!.base.damage + 16);
+    expect(ws.stats.damage).toBe(WEAPON_BY_ID.get('tuna2')!.base.damage + 21);
     expect(ws.stats.amount).toBe(2);
     // Las formas se desbloquean de una en una; desde la sexta evolución, también el Milagro.
     for (const id of ['tuna3', 'tuna4', 'tuna5', 'tuna6']) evolveTuna(w, id);
