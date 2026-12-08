@@ -139,7 +139,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       icon: 'w_bastion',
       color: 0xd8b8ff,
     },
-    { damage: 33, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
+    { damage: 61, cooldown: 1.6, amount: 10, area: 34, duration: 1.6, knockback: 16 },
   ),
   evolution(
     'storm',
@@ -168,7 +168,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       description: 'Un reloj gigante que detiene el tiempo: el eco devuelve todo el daño recibido, los congelados se hacen añicos al reanudarse y te curan.',
       icon: 'w_eternal',
     },
-    { damage: 45, cooldown: 4, amount: 1, area: 95, speed: 110, duration: 2.4 },
+    { damage: 135, cooldown: 4, amount: 1, area: 95, speed: 110, duration: 2.4 },
   ),
   evolution(
     'laurel',
@@ -211,7 +211,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
       color: 0xc9a0ff,
       interval: 0.1,
     },
-    { damage: 34, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
+    { damage: 60, cooldown: 3, amount: 3, pierce: 4, area: 90, speed: 160, duration: 4 },
   ),
   evolution(
     'ammo',

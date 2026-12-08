@@ -4,7 +4,7 @@ import { EVOLUTIONS } from '../../game/content/evolutions';
 import { PASSIVE_BY_ID } from '../../game/content/passives';
 import { WITHERED_WOODS } from '../../game/content/stages';
 import { withUpgrades } from '../../game/content/upgrades';
-import { WEAPON_BY_ID } from '../../game/content/weapons';
+import { maxLevelOf, WEAPON_BY_ID } from '../../game/content/weapons';
 import { spawnEnemy } from '../../game/sim/core';
 import { BASE_STATS, type World } from '../../game/sim/types';
 import { applyChoice, newWeapon, recomputeStats, statsAt } from '../../game/sim/upgrades';
@@ -30,7 +30,9 @@ function ttk(level: number, stats: typeof BASE_STATS, evos: string[], enemy: str
   const w: World = createWorld({ seed: 3, level, stage: WITHERED_WOODS, stats: { ...stats, maxHp: 1e9 }, startingWeapon: 'spark', sprite: 'hero' });
   w.player.weapons = [];
   for (const id of evos) {
+    // Como en la partida, la evolución conserva el nivel de su arma base (el máximo).
     const ws = newWeapon(id);
+    ws.level = maxLevelOf(id);
     ws.stats = statsAt(WEAPON_BY_ID.get(id)!, ws.level);
     w.player.weapons.push(ws);
     for (const pid of EVOLUTIONS.find((e) => e.def.id === id)!.passives) {
