@@ -15,7 +15,11 @@ import { useShortcut } from '../shortcuts/useShortcut';
 import { ProjectGrid } from './ProjectGrid';
 import { ProjectFormDialog } from './ProjectFormDialog';
 import { TodaySection } from './TodaySection';
+import { TaskDetailDialog } from '../tasks/TaskDetailDialog';
+import { TaskFormDialog } from '../tasks/TaskFormDialog';
 import styles from './HomePage.module.css';
+
+type TodayItem = ReturnType<typeof todayTasks>[number]['items'][number];
 
 /** Orden fijo de las secciones de Inicio. */
 const SECTIONS: { status: ProjectStatus; title: string; emptyIcon: ReactNode; emptyTitle: string; emptyText?: string }[] = [
@@ -147,6 +151,10 @@ export function HomePage() {
   const pendingTasks = active.reduce((sum, s) => sum + s.pending, 0);
   const generalIdeas = useMemo(() => projectIdeas(data, GENERAL_IDEAS_ID).length, [data]);
   const isEmpty = sections.every((s) => s.summaries.length === 0);
+  // Tarea de «Hoy» abierta en su vista (sin salir de Inicio) y, si se edita, la tarea y su proyecto como estaban.
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [editItem, setEditItem] = useState<TodayItem | null>(null);
+  const detail = todayGroups.flatMap((g) => g.items).find(({ task }) => task.id === detailId);
 
   return (
     <div className={`${styles.page} ${isMobile ? styles.withFab : ''}`}>
@@ -176,7 +184,28 @@ export function HomePage() {
       </div>
 
       {/* «Hoy» solo existe si hay algo para hoy. */}
-      {todayGroups.length > 0 && <TodaySection groups={todayGroups} today={day} />}
+      {todayGroups.length > 0 && <TodaySection groups={todayGroups} today={day} onOpen={(task) => setDetailId(task.id)} />}
+      {detail && (
+        <TaskDetailDialog
+          task={detail.task}
+          project={detail.project}
+          onClose={() => setDetailId(null)}
+          onEdit={(task) => {
+            setDetailId(null);
+            setEditItem({ task, project: detail.project });
+          }}
+        />
+      )}
+      {editItem && (
+        <TaskFormDialog
+          open
+          onClose={() => setEditItem(null)}
+          projectId={editItem.project.id}
+          task={editItem.task}
+          phaseId={editItem.task.phaseId ?? undefined}
+          groupId={editItem.task.groupId ?? undefined}
+        />
+      )}
 
       {sections.map((section) => {
         const featured = section.status === 'active';

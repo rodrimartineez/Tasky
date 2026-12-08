@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
 import { isDaily, isDoneOn } from '../../core/daily';
 import type { LocalDate, Task } from '../../core/model';
 import type { TodayGroup } from '../../core/selectors';
@@ -15,7 +14,7 @@ import styles from './TodaySection.module.css';
  * Tareas abiertas programadas para hoy o que vencen hoy, y las diarias en curso (con su casilla de hoy), por franja
  * horaria. Solo se muestra si hay alguna.
  */
-export function TodaySection({ groups, today }: { groups: TodayGroup[]; today: LocalDate }) {
+export function TodaySection({ groups, today, onOpen }: { groups: TodayGroup[]; today: LocalDate; onOpen: (task: Task) => void }) {
   const total = groups.reduce((sum, g) => sum + g.items.length, 0);
   const pending = groups.reduce((sum, g) => sum + g.items.filter(({ task }) => !isDoneToday(task, today)).length, 0);
 
@@ -45,13 +44,13 @@ export function TodaySection({ groups, today }: { groups: TodayGroup[]; today: L
                   style={{ '--project': projectColor(project.id) } as CSSProperties}
                 >
                   {isDaily(task) && <DailyCheck task={task} today={today} />}
-                  <Link to={`/project/${project.id}`} className={styles.item}>
+                  <button type="button" className={styles.item} onClick={() => onOpen(task)}>
                     {!isDaily(task) && <span className={styles.dot} aria-hidden />}
                     <span className={styles.title}>{task.title}</span>
                     {task.status === 'in_progress' && <span className={styles.progress}>En curso</span>}
                     <DailyBadge task={task} today={today} />
                     <span className={styles.project}>{project.name}</span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>
