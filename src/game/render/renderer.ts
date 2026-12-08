@@ -53,6 +53,8 @@ const ARROW_TOP = 30;
 const AMBIENT_COUNT = 28;
 /** Niebla y eclipse (variedad): radio despejado de la textura de penumbra, en px de la textura (lado `SHADE_SIZE`). */
 const SHADE_SIZE = 256;
+/** Opacidad de las capas de armas y efectos. */
+const EFFECTS_ALPHA = 0.82;
 /** Lado (px) de las texturas de degradado del Ajo. */
 const GLOW_SIZE = 256;
 const SHADE_CLEAR = 52;
@@ -241,6 +243,8 @@ export class Renderer {
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
   private bosses: Pool;
   private threats: Pool;
+  /** Recolectables que importan por encima de los efectos: gemas atraídas, cofres, corazones, imanes y monedas. */
+  private lifted: Pool;
   private labels: Pool;
   private numbers: FloatingNumber[] = [];
   private particles: Particle[] = [];
@@ -290,17 +294,19 @@ export class Renderer {
     private app: Application,
     private insetProbe: HTMLElement,
   ) {
-    const layer = () => new Pool(this.world.addChild(new Container()));
+    const layer = (alpha = 1) => new Pool(this.world.addChild(new Container({ alpha })));
     this.props = layer();
     this.under = layer();
     this.floor = layer();
     this.puddles = layer();
     this.pickups = layer();
     this.enemies = layer();
-    this.shots = layer();
-    this.effects = layer();
+    // Armas y efectos algo translúcidos: con la pantalla llena se sigue viendo el mapa (enemigos, gemas, cofres).
+    this.shots = layer(EFFECTS_ALPHA);
+    this.effects = layer(EFFECTS_ALPHA);
     this.bosses = layer();
     this.threats = layer();
+    this.lifted = layer();
     // El personaje y su barra de vida van siempre encima: las armas salen desde detrás de él y nada lo tapa.
     this.actors = layer();
     // Cifras de daño encima de todo (también de los jefes, que tienen su propia capa).
@@ -1100,9 +1106,12 @@ export class Renderer {
     }
 
     this.pickups.begin();
+    this.lifted.begin();
     this.drawShrine(w, dt);
     for (const item of w.pickups) {
       if (!visible(item.x, item.y)) continue;
+      // Las gemas quietas, en el suelo; las que vuela hacia ti y todo lo demás (cofres, corazones…), sobre los efectos.
+      const layer = item.kind === 'xp' && !item.pulled ? this.pickups : this.lifted;
       const name =
         item.kind === 'xp'
           ? item.value >= 10
@@ -1115,7 +1124,7 @@ export class Renderer {
             : `i_${item.kind}`;
       // Gemas y cofres brillan (las atraídas dejan estela); el resto, tal cual.
       if (item.kind === 'xp' || item.kind === 'chest') {
-        const glow = this.pickups.next(this.tex('disc'));
+        const glow = layer.next(this.tex('disc'));
         glow.position.set(item.x, item.y);
         const big = item.kind === 'chest' ? 12 : item.value >= 10 ? 7 : item.value >= 3 ? 5 : 3.5;
         glow.scale.set((big * (1 + Math.sin(this.clock * 5 + item.x) * 0.15)) / CIRCLE_RADIUS);
@@ -1126,7 +1135,7 @@ export class Renderer {
           const dx = p.x - item.x;
           const dy = p.y - item.y;
           const d = Math.hypot(dx, dy) || 1;
-          const tail = this.pickups.next(this.tex('px'));
+          const tail = layer.next(this.tex('px'));
           tail.position.set(item.x - (dx / d) * 4, item.y - (dy / d) * 4);
           tail.rotation = Math.atan2(dy, dx);
           tail.scale.set(4, 0.7);
@@ -1135,10 +1144,11 @@ export class Renderer {
           tail.blendMode = 'add';
         }
       }
-      const s = this.pickups.next(this.tex(name));
+      const s = layer.next(this.tex(name));
       s.position.set(item.x, item.y + (item.kind === 'chest' ? Math.sin(this.clock * 4) * 1.5 : item.kind === 'xp' ? Math.sin(this.clock * 4 + item.x) * 0.8 : 0));
     }
     this.pickups.end();
+    this.lifted.end();
 
     this.enemies.begin();
     for (const e of w.enemies) {
@@ -2405,13 +2415,13 @@ export class Renderer {
     halo.position.set(x, y);
     halo.scale.set(radius * breath * toScale);
     halo.tint = color;
-    halo.alpha = evolved ? 0.85 : 0.75;
+    halo.alpha = evolved ? 0.7 : 0.6;
     if (evolved) {
       const glow = this.under.next(this.garlicHalo);
       glow.position.set(x, y);
       glow.scale.set(radius * breath * toScale);
       glow.tint = color;
-      glow.alpha = 0.35;
+      glow.alpha = 0.25;
       glow.blendMode = 'add';
     }
     const waves = evolved ? 2 : 1;

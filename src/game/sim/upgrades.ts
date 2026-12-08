@@ -370,7 +370,7 @@ export const choosingForm = (w: World) => w.choices.some((c) => c.kind === 'form
 /** Repite las opciones de la subida de nivel (gasta una repetición). Devuelve si se pudo. */
 export function rerollChoices(w: World): boolean {
   const p = w.player;
-  if (w.phase !== 'levelup' || (p.rerolls ?? 0) <= 0 || choosingForm(w)) return false;
+  if (w.phase !== 'levelup' || (p.rerolls ?? 0) <= 0 || choosingForm(w) || w.choices.some((c) => c.bonus)) return false;
   p.rerolls -= 1;
   w.choices = rollChoices(w);
   return true;
@@ -380,7 +380,7 @@ export function rerollChoices(w: World): boolean {
 export function banishChoice(w: World, index: number): boolean {
   const p = w.player;
   const choice = w.choices[index];
-  if (w.phase !== 'levelup' || (p.banishes ?? 0) <= 0 || !choice || (choice.kind !== 'weapon' && choice.kind !== 'passive')) return false;
+  if (w.phase !== 'levelup' || (p.banishes ?? 0) <= 0 || !choice || choice.bonus || (choice.kind !== 'weapon' && choice.kind !== 'passive')) return false;
   (p.banished ??= []).push(choice.id);
   p.banishes -= 1;
   w.choices = rollChoices(w);
@@ -446,28 +446,38 @@ export function applyChoice(w: World, choice: UpgradeChoice) {
   }
 }
 
-/** Tres opciones al azar de una elección de santuario: no ocupan hueco de arma ni de pasiva. */
+/**
+ * Opciones de una elección de santuario (no ocupan hueco de arma ni de pasiva). Pasiva y arma: el catálogo entero de
+ * las que aún no se tienen en la partida, para escoger una. Evolución: tres al azar.
+ */
 export function pickChoices(w: World, kind: PickKind): UpgradeChoice[] {
   const p = w.player;
+  const skip = (id: string) => p.banished?.includes(id) || p.spentPassives?.includes(id);
+  if (kind === 'passive')
+    return PASSIVES.filter((def) => !skip(def.id) && !p.passives.some((x) => x.id === def.id)).map((def) => ({
+      kind,
+      id: def.id,
+      name: def.name,
+      icon: def.icon,
+      level: 1,
+      text: def.text,
+      bonus: true,
+    }));
+  if (kind === 'weapon')
+    return WEAPONS.filter((def) => !skip(def.id) && !p.weapons.some((x) => x.id === def.id) && canAddWeapon(w, def)).map((def) => ({
+      kind,
+      id: def.id,
+      name: def.name,
+      icon: def.icon,
+      level: 1,
+      text: def.description,
+      bonus: true,
+    }));
+  // Cualquier evolución que aún no se tenga: no hace falta el arma base ni sus pasivas.
   const options: { choice: UpgradeChoice; weight: number }[] = [];
-  if (kind === 'passive') {
-    for (const def of PASSIVES) {
-      if (p.banished?.includes(def.id) || p.spentPassives?.includes(def.id)) continue;
-      const level = (p.passives.find((x) => x.id === def.id)?.level ?? 0) + 1;
-      if (level > def.maxLevel) continue;
-      options.push({ choice: { kind, id: def.id, name: def.name, icon: def.icon, level, text: def.text, bonus: true }, weight: 1 });
-    }
-  } else if (kind === 'weapon') {
-    for (const def of WEAPONS) {
-      if (p.banished?.includes(def.id) || p.weapons.some((x) => x.id === def.id) || !canAddWeapon(w, def)) continue;
-      options.push({ choice: { kind, id: def.id, name: def.name, icon: def.icon, level: 1, text: def.description, bonus: true }, weight: 1 });
-    }
-  } else {
-    // Cualquier evolución que aún no se tenga: no hace falta el arma base ni sus pasivas.
-    for (const evo of EVOLUTIONS) {
-      if (p.weapons.some((x) => x.id === evo.def.id)) continue;
-      options.push({ choice: { kind, id: evo.def.id, name: evo.def.name, icon: evo.def.icon, level: 1, text: evo.def.description, bonus: true }, weight: 1 });
-    }
+  for (const evo of EVOLUTIONS) {
+    if (p.weapons.some((x) => x.id === evo.def.id)) continue;
+    options.push({ choice: { kind, id: evo.def.id, name: evo.def.name, icon: evo.def.icon, level: 1, text: evo.def.description, bonus: true }, weight: 1 });
   }
   const choices: UpgradeChoice[] = [];
   while (choices.length < 3 && options.length > 0) choices.push(pickWeighted(w, options));

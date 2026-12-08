@@ -17,6 +17,13 @@ export const DIFFICULTY = {
   base: 0.716,
   scale: 47.2,
   exp: 0.84,
+  /**
+   * Refuerzo de los niveles altos (08/12/2026): en el nivel 35 un jugador real ya tenía todas las evoluciones hacia el
+   * minuto 9 y mataba élites en ~5 s y jefes en ~30 s. Vale 1 en el nivel 1 (la frontera medida no cambia) y crece:
+   * ×1,09 en el 10, ×1,34 en el 35 y ×1,95 en el 100.
+   */
+  ramp: 90,
+  rampExp: 0.9,
   /** Densidad de aparición: crece con la dureza hasta un techo (el límite real es el rendimiento). */
   densityA: 0.004,
   densityMax: 1.3,
@@ -30,8 +37,11 @@ const MIRROR_SCALE = 2;
 const MIRROR_DAMAGE = 2;
 const MIRROR_GOLD = 2;
 
-/** Dureza de un nivel (sin modalidad). */
-export const levelHp = (level: number) => DIFFICULTY.base * Math.pow(1 + Math.max(1, level) / DIFFICULTY.scale, DIFFICULTY.exp);
+/** Dureza de un nivel (sin modalidad): la curva medida por el refuerzo de los niveles altos. */
+export const levelHp = (level: number) =>
+  DIFFICULTY.base *
+  Math.pow(1 + Math.max(1, level) / DIFFICULTY.scale, DIFFICULTY.exp) *
+  Math.pow(1 + (Math.max(1, level) - 1) / DIFFICULTY.ramp, DIFFICULTY.rampExp);
 export const levelGold = (level: number) => 1 + DIFFICULTY.goldA * Math.pow(Math.max(0, level - 1), DIFFICULTY.goldExp);
 
 /** El daño sube la mitad que la vida al endurecer (y baja igual al suavizar). */

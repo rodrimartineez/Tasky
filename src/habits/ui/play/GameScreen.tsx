@@ -331,6 +331,9 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
     [banishing, choose],
   );
 
+  /** Libro antiguo / Arsenal oculto (santuario): se elige del catálogo entero, sin repetir ni descartar. */
+  const catalog = !!choices?.length && choices.every((c) => c.bonus && (c.kind === 'passive' || c.kind === 'weapon'));
+
   // Teclado: 1–4 eligen la mejora, S la salta, R repite las opciones, D activa el modo Descartar.
   useEffect(() => {
     if (!choices) return;
@@ -338,13 +341,14 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
       const index = Number(e.key) - 1;
       if (index >= 0 && index < choices.length) pick(index);
       else if ((e.key === 's' || e.key === 'S') && !choices.some((c) => c.kind === 'form')) skip();
+      else if (catalog) return;
       else if (e.key === 'r' || e.key === 'R') reroll();
       else if (e.key === 'd' || e.key === 'D') toggleBanish();
       else if (e.key === 'Escape') setBanishing(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [choices, pick, reroll, skip, toggleBanish]);
+  }, [catalog, choices, pick, reroll, skip, toggleBanish]);
 
   return createPortal(
     <div className={styles.screen}>
@@ -463,7 +467,34 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
         />
       )}
 
-      {choices && !result && (
+      {choices && catalog && !result && (
+        <div className={styles.overlay}>
+          <div className={`${styles.panel} ${styles.catalogPanel}`} role="dialog" aria-label="Santuario: elige una">
+            <h2 className={styles.title}>{choices[0].kind === 'weapon' ? 'Arsenal oculto' : 'Libro antiguo'}</h2>
+            <p className={styles.subtitle}>
+              {choices[0].kind === 'weapon' ? 'Elige un arma nueva: no ocupa hueco' : 'Elige una pasiva nueva: no ocupa hueco'}
+            </p>
+            <div className={styles.catalog}>
+              {choices.map((c, i) => (
+                <button key={c.id} type="button" className={styles.catalogItem} onClick={() => choose(i)} title={c.text}>
+                  <span className={styles.choiceIcon}>
+                    <Icon name={c.icon} size={32} />
+                  </span>
+                  <span className={styles.catalogName}>{c.name}</span>
+                  <span className={styles.catalogText}>{c.text}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.tools}>
+              <button type="button" className={styles.tool} onClick={skip}>
+                <SkipForward /> Saltar <kbd className={styles.key}>S</kbd>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {choices && !catalog && !result && (
         <div className={styles.overlay}>
           <div className={styles.panel} role="dialog" aria-label="Subida de nivel">
             {choices.some((c) => c.kind === 'form') ? (

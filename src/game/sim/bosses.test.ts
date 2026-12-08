@@ -4,7 +4,7 @@ import { ENEMIES } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { SPRITES } from '../sprites/data';
 import { EGG, EGG_HATCH, patternsOf, reaperStrike, spawnCycleBoss } from './bosses';
-import { damageEnemy, hpScale, spawnEnemy } from './core';
+import { damageEnemy, ELITE_HP, hpScale, spawnEnemy } from './core';
 import { BASE_STATS, RUN_SECONDS, type RunConfig, type World } from './types';
 import { bossSchedule, chooseUpgrade, createWorld, MAP_BOSSES, migrateWorld, purgeItems, runResult, step } from './world';
 
@@ -57,7 +57,7 @@ describe('jefes de ciclo', () => {
 
   it('los jefes de escenario usan sus dos ataques sin valores inválidos', () => {
     const stageBosses = ENEMIES.filter((e) => e.ai === 'boss');
-    expect(stageBosses.map((b) => b.hp)).toEqual([22_500, 24_000, 25_500, 27_750, 30_000]);
+    expect(stageBosses.map((b) => b.hp)).toEqual([19_250, 20_500, 21_750, 23_500, 25_500]);
     for (const b of stageBosses) {
       const w = createWorld({ ...bossLevel(2, { ...BASE_STATS, maxHp: 1e12 }), cycleBoss: undefined });
       const boss = spawnEnemy(w, b, w.player.x + 120, w.player.y);
@@ -72,7 +72,7 @@ describe('jefes de ciclo', () => {
     const w = createWorld({ ...bossLevel(2), cycleBoss: undefined });
     const def = ENEMIES.find((e) => e.id === 'slime')!;
     const elite = spawnEnemy(w, def, w.player.x + 120, w.player.y, true);
-    expect(elite.maxHp).toBeCloseTo(def.hp * 25 * hpScale(w));
+    expect(elite.maxHp).toBeCloseTo(def.hp * ELITE_HP * hpScale(w));
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
