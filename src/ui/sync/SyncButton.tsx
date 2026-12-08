@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Cloud, CloudAlert, CloudCheck, CloudOff, KeyRound, LogIn, LogOut, RefreshCw, UserPlus } from 'lucide-react';
+import { Bell, BellOff, Cloud, CloudAlert, CloudCheck, CloudOff, KeyRound, LogIn, LogOut, RefreshCw, UserPlus } from 'lucide-react';
 import { hasPendingChanges, signOut, syncNow, useSync, type SyncStatus } from '../../state/sync';
 import { usePeople } from '../../state/people';
 import { CreateAccountForm } from '../collab/CreateAccountForm';
@@ -10,6 +10,7 @@ import { toast } from '../components/Toaster';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { useBackupMenu } from '../app/DataMenu';
 import { LoginForm } from './LoginForm';
+import { disablePush, enablePush, PUSH_HELP, usePush, usePushStatus } from '../notifications/push';
 import styles from './Sync.module.css';
 
 function ago(iso: string | null) {
@@ -39,6 +40,7 @@ export function SyncButton() {
   const isAdmin = usePeople((s) => s.isAdmin);
   const username = usePeople((s) => (s.me ? s.profiles[s.me] : undefined));
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const push = usePushStatus();
   if (status === 'disabled') return null;
 
   const label = {
@@ -52,8 +54,19 @@ export function SyncButton() {
 
   const doSignOut = async () => {
     setConfirmingSignOut(false);
+    // Este dispositivo deja de recibir los avisos de la cuenta.
+    await disablePush().catch((e) => console.error(e));
     await signOut();
     toast('Sesión cerrada.');
+  };
+
+  const turnOnPush = async () => {
+    try {
+      if (await enablePush()) toast('Notificaciones activadas: te avisaré de tus tareas de hoy.');
+      else toast(PUSH_HELP[usePush.getState().status] ?? 'No se han activado las notificaciones.', 'error');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), 'error');
+    }
   };
 
   const syncItems: MenuItem[] =
@@ -62,6 +75,11 @@ export function SyncButton() {
       : [
           { label: 'Sincronizar ahora', icon: <RefreshCw />, onSelect: () => void syncNow() },
           ...(isAdmin ? [{ label: 'Crear cuenta para otra persona…', icon: <UserPlus />, onSelect: () => setCreatingAccount(true) }] : []),
+          ...(push === 'on'
+            ? [{ label: 'Desactivar notificaciones', icon: <BellOff />, onSelect: () => void disablePush().then(() => toast('Notificaciones desactivadas.')) }]
+            : push === 'off' || push === 'denied'
+              ? [{ label: 'Activar notificaciones', icon: <Bell />, onSelect: () => void turnOnPush() }]
+              : []),
           { label: 'Cambiar contraseña…', icon: <KeyRound />, onSelect: () => setChangingPassword(true) },
           {
             label: `Cerrar sesión (${username ?? email})`,

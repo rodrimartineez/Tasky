@@ -40,3 +40,5 @@ supabase/schema.sql
 
 # Auditoría de seguridad
 SEGURIDAD_AUTENTICACION.md
+# Avisos push: se genera con npm run notify:build
+supabase/functions/tasky-notify/dist/

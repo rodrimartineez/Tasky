@@ -14,6 +14,7 @@ import {
   evaluateRewards,
   logHabit,
   updateHabit,
+  setReminders,
   type HabitInput,
   type HabitPatch,
 } from '../core/habits';
@@ -67,6 +68,8 @@ interface HabitsState {
   /** Orden manual de un grupo de hábitos (ids en el orden deseado). */
   reorderHabits(orderedIds: string[]): void;
   deleteHabit(id: string): void;
+  /** Horas ("HH:MM") a las que se avisa si el hábito no se ha cumplido. */
+  setReminders(id: string, times: string[]): void;
   log(id: string, direction: 1 | -1): void;
 
   // Juego (lanzan EconomyError con un mensaje para el usuario si no se puede).
@@ -218,6 +221,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     archiveHabit: (id, archived) => commit((d) => archiveHabit(d, id, archived, now())),
     reorderHabits: (orderedIds) => commit((d) => reorderHabits(d, orderedIds, now())),
     deleteHabit: (id) => commit((d) => deleteHabit(d, id, now())),
+    setReminders: (id, times) => commit((d) => setReminders(d, id, times, now())),
     log: (id, direction) => commit((d) => logHabit(d, id, direction, newId(), now(), todayIn(d))),
 
     buyUpgrade: (id) => {

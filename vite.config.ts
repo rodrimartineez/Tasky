@@ -32,6 +32,8 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // Notificaciones push (public/push-sw.js).
+        importScripts: ["push-sw.js"],
         navigateFallback: "index.html",
         // Una versión nueva se activa al abrir la app (los datos se guardan al instante, no se pierde nada).
         skipWaiting: true,

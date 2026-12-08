@@ -10,6 +10,7 @@ import { useGoBack } from '../../ui/app/backNavigation';
 import { useHabits } from '../state/store';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
+import { HabitReminders } from './HabitReminders';
 import { FlameIcon, ShieldIcon, SwordIcon } from './icons';
 import { useHabitViews, withUnit } from './view';
 import styles from './HabitPage.module.css';
@@ -84,6 +85,8 @@ export function HabitPage() {
             : `Día libre en ${SHIELD_EVERY - charge} ${SHIELD_EVERY - charge === 1 ? 'día cumplido' : 'días cumplidos'} seguidos.`}
         </p>
       )}
+
+      {!archived && <HabitReminders habit={habit} />}
 
       <section className={styles.historySection}>
         <h2 className={styles.sectionTitle}>Historial</h2>

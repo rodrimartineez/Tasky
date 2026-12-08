@@ -20,7 +20,7 @@ type Row = Record<string, unknown> & { server_seq: number };
 
 const ts = (v: unknown) => (v === null || v === undefined ? null : new Date(v as string).toISOString());
 
-const fromRow: { [K in HabitsTable]: (r: Row) => HabitsRecords[K][number] } = {
+export const fromRow: { [K in HabitsTable]: (r: Row) => HabitsRecords[K][number] } = {
   profile: (r) =>
     habitsProfileSchema.parse({
       id: PROFILE_ID,
@@ -43,6 +43,7 @@ const fromRow: { [K in HabitsTable]: (r: Row) => HabitsRecords[K][number] } = {
       targets: r.targets,
       archivedAt: ts(r.archived_at),
       rank: r.rank ?? null,
+      reminders: r.reminders ?? [],
       createdAt: ts(r.created_at),
       updatedAt: ts(r.updated_at),
       deletedAt: ts(r.deleted_at),
@@ -85,6 +86,7 @@ const toRow: { [K in HabitsTable]: (r: HabitsRecords[K][number]) => Record<strin
     archived_at: h.archivedAt,
     // Solo si hay orden manual: así la sincronización no depende de la columna hasta que se use.
     ...(h.rank === null ? {} : { rank: h.rank }),
+    reminders: h.reminders,
     created_at: h.createdAt,
     updated_at: h.updatedAt,
     deleted_at: h.deletedAt,

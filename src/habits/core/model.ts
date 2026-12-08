@@ -38,6 +38,8 @@ export const habitSchema = z.object({
   archivedAt: timestamp.nullable(),
   /** Orden manual (fractional-indexing). Sin rank = aún sin ordenar: van después, por antigüedad. */
   rank: z.string().min(1).nullable().default(null),
+  /** Horas locales ("HH:MM", ordenadas) a las que se avisa si el hábito aún no se ha cumplido. */
+  reminders: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).default([]),
 });
 
 /**

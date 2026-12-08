@@ -63,6 +63,7 @@ export function createHabit(data: HabitsData, input: HabitInput, id: string, now
     targets: [{ since: periodStart(periodKey(input.period, today)), value: validNumber(input.target, 'El objetivo') }],
     archivedAt: null,
     rank: null,
+    reminders: [],
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -104,6 +105,17 @@ export function updateHabit(data: HabitsData, id: string, patch: HabitPatch, now
 
 export const archiveHabit = (data: HabitsData, id: string, archived: boolean, now: Timestamp) =>
   changeHabit(data, id, (h) => ((h.archivedAt !== null) === archived ? h : { ...h, archivedAt: archived ? now : null, updatedAt: now }));
+
+/** Máximo de recordatorios por hábito. */
+export const MAX_REMINDERS = 8;
+
+/** Fija las horas de aviso de un hábito ("HH:MM"): se ordenan y se quitan las repetidas. */
+export function setReminders(data: HabitsData, id: string, times: string[], now: Timestamp): HabitsData {
+  const reminders = [...new Set(times)].sort();
+  if (reminders.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error('Hora no válida.');
+  if (reminders.length > MAX_REMINDERS) throw new Error(`Como mucho ${MAX_REMINDERS} recordatorios por hábito.`);
+  return changeHabit(data, id, (h) => (h.reminders.join() === reminders.join() ? h : { ...h, reminders, updatedAt: now }));
+}
 
 /** Orden de los hábitos: por `rank`; los que aún no lo tienen, después y por antigüedad. */
 export const compareHabits = (a: Habit, b: Habit) =>

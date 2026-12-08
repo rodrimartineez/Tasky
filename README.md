@@ -55,6 +55,13 @@ Selector *Proyectos · Hábitos* en la cabecera. Diseño y estado: [HABITS_GUIDE
 - Datos propios: `%APPDATA%\com.tasky.app\habits.json` en escritorio (IndexedDB en web), independientes de `tasky.json`.
 - Para sincronizarlos, vuelve a ejecutar [supabase/schema.sql](supabase/schema.sql) en el SQL Editor de Supabase (es idempotente: añade las tablas de Hábitos sin tocar las de Proyectos).
 
+## Notificaciones (iPhone)
+
+- **Activar:** abre Tasky desde el icono de la pantalla de inicio → nube de la cabecera → *Activar notificaciones* (o añade un recordatorio a un hábito).
+- **Tareas:** si tienes tareas para hoy, un aviso entre las 10:30 y las 13:30; si a las 18:00–21:00 sigue quedando alguna, otro. El día antes de una fecha límite, un aviso por la tarde (16:00–17:30).
+- **Hábitos:** en la página del hábito, *Recordatorios* → añade las horas que quieras; solo avisa si aún no está cumplido.
+- **Servidor:** función `tasky-notify` (lógica en `src/notify/`), llamada por pg_cron cada 5 minutos. Instalación: secretos `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` de la función, `npm run notify:deploy` y [supabase/migrations_notificaciones.sql](supabase/migrations_notificaciones.sql) en el SQL Editor.
+
 ## Cuentas y compartir
 
 - **Cuentas:** solo el administrador las crea, desde el menú de sincronización (*Crear cuenta para otra persona…*). Cada una entra con su usuario y contraseña y tiene sus propios proyectos, ideas y hábitos, privados.
