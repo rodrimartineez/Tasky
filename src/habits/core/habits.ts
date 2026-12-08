@@ -2,6 +2,7 @@ import type { LocalDate, Timestamp } from '../../core/model';
 import { newStreak, stepStreak, type StreakState } from './rewards';
 import { ranksFor } from '../../core/rank';
 import { PROFILE_ID, type Habit, type HabitKind, type HabitPeriod, type HabitsData, type LedgerEntry } from './model';
+import { formatReminder, parseReminder, REMINDER_PATTERN } from './reminders';
 import { dateInZone, isClosed, periodKey, periodStart, periodsBetween, previousPeriod, type PeriodKey } from './periods';
 
 
@@ -109,10 +110,10 @@ export const archiveHabit = (data: HabitsData, id: string, archived: boolean, no
 /** Máximo de recordatorios por hábito. */
 export const MAX_REMINDERS = 8;
 
-/** Fija las horas de aviso de un hábito ("HH:MM"): se ordenan y se quitan las repetidas. */
+/** Fija los avisos de un hábito ("HH:MM" o "HH:MM|días"): se normalizan, se ordenan y se quitan los repetidos. */
 export function setReminders(data: HabitsData, id: string, times: string[], now: Timestamp): HabitsData {
-  const reminders = [...new Set(times)].sort();
-  if (reminders.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error('Hora no válida.');
+  if (times.some((t) => !REMINDER_PATTERN.test(t))) throw new Error('Hora no válida.');
+  const reminders = [...new Set(times.map((t) => formatReminder(parseReminder(t))))].sort();
   if (reminders.length > MAX_REMINDERS) throw new Error(`Como mucho ${MAX_REMINDERS} recordatorios por hábito.`);
   return changeHabit(data, id, (h) => (h.reminders.join() === reminders.join() ? h : { ...h, reminders, updatedAt: now }));
 }

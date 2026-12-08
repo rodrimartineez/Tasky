@@ -90,3 +90,35 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.add {
+  flex-wrap: wrap;
+}
+
+.days {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.day {
+  flex: 1;
+  max-width: 44px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--hb-surface-2);
+  box-shadow: var(--hb-pixel-edge);
+  color: var(--text-muted);
+  font-family: var(--hb-pixel-font);
+  cursor: pointer;
+}
+.day[aria-pressed='true'] {
+  background: var(--hb-gold);
+  color: var(--hb-ink);
+}
+
+.chipDays {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}

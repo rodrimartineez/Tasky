@@ -1,5 +1,6 @@
 import { isDaily, isDoneOn } from '../core/daily';
-import { addDays, isScheduledOn } from '../core/dueDates';
+import { addDays, isScheduledOn, weekday } from '../core/dueDates';
+import { parseReminder, remindsOn } from '../habits/core/reminders';
 import type { LocalDate, TaskyData } from '../core/model';
 import { todayTasks } from '../core/selectors';
 import { active, isMet, targetFor } from '../habits/core/habits';
@@ -103,7 +104,9 @@ export function planNotices(user: UserSnapshot, now: Date, alreadySent: Readonly
     if (dueTomorrow.length > 0) add(`due-tomorrow:${today}`, '/', () => dueTomorrowReminder(seed('due-text'), dueTomorrow));
   }
 
-  // Hábitos: a cada hora elegida, si aún no se ha cumplido (los de reducción, mientras no se haya pasado del límite).
+  // Hábitos: a cada hora (y día de la semana) elegida, si aún no se ha cumplido (los de reducción, mientras no se haya
+  // pasado del límite).
+  const isoWeekday = weekday(today) || 7;
   for (const habit of user.habits) {
     if (!active(habit) || habit.reminders.length === 0) continue;
     const key = periodKey(habit.period, today);
@@ -111,9 +114,10 @@ export function planNotices(user: UserSnapshot, now: Date, alreadySent: Readonly
     const target = targetFor(habit, key);
     const pendingHabit = habit.kind === 'build' ? !isMet('build', done, target) : done <= target;
     if (!pendingHabit) continue;
-    for (const time of habit.reminders) {
-      if (!isDue(toMinutes(time), minutes)) continue;
-      const noticeKey = `habit:${habit.id}:${today}:${time}`;
+    for (const text of habit.reminders) {
+      const reminder = parseReminder(text);
+      if (!remindsOn(reminder, isoWeekday) || !isDue(toMinutes(reminder.time), minutes)) continue;
+      const noticeKey = `habit:${habit.id}:${today}:${text}`;
       add(noticeKey, `/habits/habit/${habit.id}`, () => habitReminder(noticeKey, habit, done, target));
     }
   }

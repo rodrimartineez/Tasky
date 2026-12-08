@@ -121,6 +121,16 @@ describe('planNotices', () => {
     expect(keys(snapshot([], [habit({ archivedAt: stamp })]), 13 * 60 + 30)).toEqual([]);
   });
 
+  it('los recordatorios con días solo suenan esos días de la semana, mientras la semana no esté cumplida', () => {
+    // 2026-12-08 es martes (2).
+    const weekly = (reminders: string[]) =>
+      habit({ name: 'Ir al gimnasio', period: 'weekly', unit: 'veces', reminders, targets: [{ since: '2026-01-01', value: 3 }] });
+    const weekLog = (delta: number): HabitLog => ({ ...log(delta), period: 'W2026-12-07' });
+    expect(keys(snapshot([], [weekly(['13:00|1,3,5'])]), 13 * 60)).toEqual([]);
+    expect(keys(snapshot([], [weekly(['13:00|2,4'])], [weekLog(1)]), 13 * 60)).toEqual([`habit:h1:${TODAY}:13:00|2,4`]);
+    expect(keys(snapshot([], [weekly(['13:00|2,4'])], [weekLog(3)]), 13 * 60)).toEqual([]);
+  });
+
   it('en los hábitos de reducción solo avisa mientras no se haya pasado del límite', () => {
     const reduce = habit({ name: 'Fumar', kind: 'reduce', unit: 'cigarros', targets: [{ since: '2026-01-01', value: 3 }] });
     expect(keys(snapshot([], [reduce], [log(2)]), 13 * 60 + 30)).toHaveLength(1);

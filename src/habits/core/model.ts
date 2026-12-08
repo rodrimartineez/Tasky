@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REMINDER_PATTERN } from './reminders';
 
 /**
  * Datos del modo Hábitos: un documento independiente del de Proyectos (TaskyData), con su propia versión.
@@ -38,8 +39,11 @@ export const habitSchema = z.object({
   archivedAt: timestamp.nullable(),
   /** Orden manual (fractional-indexing). Sin rank = aún sin ordenar: van después, por antigüedad. */
   rank: z.string().min(1).nullable().default(null),
-  /** Horas locales ("HH:MM", ordenadas) a las que se avisa si el hábito aún no se ha cumplido. */
-  reminders: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).default([]),
+  /**
+   * Avisos si el hábito aún no se ha cumplido: hora local y, opcionalmente, días de la semana (1 = lunes … 7 =
+   * domingo): "13:30" (todos los días) o "13:00|1,3,5" (lunes, miércoles y viernes). Ver core/reminders.ts.
+   */
+  reminders: z.array(z.string().regex(REMINDER_PATTERN)).default([]),
 });
 
 /**
