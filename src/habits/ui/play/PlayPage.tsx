@@ -586,7 +586,7 @@ export function PlayPage() {
       />
 
       {session && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className={styles.gameLoading} aria-hidden="true" />}>
           <GameScreen
             level={session.level}
             attempt={session.attempt}

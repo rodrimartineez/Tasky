@@ -175,6 +175,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   // La partida se arranca una sola vez con los valores iniciales de las props.
   const startRef = useRef({ level, attempt, config, resume, onFinish, test, speed: savedSpeed() });
   const [hud, setHud] = useState<Hud | null>(null);
+  /** El motor ya ha dibujado: la partida se abre (iris desde el jugador) en lugar de aparecer de golpe. */
+  const [entered, setEntered] = useState(false);
   const [choices, setChoices] = useState<UpgradeChoice[] | null>(null);
   const [chest, setChest] = useState<{ rewards: UpgradeChoice[]; gold: number } | null>(null);
   const [purging, setPurging] = useState(false);
@@ -251,6 +253,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
         else {
           gameRef.current = game;
           game.setSpeed(start.speed);
+          // Dos fotogramas: el primero ya está pintado cuando empieza la apertura.
+          requestAnimationFrame(() => requestAnimationFrame(() => !cancelled && setEntered(true)));
         }
       })
       .catch((e) => {
@@ -352,7 +356,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
 
   return createPortal(
     <div className={styles.screen}>
-      <div ref={hostRef} className={styles.canvas} />
+      <div ref={hostRef} className={`${styles.canvas} ${entered ? styles.entered : ''}`} />
 
       {hud && !result && (
         <div className={styles.hud}>

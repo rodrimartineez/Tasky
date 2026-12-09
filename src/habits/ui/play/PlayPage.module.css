@@ -505,3 +505,11 @@
   height: 24px;
   image-rendering: pixelated;
 }
+
+/* Mientras carga la pantalla de juego: oscuro (el mismo fondo desde el que se abre la partida), no el menú de detrás. */
+.gameLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #07060f;
+}

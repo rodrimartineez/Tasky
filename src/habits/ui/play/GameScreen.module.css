@@ -2,7 +2,8 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #12201a;
+  /* El mismo fondo que el menú: mientras carga el motor no se ve un campo vacío. */
+  background: #07060f;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -15,6 +16,43 @@
   inset: 0;
   overflow: hidden;
   touch-action: none;
+  clip-path: circle(0% at 50% 50%);
+}
+
+/* Entrada a la partida: se abre en círculo desde el jugador (centro de la cámara) con un leve acercamiento. */
+.entered {
+  animation: enter 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hudIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    clip-path: none;
+  }
+  .entered,
+  .hud {
+    animation: none;
+  }
+}
+
+@keyframes enter {
+  from {
+    clip-path: circle(0% at 50% 50%);
+    transform: scale(1.12);
+    filter: brightness(1.6);
+  }
+  60% {
+    filter: brightness(1);
+  }
+  to {
+    clip-path: circle(75% at 50% 50%);
+    transform: scale(1);
+  }
 }
 .canvas canvas {
   display: block;
@@ -32,6 +70,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  animation: hudIn 0.4s 0.45s ease-out both;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   text-shadow: 0 2px 0 #07060f;
 }
