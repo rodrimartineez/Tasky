@@ -16,7 +16,7 @@ import { drawFlame } from '../fx/flame';
 import { drawFlameRing } from '../fx/flameRing';
 import { drawManaBeam } from '../fx/manaBeam';
 import { drawFury, drawSurge, surgeHeight } from '../fx/surge';
-import { drawBossBeam, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
+import { drawAimFan, drawBossBeam, drawEliteShield, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
 import { drawBullet } from '../fx/bullet';
@@ -28,6 +28,7 @@ import { drawHolyBook } from '../fx/holyBook';
 import { drawSoul } from '../fx/soul';
 import { drawCrystalArc } from '../fx/crystalArc';
 import { drawSparkBolt } from '../fx/sparkBolt';
+import { drawHolyPillar } from '../fx/holyPillar';
 import { drawStinger } from '../fx/stinger';
 import { drawFireBurst } from '../fx/fireBurst';
 import { drawGroundPool, POOL_LOOP, type PoolKind } from '../fx/groundPool';
@@ -49,6 +50,12 @@ const VIEW_LONG = 580;
 const PROP_CELL = 56;
 /** Altura (px CSS bajo el margen seguro superior) de las flechas de cofres de arriba: la del tiempo de partida. */
 const ARROW_TOP = 30;
+/** Color de los aguijones de ámbar clavados en un enemigo. */
+const STUCK_STING = 0xf5a623;
+/** Fotogramas del escudo del élite acorazado y de la puntería de los arqueros (y escalones de tensión del arco). */
+const SHIELD_FRAMES = 12;
+const AIM_FRAMES = 6;
+const AIM_STEPS = 10;
 /** Insignia de los indicadores de borde (unidades del mundo): radio, grosor del aro y grosor y largo de la flecha. */
 const BADGE = { radius: 10, rim: 1.8, arrow: 2.6, arrowLength: 7 };
 /** Partículas de ambiente en pantalla (estilos en sprites/grounds.ts). */
@@ -237,7 +244,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -801,28 +808,12 @@ export class Renderer {
     const fade = (1 - t) ** 0.8;
     const { x, y } = shot;
     if (shot.sprite === 'x_finisher') {
-      // Remate: columna de luz que cae y se ensancha al impactar, con ondas en el suelo.
-      const drop = Math.min(1, t * 5);
-      const h = shot.radius * 1.15;
-      const w = shot.radius * 0.2 * (1 + t * 0.6);
-      for (const [width, color, alpha] of [
-        [w * 2.2, 0xffb02e, 0.22],
-        [w * 1.2, 0xffe08a, 0.5],
-        [w * 0.45, 0xffffff, 0.95],
-      ] as const) this.segment(pool, x, y + h - h * 2 * drop, x, y + h, width, color, alpha * fade, true);
-      const blade = pool.next(this.tex('px'));
-      blade.position.set(x, y + h - h * 2 * drop);
-      blade.rotation = Math.PI / 4;
-      blade.scale.set(5, 5);
-      blade.tint = 0xffffff;
-      blade.alpha = fade;
-      blade.blendMode = 'add';
-      const ring = pool.next(this.tex('ring'));
-      ring.position.set(x, y + 4);
-      ring.scale.set((shot.radius * 0.55 * (0.4 + t * 1.4)) / CIRCLE_RADIUS, (shot.radius * 0.2 * (0.4 + t * 1.4)) / CIRCLE_RADIUS);
-      ring.tint = 0xffd86a;
-      ring.alpha = 0.9 * fade;
-      ring.blendMode = 'add';
+      // Remate (pixelfx): columna de luz de bordes irregulares que cae con un filo en la punta y estalla en el suelo.
+      const height = Math.round(shot.radius * 1.9);
+      const half = Math.max(4, shot.radius * 0.22);
+      const reach = Math.ceil(height * 0.5 + half * 3) + 8;
+      const options = { height, half, color: 0xffd86a, seed: Math.floor(shot.sx * 3) & 0xffff };
+      this.drawPixelfx(pool, this.pixelfx.pillar, x, y + 4, [reach * 2, height + reach * 0.6 + 12, reach, height + 6], (p) => drawHolyPillar(p, t, options));
       if (t < 0.5 && Math.random() < 0.8) {
         const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
         this.spark(x, y, Math.cos(a) * 110, Math.sin(a) * 110, 0.4, Math.random() < 0.5 ? 0xffe08a : 0xffffff, { streak: true, drag: 3, grav: 200 });
@@ -1092,19 +1083,16 @@ export class Renderer {
     this.puddles.end();
     this.under.end();
     // Arqueros tensando: el abanico de sus tres flechas, cada vez más marcado (sim/world.ts, VOLLEY).
+    // Estelas de luz con chevrones que avanzan (pixelfx), precalculadas por tensión y fotograma, giradas hacia su objetivo.
     for (const e of w.enemies) {
       if (e.def.ai !== 'volley' || e.state !== 1 || e.aim === undefined || !visible(e.x, e.y)) continue;
-      const k = 1 - Math.max(0, e.t2) / VOLLEY.draw;
-      for (let i = -1; i <= 1; i++) {
-        const a = e.aim + i * 0.22;
-        const len = 26 + k * 34;
-        const line = this.threats.next(this.tex('px'));
-        line.position.set(e.x + Math.cos(a) * (len / 2 + 6), e.y + Math.sin(a) * (len / 2 + 6));
-        line.rotation = a;
-        line.scale.set(len / 2, 0.6);
-        line.tint = 0xff6b4a;
-        line.alpha = 0.15 + k * 0.4;
-      }
+      const k = Math.round((1 - Math.max(0, e.t2) / VOLLEY.draw) * AIM_STEPS);
+      const frame = Math.floor(this.clock * 8) % AIM_FRAMES;
+      const painted = this.pixelfx.aim.bake(`${k}:${frame}`, 84, 48, 8, 24, (q) => drawAimFan(q, frame / AIM_FRAMES, { k: k / AIM_STEPS, spread: 0.22, color: 0xff6b4a }));
+      const fan = this.threats.next(painted.texture);
+      fan.anchor.set(painted.anchorX, painted.anchorY);
+      fan.position.set(e.x, e.y);
+      fan.rotation = e.aim;
     }
 
     this.pickups.begin();
@@ -1358,14 +1346,18 @@ export class Renderer {
       if (shot.kind === 'enemyShot') this.drawEnemyShot(shot);
       else this.drawShot(shot);
     }
-    // Aguijones de Ámbar clavados: uno por aguijón, encima del enemigo.
+    // Aguijones de Ámbar clavados: un dardo pequeño por aguijón, en abanico sobre el enemigo, que vibra.
     for (const e of w.enemies) {
       if (!e.stings || (e.stingT ?? 0) < w.time || !visible(e.x, e.y)) continue;
+      const frame = Math.floor(this.clock * 14) % 6;
+      const painted = this.pixelfx.proj.bake(`sting:${STUCK_STING}:${frame}`, 36, 24, 24, 12, (q) => drawStinger(q, frame / 6, { color: STUCK_STING, swarm: false }));
       for (let k = 0; k < e.stings; k++) {
-        const pin = this.shots.next(this.tex('px'));
-        pin.position.set(e.x + (k - (e.stings - 1) / 2) * 3, e.y - e.radius - 3);
-        pin.scale.set(1, 2.5);
-        pin.tint = 0xffb02e;
+        const spread = k - (e.stings - 1) / 2;
+        const pin = this.shots.next(painted.texture);
+        pin.anchor.set(painted.anchorX, painted.anchorY);
+        pin.position.set(e.x + spread * 4, e.y - e.radius - 2 - Math.abs(spread));
+        pin.rotation = Math.PI / 2 + spread * 0.35 + Math.sin(this.clock * 30 + k) * 0.05;
+        pin.scale.set(0.5);
       }
     }
     this.shots.end();
@@ -1479,12 +1471,17 @@ export class Renderer {
     ring.tint = color;
     ring.alpha = 0.6 + 0.3 * Math.sin(this.clock * 5 + e.uid);
     if (e.trait !== 'armored') return;
-    const a = Math.atan2(py - e.y, px - e.x);
-    const shield = this.enemies.next(this.tex('px'));
-    shield.position.set(e.x + Math.cos(a) * (e.radius + 3), e.y + Math.sin(a) * (e.radius + 3));
-    shield.rotation = a + Math.PI / 2;
-    shield.scale.set(e.radius * 0.9, 1.6);
-    shield.tint = color;
+    // Escudo frontal (pixelfx): arco de energía hacia el jugador, precalculado por tamaño y fotograma.
+    const radius = Math.round(e.radius);
+    const frame = Math.floor(this.clock * 10 + e.uid) % SHIELD_FRAMES;
+    const half = radius + 12;
+    const painted = this.pixelfx.aegis.bake(`${radius}:${color}:${frame}`, half * 2, half * 2, half, half, (q) =>
+      drawEliteShield(q, frame / SHIELD_FRAMES, { radius, color }),
+    );
+    const shield = this.enemies.next(painted.texture);
+    shield.anchor.set(painted.anchorX, painted.anchorY);
+    shield.position.set(e.x, e.y);
+    shield.rotation = Math.atan2(py - e.y, px - e.x);
   }
 
   /** Márgenes seguros actuales (solo se vuelven a medir al cambiar el tamaño de la pantalla). */

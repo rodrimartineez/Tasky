@@ -1,4 +1,4 @@
-import { clamp, noise2, TAU } from './pixelfx/math.js';
+import { clamp, noise2, rand, TAU } from './pixelfx/math.js';
 import { mix, WHITE } from './pixelfx/color.js';
 import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
@@ -136,4 +136,92 @@ export function drawShrineSeal(p: Painter, _phase: number, o: { radius: number }
       p.dot(x + 1, y, violet);
     }
   }
+}
+
+/**
+ * Escudo frontal del élite acorazado, con el origen en su centro y mirando hacia +x: un arco de energía con halo,
+ * placas hexagonales que titilan, borde blanco y un destello que recorre el arco (`phase` 0–1, en bucle).
+ */
+export function drawEliteShield(p: Painter, phase: number, o: { radius: number; color: number }) {
+  const base = fromPixi(o.color);
+  const hot = mix(base, WHITE, 0.55);
+  const R = o.radius + 4;
+  const span = 1.05;
+  const steps = Math.max(12, Math.round(R * span * 1.4));
+  const at = (k: number, r: number): [number, number] => {
+    const a = -span + (2 * span * k) / steps;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  // Halo y cuerpo: más grueso en el centro, se afina hacia las puntas.
+  for (let k = 0; k < steps; k++) {
+    const mid = 1 - Math.abs(k / steps - 0.5) * 2;
+    const [x0, y0] = at(k, R);
+    const [x1, y1] = at(k + 1, R);
+    p.glowLine(x0, y0, x1, y1, 5 + mid * 3, base, 0.35);
+    p.beam(x0, y0, x1, y1, 2 + mid * 2.4, mix(base, 0, 0.2));
+  }
+  // Placas: celdas que se encienden por turnos.
+  for (let k = 1; k < steps; k += 3) {
+    const lit = 0.5 + 0.5 * Math.sin((phase + k / steps) * TAU * 2);
+    const [x, y] = at(k, R);
+    p.circle(x, y, 1.2, mix(base, WHITE, 0.3 + lit * 0.5), 0.5 + lit * 0.5);
+  }
+  // Borde exterior brillante y destello que lo recorre.
+  for (let k = 0; k < steps; k++) {
+    const [x0, y0] = at(k, R + 1.6);
+    const [x1, y1] = at(k + 1, R + 1.6);
+    p.line(x0, y0, x1, y1, hot);
+  }
+  const sweep = Math.floor(phase * steps * 1.5) % Math.round(steps * 1.5);
+  if (sweep < steps) {
+    const [x, y] = at(sweep, R + 0.8);
+    p.glow(x, y, 5, WHITE, 0.8);
+    p.dot(x, y, WHITE);
+  }
+  // Puntas: dos remaches de luz.
+  for (const k of [0, steps]) {
+    const [x, y] = at(k, R);
+    p.glow(x, y, 3, hot, 0.6);
+    p.dot(x, y, WHITE);
+  }
+}
+
+/**
+ * Puntería del arquero (tres flechas en abanico), con el origen en él y mirando hacia +x: cada trayectoria es una
+ * estela de luz que se afina, con chevrones que avanzan y una punta de flecha; se alarga y se enciende con la tensión
+ * del arco (`k` 0–1). `phase` (0–1, en bucle) mueve los chevrones.
+ */
+export function drawAimFan(p: Painter, phase: number, o: { k: number; spread: number; color: number }) {
+  const base = fromPixi(o.color);
+  const hot = mix(base, WHITE, 0.6);
+  const k = clamp(o.k);
+  const len = 26 + k * 34;
+  const start = 7;
+  for (let i = -1; i <= 1; i++) {
+    const a = i * o.spread;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const ex = c * (start + len);
+    const ey = s * (start + len);
+    const strong = i === 0 ? 1 : 0.75;
+    // Estela que se afina hacia la punta.
+    p.glowLine(c * start, s * start, ex, ey, 3 + k * 3, base, (0.15 + k * 0.35) * strong);
+    p.beam(c * start, s * start, ex, ey, 1 + k * 1.2, (u) => (u < 0.5 ? base : hot), (0.35 + k * 0.5) * strong);
+    // Chevrones que corren hacia fuera.
+    for (let j = 0; j < 3; j++) {
+      const t = ((phase + j / 3) % 1) * 0.85;
+      const x = c * (start + len * t);
+      const y = s * (start + len * t);
+      const w = 2 + k;
+      p.line(x - c * w - s * w, y - s * w + c * w, x, y, hot, (0.3 + k * 0.6) * (1 - t) * strong);
+      p.line(x - c * w + s * w, y - s * w - c * w, x, y, hot, (0.3 + k * 0.6) * (1 - t) * strong);
+    }
+    // Punta de flecha.
+    const h = 3 + k * 2;
+    p.line(ex, ey, ex - c * h - s * h * 0.8, ey - s * h + c * h * 0.8, WHITE, 0.4 + k * 0.6);
+    p.line(ex, ey, ex - c * h + s * h * 0.8, ey - s * h - c * h * 0.8, WHITE, 0.4 + k * 0.6);
+    if (k > 0.7) p.glow(ex, ey, 4 + rand(i + 2, Math.floor(phase * 12)) * 2, hot, (k - 0.7) * 2);
+  }
+  // Brillo en el arco que se tensa.
+  p.glow(0, 0, 5 + k * 5, base, 0.3 + k * 0.4);
 }
