@@ -36,29 +36,45 @@ export function TodaySection({ groups, today, onOpen }: { groups: TodayGroup[]; 
               {TIME_SLOT_INFO[slot].label}
               <span className={styles.groupCount}>{items.filter(({ task }) => !isDoneToday(task, today)).length}</span>
             </h3>
-            <ul className={styles.list}>
-              {items.map(({ task, project }) => (
-                <li
-                  key={task.id}
-                  className={`${styles.row} ${isDoneToday(task, today) ? styles.doneToday : ''}`}
-                  style={{ '--project': projectColor(project.id) } as CSSProperties}
-                >
-                  {isDaily(task) && <DailyCheck task={task} today={today} />}
-                  <button type="button" className={styles.item} onClick={() => onOpen(task)}>
-                    {!isDaily(task) && <span className={styles.dot} aria-hidden />}
-                    <span className={styles.title}>{task.title}</span>
-                    {task.status === 'in_progress' && <span className={styles.progress}>En curso</span>}
-                    <DailyBadge task={task} today={today} />
-                    <span className={styles.project}>{project.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {byProject(items).map(({ project, items: projectItems }) => (
+              <div key={project.id} className={styles.projectBlock} style={{ '--project': projectColor(project.id) } as CSSProperties}>
+                <h4 className={styles.projectTitle}>
+                  <span className={styles.projectDot} aria-hidden />
+                  {project.name}
+                </h4>
+                <ul className={styles.list}>
+                  {projectItems.map(({ task }) => (
+                    <li key={task.id} className={`${styles.row} ${isDoneToday(task, today) ? styles.doneToday : ''}`}>
+                      {isDaily(task) && <DailyCheck task={task} today={today} />}
+                      <button type="button" className={styles.item} onClick={() => onOpen(task)}>
+                        {!isDaily(task) && <span className={styles.dot} aria-hidden />}
+                        <span className={styles.title}>{task.title}</span>
+                        {task.status === 'in_progress' && <span className={styles.progress}>En curso</span>}
+                        <DailyBadge task={task} today={today} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         ))}
       </div>
     </section>
   );
+}
+
+type TodayItem = TodayGroup['items'][number];
+
+/** Reparte las tareas de una franja por proyecto, en el orden en que aparecen. */
+function byProject(items: TodayItem[]): { project: TodayItem['project']; items: TodayItem[] }[] {
+  const blocks: { project: TodayItem['project']; items: TodayItem[] }[] = [];
+  for (const item of items) {
+    const block = blocks.find((b) => b.project.id === item.project.id);
+    if (block) block.items.push(item);
+    else blocks.push({ project: item.project, items: [item] });
+  }
+  return blocks;
 }
 
 /** Una diaria hecha hoy sigue en «Hoy» (para poder desmarcarla), pero ya no cuenta como pendiente. */

@@ -112,16 +112,28 @@ button.item {
   font-weight: 600;
 }
 
-.project {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Bloque de un proyecto dentro de una franja: su nombre y debajo sus tareas. */
+.projectBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-2);
+}
+.projectTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
   color: var(--text-faint);
   font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.projectDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--project);
 }
 
 @media (pointer: coarse) {
