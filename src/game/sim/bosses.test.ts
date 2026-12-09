@@ -6,7 +6,7 @@ import { SPRITES } from '../sprites/data';
 import { EGG, EGG_HATCH, patternsOf, reaperStrike, spawnCycleBoss } from './bosses';
 import { damageEnemy, ELITE_HP, hpScale, spawnEnemy } from './core';
 import { BASE_STATS, RUN_SECONDS, type RunConfig, type World } from './types';
-import { bossSchedule, chooseUpgrade, createWorld, MAP_BOSSES, migrateWorld, purgeItems, runResult, step } from './world';
+import { bossSchedule, chooseUpgrade, createWorld, MAP_BOSSES, mapBossCap, migrateWorld, purgeItems, runResult, step } from './world';
 
 const DT = 1 / 60;
 const run = (w: World, seconds: number) => {
@@ -256,6 +256,22 @@ describe('apariciones de los jefes al azar', () => {
     }
     expect(w.bossesSpawned).toBe(times.length);
   }, 120_000);
+
+  it('en el modo infinito, pasado el minuto 15 salen muchos más y hasta 3 a la vez', () => {
+    for (const seed of seeds) {
+      const times = bossSchedule(seed, 1);
+      expect(times.length).toBeGreaterThanOrEqual(MAP_BOSSES.infinite.count[0]);
+      expect(times.length).toBeLessThanOrEqual(MAP_BOSSES.infinite.count[1]);
+      expect(times.every((t) => t >= RUN_SECONDS && t < 2 * RUN_SECONDS)).toBe(true);
+    }
+    const w = createWorld({ ...bossLevel(1), infinite: true });
+    expect(mapBossCap(w)).toBe(MAP_BOSSES.maxAlive);
+    w.time = RUN_SECONDS;
+    expect(mapBossCap(w)).toBe(MAP_BOSSES.infinite.maxAlive);
+    const normal = createWorld(bossLevel(1));
+    normal.time = RUN_SECONDS;
+    expect(mapBossCap(normal)).toBe(MAP_BOSSES.maxAlive);
+  });
 
   it('el jefe de nivel aparece entre los minutos 9 y 12, en un momento distinto cada partida', () => {
     const times = seeds.map((seed) => createWorld({ ...bossLevel(7), seed }).cycleBossAt!);

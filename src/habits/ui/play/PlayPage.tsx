@@ -43,6 +43,8 @@ const MODS: { id: keyof RunMods; name: string }[] = [
   { id: 'infinite', name: 'Infinito' },
   { id: 'mirror', name: 'Reflejo' },
 ];
+/** Milisegundos que se ve el aviso de «Nivel requerido» al tocar un modificador bloqueado. */
+const LOCKED_NOTE_MS = 2500;
 
 /** Arcanas y darkanas elegidas: preferencia de este dispositivo (no cambian la progresión, no hace falta sincronizarlas). */
 const EXTRAS_KEY = 'tasky-game-extras';
@@ -93,6 +95,12 @@ export function PlayPage() {
   // Modo de pruebas: nivel que se quiere probar.
   const [testLevel, setTestLevel] = useState(1);
   const [lockedNote, setLockedNote] = useState('');
+  // El aviso de nivel requerido se va solo al cabo de unos segundos.
+  useEffect(() => {
+    if (!lockedNote) return;
+    const timer = window.setTimeout(() => setLockedNote(''), LOCKED_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [lockedNote]);
   const [extras, setExtras] = useState(loadExtras);
   const saveExtras = (patch: Partial<typeof extras>) =>
     setExtras((prev) => {

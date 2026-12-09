@@ -21,14 +21,31 @@ const purgeLevel = (seed: number) =>
  * Jefes del escenario: entre `count[0]` y `count[1]` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
  * `to`. Antes del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado
  * ese minuto sí pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
+ * Modo infinito, después del minuto 15: `infinite.count` por vuelta repartidos por toda ella y hasta `infinite.maxAlive`
+ * vivos a la vez (el siguiente espera a que caiga uno).
  */
-export const MAP_BOSSES = { count: [4, 7], maxAlive: 2, from: 2 * 60, to: 14 * 60, early: 10 * 60, earlyGap: 60 };
+export const MAP_BOSSES = {
+  count: [4, 7],
+  maxAlive: 2,
+  from: 2 * 60,
+  to: 14 * 60,
+  early: 10 * 60,
+  earlyGap: 60,
+  infinite: { count: [12, 18], maxAlive: 3 },
+};
+
+/** Jefes del escenario vivos a la vez como mucho: más en el modo infinito pasado el minuto 15. */
+export const mapBossCap = (w: World) => (w.config.infinite && w.time >= RUN_SECONDS ? MAP_BOSSES.infinite.maxAlive : MAP_BOSSES.maxAlive);
 
 /** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
 export function bossSchedule(seed: number, loop = 0): number[] {
   const roll = seededRandom(seed, 0x68e31da4 + loop * 0x1b873593);
-  const { from, to, early, earlyGap } = MAP_BOSSES;
-  const count = MAP_BOSSES.count[0] + Math.floor(roll() * (MAP_BOSSES.count[1] - MAP_BOSSES.count[0] + 1));
+  const { early, earlyGap } = MAP_BOSSES;
+  // Vueltas del modo infinito: más jefes, repartidos por toda la vuelta.
+  const [min, max] = loop > 0 ? MAP_BOSSES.infinite.count : MAP_BOSSES.count;
+  const from = loop > 0 ? 0 : MAP_BOSSES.from;
+  const to = loop > 0 ? RUN_SECONDS : MAP_BOSSES.to;
+  const count = min + Math.floor(roll() * (max - min + 1));
   const times: number[] = [];
   for (let k = 0; k < count; k++) {
     let t = from + roll() * (to - from);
@@ -165,9 +182,9 @@ function updateSpawns(w: World, dt: number) {
   // Jefes del escenario en sus momentos sorteados; llegan por un punto al azar alrededor del jugador.
   const bossDef = ENEMY_BY_ID.get(stage.boss);
   const bossTimes = w.bossTimes ?? [];
-  // Nunca más de `maxAlive` a la vez: si ya hay tantos vivos, el siguiente espera a que caiga uno.
+  // Nunca más de `mapBossCap` a la vez: si ya hay tantos vivos, el siguiente espera a que caiga uno.
   let alive = bossDef ? w.enemies.filter((e) => !e.dead && e.def === bossDef).length : 0;
-  while (bossDef && alive < MAP_BOSSES.maxAlive && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
+  while (bossDef && alive < mapBossCap(w) && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
     alive += 1;
     w.bossesSpawned = (w.bossesSpawned ?? 0) + 1;
     const at = ringPoint(w);
