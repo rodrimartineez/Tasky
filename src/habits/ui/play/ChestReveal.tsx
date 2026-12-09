@@ -19,6 +19,18 @@ const COINS_AT = 380;
 /** La boca del cofre queda esta distancia (px) por encima del centro de su escenario. */
 const MOUTH = 22;
 
+/** Boca del cofre en un paso de la presentación (px en la capa), caída hasta abajo y cuándo se midió (performance.now). */
+interface Origin {
+  x: number;
+  y: number;
+  fall: number;
+  at: number;
+}
+
+/** Paso (0 = apertura, 1…n = mejoras, n + 1 = oro) que está a la vista `ms` después de abrirse el cofre. */
+const stepAt = (ms: number, total: number) =>
+  ms < OPEN_MS ? 0 : Math.min(total, 1 + Math.floor((ms - OPEN_MS) / STEP_MS));
+
 /** Monedas que salen del cofre: más cuanto más oro (~30 con 200, ~70 con 1.000, ~140 con 4.000, ~200 con 8.000). */
 const coinsFor = (gold: number) => Math.max(24, Math.min(220, Math.round(Math.sqrt(gold) * 2.2)));
 
@@ -55,12 +67,21 @@ function fountain(count: number) {
  * Las mejoras salen de una en una y el oro sube con un contador hasta su cifra. Tocar adelanta la animación; con todo
  * a la vista, «Continuar» devuelve a la partida.
  */
-export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice[]; gold: number; onClose: () => void }) {
+export function ChestReveal({
+  rewards,
+  gold,
+  onClose,
+}: {
+  rewards: UpgradeChoice[];
+  gold: number;
+  onClose: () => void;
+}) {
   // -1: cerrado; 0…n: mejoras ya mostradas; n + 1: también el oro (todo a la vista).
   const [shown, setShown] = useState(-1);
   const [counted, setCounted] = useState(0);
-  // Boca del cofre dentro de la capa y caída hasta su borde de abajo (px), medidas al abrirse.
-  const [origin, setOrigin] = useState<{ x: number; y: number; fall: number } | null>(null);
+  // Boca del cofre dentro de la capa, caída hasta su borde de abajo (px) y momento de la medida, en cada paso: el cofre
+  // sube al salir cada mejora y las monedas de cada tanda salen de donde esté entonces.
+  const [origins, setOrigins] = useState<Record<number, Origin>>({});
   const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const total = rewards.length + 1;
@@ -84,13 +105,17 @@ export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice
   }, [shown, done]);
 
   useLayoutEffect(() => {
-    if (!open || origin) return;
+    if (!open || origins[shown]) return;
     const layer = overlayRef.current?.getBoundingClientRect();
     const stage = stageRef.current?.getBoundingClientRect();
     if (!layer || !stage) return;
+    const at = performance.now();
     const y = stage.top + stage.height / 2 - MOUTH - layer.top;
-    setOrigin({ x: stage.left + stage.width / 2 - layer.left, y, fall: layer.height - y + 40 });
-  }, [open, origin]);
+    setOrigins((prev) => ({
+      ...prev,
+      [shown]: { x: stage.left + stage.width / 2 - layer.left, y, fall: layer.height - y + 40, at },
+    }));
+  }, [open, shown, origins]);
 
   // Contador del oro: sube deprisa al principio y frena al llegar.
   useEffect(() => {
@@ -113,7 +138,13 @@ export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice
 
   const landed = done && counted >= gold;
   return (
-    <div ref={overlayRef} className={`${shared.overlay} ${styles.overlay}`} onClick={skip} role="dialog" aria-label="Cofre">
+    <div
+      ref={overlayRef}
+      className={`${shared.overlay} ${styles.overlay}`}
+      onClick={skip}
+      role="dialog"
+      aria-label="Cofre"
+    >
       {/* Solo se sacude el contenido: el fondo oscuro queda quieto y no deja ver la partida por los bordes. */}
       <div className={`${styles.content} ${open ? styles.shake : ''}`}>
         <div ref={stageRef} className={`${styles.stage} ${grand ? styles.grand : ''}`}>
@@ -128,7 +159,12 @@ export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice
               <i
                 key={i}
                 className={styles.spark}
-                style={{ '--angle': `${(360 / SPARKS) * i + (i % 3) * 7}deg`, '--dist': `${90 + (i % 5) * 28}px` } as React.CSSProperties}
+                style={
+                  {
+                    '--angle': `${(360 / SPARKS) * i + (i % 3) * 7}deg`,
+                    '--dist': `${90 + (i % 5) * 28}px`,
+                  } as React.CSSProperties
+                }
                 aria-hidden
               />
             ))}
@@ -179,30 +215,40 @@ export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice
         </button>
       </div>
       {/* Lluvia de monedas: capa propia del tamaño de la pantalla que recorta lo que sale por los bordes. */}
-      {origin && (
+      {open && (
         <div className={styles.coins} aria-hidden>
-          {coins.map((c, i) => (
-            <img
-              key={i}
-              className={styles.coin}
-              src={spriteDataUrl('i_coin')}
-              alt=""
-              draggable={false}
-              style={
-                {
-                  left: origin.x - c.size / 2,
-                  top: origin.y - c.size / 2,
-                  '--dx': `${c.dx}px`,
-                  '--up': `${-c.up}px`,
-                  '--fall': `${origin.fall}px`,
-                  '--spin': `${c.spin}deg`,
-                  width: c.size,
-                  animationDelay: `${c.delay}ms`,
-                  animationDuration: `${c.time}ms`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
+          {coins.map((c, i) => {
+            // Paso de la presentación en que sale esta moneda; si se ha adelantado tocando, sale de donde está ahora.
+            const step = stepAt(c.delay, total);
+            if (step > shown) return null;
+            const origin = origins[step] ?? origins[shown];
+            if (!origin) return null;
+            // La apertura es la medida del paso 0 (si se adelantó tocando antes de abrirse, la del paso actual).
+            const openedAt = (origins[0] ?? origin).at;
+            const delay = Math.max(0, openedAt + c.delay - origin.at);
+            return (
+              <img
+                key={i}
+                className={styles.coin}
+                src={spriteDataUrl('i_coin')}
+                alt=""
+                draggable={false}
+                style={
+                  {
+                    left: origin.x - c.size / 2,
+                    top: origin.y - c.size / 2,
+                    '--dx': `${c.dx}px`,
+                    '--up': `${-c.up}px`,
+                    '--fall': `${origin.fall}px`,
+                    '--spin': `${c.spin}deg`,
+                    width: c.size,
+                    animationDelay: `${delay}ms`,
+                    animationDuration: `${c.time}ms`,
+                  } as React.CSSProperties
+                }
+              />
+            );
+          })}
         </div>
       )}
     </div>
