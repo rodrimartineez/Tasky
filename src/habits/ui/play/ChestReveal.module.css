@@ -3,75 +3,254 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 12px;
-  background: radial-gradient(circle at 50% 38%, rgba(60, 40, 10, 0.75), rgba(7, 6, 15, 0.9) 60%);
+  /* Las monedas salen de lado sin crear barra horizontal; en pantallas bajas se sigue pudiendo desplazar. */
+  overflow-x: hidden;
+  background: radial-gradient(circle at 50% 36%, rgba(90, 60, 10, 0.8), rgba(7, 6, 15, 0.92) 62%);
+}
+
+/* Sacudida de la pantalla al abrirse. */
+.shake {
+  animation: screen-shake 0.45s ease-out 0.3s both;
+}
+@keyframes screen-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-7px, 4px);
+  }
+  30% {
+    transform: translate(6px, -5px);
+  }
+  45% {
+    transform: translate(-5px, -3px);
+  }
+  60% {
+    transform: translate(4px, 4px);
+  }
+  80% {
+    transform: translate(-2px, 1px);
+  }
 }
 
 .stage {
   position: relative;
   display: grid;
+  /* Una sola celda fija: los efectos más grandes que ella se centran y desbordan sin mover el cofre. */
+  grid-template: 100% / 100%;
   place-items: center;
-  width: 220px;
-  height: 200px;
+  width: 240px;
+  height: 220px;
+}
+.stage > * {
+  grid-area: 1 / 1;
 }
 
+/* Cofre: 136 px de ancho (8,5 px por píxel del sprite); el abierto mide 15 filas y el cerrado 14, una más abajo. */
 .chest {
   position: relative;
-  width: 128px;
-  image-rendering: pixelated;
+  z-index: 2;
+  width: 136px;
+  height: 127.5px;
   filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5));
 }
+.chest img {
+  position: absolute;
+  left: 0;
+  width: 136px;
+  image-rendering: pixelated;
+}
+.closed,
+.lidFront {
+  top: 8.5px;
+}
+.body,
+.lidBack {
+  top: 0;
+}
+/* Cuerpo abierto (filas 4–14): el borde y el oro de dentro. */
+.body {
+  clip-path: inset(26.67% 0 0 0);
+}
+/* Tapa vista desde delante (filas 0–6 del cerrado): sube de golpe y se abate hacia la bisagra. */
+.lidFront {
+  z-index: 1;
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 21%;
+  animation: lid-front 0.32s cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+@keyframes lid-front {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(-12px) rotate(-3deg);
+  }
+  100% {
+    transform: translateY(-6px) scaleY(0);
+  }
+}
+/* Tapa vista por detrás (filas 0–3 del abierto): crece desde la bisagra y rebota. */
+.lidBack {
+  clip-path: inset(0 0 73.33% 0);
+  transform-origin: 50% 26.67%;
+  animation: lid-back 0.4s cubic-bezier(0.2, 1.8, 0.4, 1) 0.28s both;
+}
+@keyframes lid-back {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
 
+/* Cerrado: cae, rebota y tiembla cada vez más fuerte mientras se ilumina. */
 .shaking {
-  animation: shake 0.9s ease-in both;
+  animation: shake 1.3s ease-in both;
 }
 @keyframes shake {
   0% {
-    transform: scale(0.3) translateY(40px);
+    transform: translateY(-160px) scale(0.6);
     opacity: 0;
   }
-  25% {
-    transform: scale(1.05);
+  18% {
+    transform: translateY(0) scale(1.1, 0.88);
     opacity: 1;
   }
-  40%,
-  60%,
-  80% {
-    transform: rotate(-6deg);
+  26% {
+    transform: translateY(-14px) scale(0.96, 1.05);
   }
-  50%,
-  70%,
-  90% {
-    transform: rotate(6deg);
+  34% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5)) brightness(1);
+  }
+  44% {
+    transform: rotate(-3deg);
+  }
+  52% {
+    transform: rotate(3deg);
+  }
+  60% {
+    transform: rotate(-5deg) scale(1.03);
+  }
+  67% {
+    transform: rotate(5deg) scale(1.04);
+  }
+  74% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+  80% {
+    transform: rotate(8deg) scale(1.08);
+  }
+  86% {
+    transform: rotate(-10deg) scale(1.1);
+  }
+  92% {
+    transform: rotate(10deg) scale(1.12);
   }
   100% {
-    transform: rotate(0) scale(1.08);
+    transform: rotate(0) scale(1.16);
+    filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5)) brightness(1.8);
   }
 }
 
+/* Brillo que crece bajo el cofre mientras tiembla. */
+.charge {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 140, 0.9), rgba(255, 190, 60, 0) 70%);
+  animation: charge 1.3s ease-in both;
+}
+@keyframes charge {
+  0%,
+  30% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 1;
+  }
+}
+
+/* Abierto: se aplasta al saltar la tapa, se estira al salir la luz y se asienta. */
 .opened {
-  animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation: pop 0.7s ease-out both;
 }
 @keyframes pop {
-  from {
-    transform: scale(1.25);
+  0% {
+    transform: scale(1.16);
+    filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5)) brightness(1.8);
   }
-  to {
+  30% {
+    transform: scale(1.2, 0.9);
+  }
+  50% {
+    transform: scale(0.94, 1.1);
+    filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5)) brightness(1.6);
+  }
+  100% {
     transform: scale(1);
+    filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5)) brightness(1);
   }
 }
 
-/* Rayos de luz girando detrás del cofre. */
-.rays {
-  position: absolute;
-  inset: -40px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgba(255, 224, 120, 0.42) 0 10deg, transparent 10deg 30deg);
-  mask: radial-gradient(circle, #000 25%, transparent 68%);
+/* Columna de luz que sube del cofre abierto. */
+.beam {
+  align-self: end;
+  width: 70px;
+  height: 460px;
+  /* Sale de la boca del cofre. */
+  margin-bottom: 128px;
+  background: linear-gradient(to top, rgba(255, 246, 200, 0.95), rgba(255, 214, 90, 0.55) 40%, rgba(255, 200, 60, 0));
+  filter: blur(6px);
+  transform-origin: bottom center;
   animation:
-    spin 6s linear infinite,
-    fade-in 0.4s ease-out both;
+    beam-up 0.5s cubic-bezier(0.2, 1, 0.3, 1) 0.3s both,
+    beam-pulse 1.2s ease-in-out 0.8s infinite alternate;
+}
+@keyframes beam-up {
+  from {
+    transform: scaleY(0) scaleX(2);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1) scaleX(1);
+    opacity: 1;
+  }
+}
+@keyframes beam-pulse {
+  from {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  to {
+    opacity: 0.65;
+    transform: scaleX(0.75);
+  }
+}
+
+/* Rayos de luz girando detrás del cofre (dos capas en sentidos opuestos). */
+.rays {
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 224, 120, 0.5) 0 9deg, transparent 9deg 24deg);
+  mask: radial-gradient(circle, #000 18%, transparent 66%);
+  animation:
+    spin 7s linear infinite,
+    fade-in 0.4s ease-out 0.3s both;
+}
+.raysBack {
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.22) 0 4deg, transparent 4deg 17deg);
+  animation:
+    spin 11s linear infinite reverse,
+    fade-in 0.6s ease-out 0.3s both;
 }
 @keyframes spin {
   to {
@@ -84,36 +263,57 @@
   }
 }
 
-/* Destello al abrirse. */
+/* Fogonazo y onda al abrirse. */
 .flash {
-  position: absolute;
-  width: 60px;
-  height: 60px;
+  z-index: 3;
+  width: 70px;
+  height: 70px;
   border-radius: 50%;
-  background: #fff6d0;
-  box-shadow: 0 0 60px 30px #ffd75e;
-  animation: flash 0.6s ease-out both;
+  background: #fffbe8;
+  box-shadow: 0 0 80px 40px #ffd75e;
+  margin-top: -44px;
+  animation: flash 0.7s ease-out 0.3s both;
   pointer-events: none;
 }
 @keyframes flash {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(4.5);
+    opacity: 0;
+  }
+}
+.ring {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 5px solid #ffe9a0;
+  box-shadow: 0 0 18px 4px rgba(255, 210, 90, 0.8);
+  margin-top: -44px;
+  animation: ring 0.8s ease-out 0.3s both;
+}
+@keyframes ring {
   from {
     transform: scale(0.4);
     opacity: 1;
   }
   to {
-    transform: scale(3);
+    transform: scale(4);
     opacity: 0;
   }
 }
 
 /* Chispas que salen disparadas en círculo (ángulo y distancia por variables). */
 .spark {
-  position: absolute;
+  z-index: 3;
   width: 6px;
   height: 6px;
   background: #fff3b0;
-  box-shadow: 0 0 6px 2px #ffc93c;
-  animation: spark 0.9s ease-out both;
+  box-shadow: 0 0 8px 3px #ffc93c;
+  margin-top: -44px;
+  animation: spark 1s ease-out 0.3s both;
 }
 .spark:nth-child(3n) {
   background: #ffffff;
@@ -131,7 +331,62 @@
   }
 }
 
+/* Fuente de monedas: suben en arco, giran y caen fuera de la vista (dirección, altura y giro por variables). */
+.coin {
+  z-index: 3;
+  image-rendering: pixelated;
+  /* Salen de la boca del cofre. */
+  margin-top: -44px;
+  filter: drop-shadow(0 0 4px rgba(255, 210, 80, 0.9));
+  animation-name: coin;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes coin {
+  0% {
+    transform: translate(0, 0) rotate(0) scale(0.5);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  8% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(calc(var(--dx) * 0.55), var(--up)) rotate(calc(var(--spin) * 0.5)) scale(1.1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  100% {
+    transform: translate(var(--dx), var(--fall)) rotate(var(--spin)) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Cofre grande (3+ mejoras o evolución): todo más intenso y con brillo de colores. */
+.grand .beam {
+  width: 96px;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.95), rgba(255, 140, 220, 0.55) 30%, rgba(120, 220, 255, 0.45) 60%, rgba(120, 220, 255, 0));
+}
+.grand .rays {
+  width: 460px;
+  height: 460px;
+}
+.grand .ring {
+  border-color: #c8f3ff;
+}
+
+.titlePop {
+  animation: title-pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+@keyframes title-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
 .rewards {
+  position: relative;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -151,7 +406,7 @@
   box-shadow:
     0 0 0 2px #07060f,
     0 0 0 4px #4a3f80;
-  animation: reward 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation: reward 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 .reward img {
   width: 36px;
@@ -169,46 +424,78 @@
   box-shadow:
     0 0 0 2px #07060f,
     0 0 0 4px #f6c945,
-    0 0 18px 4px rgba(246, 201, 69, 0.5);
+    0 0 22px 6px rgba(246, 201, 69, 0.6);
 }
 .evolution b {
   color: #f6c945;
 }
 @keyframes reward {
   from {
-    transform: translateY(16px) scale(0.85);
+    transform: translateX(-40px) scale(0.8);
     opacity: 0;
   }
 }
 
 .gold {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
-  font-size: 20px;
+  font-size: 30px;
   font-weight: 700;
-  color: #f6c945;
+  font-variant-numeric: tabular-nums;
+  color: #ffd75e;
+  text-shadow:
+    0 3px 0 #07060f,
+    0 0 16px rgba(255, 200, 60, 0.7);
   animation: reward 0.4s ease-out both;
 }
 .gold img {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   image-rendering: pixelated;
+}
+/* Golpe al llegar el contador a su cifra. */
+.goldLanded {
+  animation: gold-land 0.45s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+@keyframes gold-land {
+  from {
+    transform: scale(1.45);
+    color: #fff;
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .shake,
   .shaking,
   .opened,
+  .beam,
   .rays,
   .flash,
+  .ring,
   .spark,
+  .coin,
+  .charge,
+  .lidFront,
+  .lidBack,
+  .titlePop,
   .reward,
-  .gold {
+  .gold,
+  .goldLanded {
     animation: none;
   }
   .flash,
-  .spark {
+  .ring,
+  .spark,
+  .coin,
+  .charge,
+  .lidFront {
     display: none;
   }
 }

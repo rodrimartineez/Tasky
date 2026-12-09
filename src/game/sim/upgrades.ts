@@ -504,14 +504,16 @@ export function startPicks(w: World): boolean {
  */
 export const CHEST = {
   odds: [0.03, 0.05, 0.1, 0.17],
+  // Rangos amplios (09/12/2026): un cofre de 5 mejoras puede dar el doble que otro igual.
   gold: [
-    { min: 200, max: 400 },
-    { min: 600, max: 900 },
-    { min: 1200, max: 1500 },
-    { min: 1800, max: 2200 },
-    { min: 2500, max: 3000 },
+    { min: 200, max: 1000 },
+    { min: 1000, max: 2000 },
+    { min: 2000, max: 4000 },
+    { min: 3000, max: 6000 },
+    { min: 4000, max: 8000 },
   ],
-  boss: { min: 3500, max: 4000 },
+  /** Cofre de jefe de escenario: siempre más que el mejor cofre normal. */
+  boss: { min: 8500, max: 10_000 },
   /** Cofre del jefe de nivel: su oro es fijo, sin los multiplicadores de los demás. */
   levelBoss: { min: 10_000, max: 15_000 },
   heal: 0.3,
