@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { play } from '../../../game/audio/sfx';
-import type { UpgradeChoice } from '../../../game/sim/types';
-import { spriteDataUrl } from '../../../game/sprites/atlas';
-import shared from './GameScreen.module.css';
-import styles from './ChestReveal.module.css';
+import { useEffect, useMemo, useState } from "react";
+import { play } from "../../../game/audio/sfx";
+import type { UpgradeChoice } from "../../../game/sim/types";
+import { spriteDataUrl } from "../../../game/sprites/atlas";
+import shared from "./GameScreen.module.css";
+import styles from "./ChestReveal.module.css";
 
 /**
  * Tiempos de la presentación (ms): sacudida del cofre cerrado, apertura de la tapa hasta la primera mejora, aparición
@@ -18,11 +18,12 @@ const SPARKS = 24;
 const COINS_AT = 380;
 
 /** Monedas que salen del cofre: más cuanto más oro (13 con 200, ~57 con 4.000, 90 con 10.000 o más). */
-const coinsFor = (gold: number) => Math.max(10, Math.min(90, Math.round(Math.sqrt(gold) * 0.9)));
+const coinsFor = (gold: number) =>
+  Math.max(10, Math.min(90, Math.round(Math.sqrt(gold) * 0.9)));
 
 function rewardLine(c: UpgradeChoice): string {
-  if (c.kind === 'evolution') return `¡Evolución! ${c.text}`;
-  if (c.kind === 'weapon' || c.kind === 'passive') return `Nivel ${c.level}`;
+  if (c.kind === "evolution") return `¡Evolución! ${c.text}`;
+  if (c.kind === "weapon" || c.kind === "passive") return `Nivel ${c.level}`;
   return c.text;
 }
 
@@ -53,26 +54,39 @@ function fountain(count: number) {
  * después un chorro de monedas en arco (más cuanto más oro). Las mejoras salen de una en una y el oro sube con un
  * contador hasta su cifra. Tocar adelanta la animación; con todo a la vista, «Continuar» devuelve a la partida.
  */
-export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice[]; gold: number; onClose: () => void }) {
+export function ChestReveal({
+  rewards,
+  gold,
+  onClose,
+}: {
+  rewards: UpgradeChoice[];
+  gold: number;
+  onClose: () => void;
+}) {
   // -1: cerrado; 0…n: mejoras ya mostradas; n + 1: también el oro (todo a la vista).
   const [shown, setShown] = useState(-1);
   const [counted, setCounted] = useState(0);
   const total = rewards.length + 1;
   const done = shown >= total;
   const coins = useMemo(() => fountain(coinsFor(gold)), [gold]);
-  const grand = rewards.length >= 3 || rewards.some((c) => c.kind === 'evolution');
+  const grand =
+    rewards.length >= 3 || rewards.some((c) => c.kind === "evolution");
 
   // Sonido de cada paso: sacudida, apertura, cada mejora (fanfarria si es una evolución) y el oro.
   useEffect(() => {
-    if (shown < 0) play('chestShake');
-    else if (shown === 0) play('chestOpen');
-    else if (shown <= rewards.length) play(rewards[shown - 1].kind === 'evolution' ? 'evolution' : 'reward');
-    else play('gold');
+    if (shown < 0) play("chestShake");
+    else if (shown === 0) play("chestOpen");
+    else if (shown <= rewards.length)
+      play(rewards[shown - 1].kind === "evolution" ? "evolution" : "reward");
+    else play("gold");
   }, [shown, rewards]);
 
   useEffect(() => {
     if (done) return;
-    const timer = setTimeout(() => setShown((s) => s + 1), shown < 0 ? SHAKE_MS : shown === 0 ? OPEN_MS : STEP_MS);
+    const timer = setTimeout(
+      () => setShown((s) => s + 1),
+      shown < 0 ? SHAKE_MS : shown === 0 ? OPEN_MS : STEP_MS,
+    );
     return () => clearTimeout(timer);
   }, [shown, done]);
 
@@ -98,90 +112,135 @@ export function ChestReveal({ rewards, gold, onClose }: { rewards: UpgradeChoice
   const open = shown >= 0;
   const landed = done && counted >= gold;
   return (
-    <div className={`${shared.overlay} ${styles.overlay} ${open ? styles.shake : ''}`} onClick={skip} role="dialog" aria-label="Cofre">
-      <div className={`${styles.stage} ${grand ? styles.grand : ''}`}>
-        {!open && <div className={styles.charge} aria-hidden />}
-        {open && <div className={styles.beam} aria-hidden />}
-        {open && <div className={styles.rays} aria-hidden />}
-        {open && <div className={`${styles.rays} ${styles.raysBack}`} aria-hidden />}
-        {open && <div className={styles.flash} aria-hidden />}
-        {open && <div className={styles.ring} aria-hidden />}
-        {open &&
-          Array.from({ length: SPARKS }, (_, i) => (
-            <i
-              key={i}
-              className={styles.spark}
-              style={{ '--angle': `${(360 / SPARKS) * i + (i % 3) * 7}deg`, '--dist': `${90 + (i % 5) * 28}px` } as React.CSSProperties}
-              aria-hidden
-            />
-          ))}
-        {open &&
-          coins.map((c, i) => (
-            <img
-              key={i}
-              className={styles.coin}
-              src={spriteDataUrl('i_coin')}
-              alt=""
-              draggable={false}
-              aria-hidden
-              style={
-                {
-                  '--dx': `${c.dx}px`,
-                  '--up': `${-c.up}px`,
-                  '--fall': `${c.fall}px`,
-                  '--spin': `${c.spin}deg`,
-                  width: c.size,
-                  animationDelay: `${c.delay}ms`,
-                  animationDuration: `${c.time}ms`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        {/* Cofre: cerrado, tiembla; al abrirse, la tapa (mitad de arriba del cerrado) se encoge hacia la bisagra y aparece
-            su parte de atrás (de la imagen abierta) mientras el cuerpo ya muestra el oro de dentro. */}
-        <div className={`${styles.chest} ${open ? styles.opened : styles.shaking}`}>
-          {open ? (
-            <>
-              <img className={styles.body} src={spriteDataUrl('i_chest_open')} alt="" draggable={false} />
-              <img className={styles.lidBack} src={spriteDataUrl('i_chest_open')} alt="" draggable={false} />
-              <img className={styles.lidFront} src={spriteDataUrl('i_chest')} alt="" draggable={false} />
-            </>
-          ) : (
-            <img className={styles.closed} src={spriteDataUrl('i_chest')} alt="" draggable={false} />
+    <div
+      className={`${shared.overlay} ${styles.overlay}`}
+      onClick={skip}
+      role="dialog"
+      aria-label="Cofre"
+    >
+      {/* Solo se sacude el contenido: el fondo oscuro queda quieto y no deja ver la partida por los bordes. */}
+      <div className={`${styles.content} ${open ? styles.shake : ""}`}>
+        <div className={`${styles.stage} ${grand ? styles.grand : ""}`}>
+          {!open && <div className={styles.charge} aria-hidden />}
+          {open && <div className={styles.beam} aria-hidden />}
+          {open && <div className={styles.rays} aria-hidden />}
+          {open && (
+            <div className={`${styles.rays} ${styles.raysBack}`} aria-hidden />
           )}
+          {open && <div className={styles.flash} aria-hidden />}
+          {open && <div className={styles.ring} aria-hidden />}
+          {open &&
+            Array.from({ length: SPARKS }, (_, i) => (
+              <i
+                key={i}
+                className={styles.spark}
+                style={
+                  {
+                    "--angle": `${(360 / SPARKS) * i + (i % 3) * 7}deg`,
+                    "--dist": `${90 + (i % 5) * 28}px`,
+                  } as React.CSSProperties
+                }
+                aria-hidden
+              />
+            ))}
+          {open &&
+            coins.map((c, i) => (
+              <img
+                key={i}
+                className={styles.coin}
+                src={spriteDataUrl("i_coin")}
+                alt=""
+                draggable={false}
+                aria-hidden
+                style={
+                  {
+                    "--dx": `${c.dx}px`,
+                    "--up": `${-c.up}px`,
+                    "--fall": `${c.fall}px`,
+                    "--spin": `${c.spin}deg`,
+                    width: c.size,
+                    animationDelay: `${c.delay}ms`,
+                    animationDuration: `${c.time}ms`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          {/* Cofre: cerrado, tiembla; al abrirse, la tapa (mitad de arriba del cerrado) se encoge hacia la bisagra y aparece
+            su parte de atrás (de la imagen abierta) mientras el cuerpo ya muestra el oro de dentro. */}
+          <div
+            className={`${styles.chest} ${open ? styles.opened : styles.shaking}`}
+          >
+            {open ? (
+              <>
+                <img
+                  className={styles.body}
+                  src={spriteDataUrl("i_chest_open")}
+                  alt=""
+                  draggable={false}
+                />
+                <img
+                  className={styles.lidBack}
+                  src={spriteDataUrl("i_chest_open")}
+                  alt=""
+                  draggable={false}
+                />
+                <img
+                  className={styles.lidFront}
+                  src={spriteDataUrl("i_chest")}
+                  alt=""
+                  draggable={false}
+                />
+              </>
+            ) : (
+              <img
+                className={styles.closed}
+                src={spriteDataUrl("i_chest")}
+                alt=""
+                draggable={false}
+              />
+            )}
+          </div>
         </div>
+        <h2 className={`${shared.title} ${open ? styles.titlePop : ""}`}>
+          {open
+            ? rewards.length > 1
+              ? `¡${rewards.length} mejoras!`
+              : "¡Mejora!"
+            : "¡Cofre!"}
+        </h2>
+        <ul className={styles.rewards}>
+          {rewards.slice(0, Math.max(0, shown)).map((c, i) => (
+            <li
+              key={i}
+              className={`${styles.reward} ${c.kind === "evolution" ? styles.evolution : ""}`}
+            >
+              <img src={spriteDataUrl(c.icon)} alt="" draggable={false} />
+              <span>
+                <b>{c.name}</b>
+                <small>{rewardLine(c)}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {done && (
+          <p className={`${styles.gold} ${landed ? styles.goldLanded : ""}`}>
+            <img src={spriteDataUrl("i_coin")} alt="" draggable={false} /> +
+            {counted.toLocaleString("es-ES")} de oro
+          </p>
+        )}
+        <button
+          type="button"
+          className={shared.primary}
+          disabled={!done}
+          style={{ visibility: done ? "visible" : "hidden" }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+        >
+          Continuar
+        </button>
       </div>
-      <h2 className={`${shared.title} ${open ? styles.titlePop : ''}`}>
-        {open ? (rewards.length > 1 ? `¡${rewards.length} mejoras!` : '¡Mejora!') : '¡Cofre!'}
-      </h2>
-      <ul className={styles.rewards}>
-        {rewards.slice(0, Math.max(0, shown)).map((c, i) => (
-          <li key={i} className={`${styles.reward} ${c.kind === 'evolution' ? styles.evolution : ''}`}>
-            <img src={spriteDataUrl(c.icon)} alt="" draggable={false} />
-            <span>
-              <b>{c.name}</b>
-              <small>{rewardLine(c)}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {done && (
-        <p className={`${styles.gold} ${landed ? styles.goldLanded : ''}`}>
-          <img src={spriteDataUrl('i_coin')} alt="" draggable={false} /> +{counted.toLocaleString('es-ES')} de oro
-        </p>
-      )}
-      <button
-        type="button"
-        className={shared.primary}
-        disabled={!done}
-        style={{ visibility: done ? 'visible' : 'hidden' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-      >
-        Continuar
-      </button>
     </div>
   );
 }

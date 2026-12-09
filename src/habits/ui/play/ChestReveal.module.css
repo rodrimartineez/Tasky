@@ -4,13 +4,21 @@
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 12px;
   /* Las monedas salen de lado sin crear barra horizontal; en pantallas bajas se sigue pudiendo desplazar. */
   overflow-x: hidden;
   background: radial-gradient(circle at 50% 36%, rgba(90, 60, 10, 0.8), rgba(7, 6, 15, 0.92) 62%);
 }
 
-/* Sacudida de la pantalla al abrirse. */
+/* Contenido (cofre, efectos, mejoras y botón): es lo que se sacude; el fondo de la capa no se mueve. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Sacudida al abrirse. */
 .shake {
   animation: screen-shake 0.45s ease-out 0.3s both;
 }
