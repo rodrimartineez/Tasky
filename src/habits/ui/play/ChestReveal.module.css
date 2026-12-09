@@ -3,7 +3,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
+  /* Arriba y no centrado: el cofre no se mueve al ir saliendo las mejoras, y las monedas siguen saliendo de su boca. */
+  justify-content: flex-start;
+  padding-top: max(16px, 10vh);
   /* Las monedas salen de lado sin crear barra horizontal; en pantallas bajas se sigue pudiendo desplazar. */
   overflow-x: hidden;
   background: radial-gradient(circle at 50% 36%, rgba(90, 60, 10, 0.8), rgba(7, 6, 15, 0.92) 62%);
@@ -340,32 +342,38 @@
 }
 
 /* Fuente de monedas: suben en arco, giran y caen fuera de la vista (dirección, altura y giro por variables). */
-.coin {
+.coins {
+  position: absolute;
+  inset: 0;
   z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.coin {
+  position: absolute;
   image-rendering: pixelated;
-  /* Salen de la boca del cofre. */
-  margin-top: -44px;
   filter: drop-shadow(0 0 4px rgba(255, 210, 80, 0.9));
   animation-name: coin;
   animation-timing-function: linear;
   animation-fill-mode: both;
 }
+/* Sube en arco (frenando) y cae acelerando hasta salir por abajo, girando. */
 @keyframes coin {
   0% {
     transform: translate(0, 0) rotate(0) scale(0.5);
     opacity: 0;
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  8% {
+  6% {
     opacity: 1;
   }
-  45% {
-    transform: translate(calc(var(--dx) * 0.55), var(--up)) rotate(calc(var(--spin) * 0.5)) scale(1.1);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  28% {
+    transform: translate(calc(var(--dx) * 0.35), var(--up)) rotate(calc(var(--spin) * 0.3)) scale(1.1);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
   }
   100% {
-    transform: translate(var(--dx), var(--fall)) rotate(var(--spin)) scale(0.9);
-    opacity: 0;
+    transform: translate(var(--dx), var(--fall)) rotate(var(--spin)) scale(1);
+    opacity: 1;
   }
 }
 
