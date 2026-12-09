@@ -198,6 +198,8 @@ export const TRAITS = {
  * Cada vez que se llega a las bajas seguidas que piden la furia (recibir daño reinicia la racha) se activa durante `duration` s:
  * `might` × daño y `speed` × velocidad, además de inmunidad al daño. Las bajas hechas durante la furia no cuentan.
  * Las bajas que piden crecen por tramos de minuto real: `kills` hasta el minuto `steps[0].from`, luego `steps[i].kills`.
+ * Cada furia encadenada en la misma racha dura `chain` × `duration` más que la anterior (la 2.ª, +10 %; la 3.ª, +20 %…),
+ * hasta `chainMax` veces la duración base.
  */
 export const FURY = {
   kills: 250,
@@ -206,6 +208,8 @@ export const FURY = {
     { from: 7, kills: 350 },
   ],
   duration: 6,
+  chain: 0.1,
+  chainMax: 2,
   might: 1.5,
   speed: 1.2,
 };

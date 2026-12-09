@@ -49,6 +49,8 @@ const VIEW_LONG = 580;
 const PROP_CELL = 56;
 /** Altura (px CSS bajo el margen seguro superior) de las flechas de cofres de arriba: la del tiempo de partida. */
 const ARROW_TOP = 30;
+/** Insignia de los indicadores de borde (unidades del mundo): radio, grosor del aro y grosor y largo de la flecha. */
+const BADGE = { radius: 10, rim: 1.8, arrow: 2.6, arrowLength: 7 };
 /** Partículas de ambiente en pantalla (estilos en sprites/grounds.ts). */
 const AMBIENT_COUNT = 28;
 /** Niebla y eclipse (variedad): radio despejado de la textura de penumbra, en px de la textura (lado `SHADE_SIZE`). */
@@ -1498,45 +1500,70 @@ export class Renderer {
   }
 
   /**
-   * Flechas en el borde de la pantalla hacia los cofres que quedan fuera de ella (como en Vampire Survivors). Se
-   * quedan dentro de los márgenes seguros y, arriba, a la altura del tiempo de partida (el desenfoque del sistema
-   * en el iPhone taparía el borde).
+   * Indicadores en el borde de la pantalla hacia los cofres y el santuario que quedan fuera de ella (como en Vampire
+   * Survivors): una insignia con fondo oscuro, aro y halo de su color que laten, su icono dentro y una flecha gruesa con
+   * contorno que apunta al objetivo. Se quedan dentro de los márgenes seguros y, arriba, a la altura del tiempo de
+   * partida (el desenfoque del sistema en el iPhone taparía el borde).
    */
   private drawChestArrows(w: World, width: number, height: number, zoom: number) {
     const p = w.player;
     const inset = this.safeInsets(width, height);
-    const margin = 16;
+    const margin = 6;
     // Distancia en unidades del mundo desde el jugador (centro de la pantalla) hasta cada borde útil.
     const left = (width / 2 - inset.left) / zoom - margin;
     const right = (width / 2 - inset.right) / zoom - margin;
     const top = (height / 2 - inset.top - ARROW_TOP) / zoom;
     const bottom = (height / 2 - inset.bottom) / zoom - margin;
-    // Cofres y, con variedad, el santuario (violeta).
-    const targets = w.pickups.filter((item) => item.kind === 'chest' && !item.dead).map((item) => ({ x: item.x, y: item.y, gold: item.value > 1 ? 0xffd25a : 0xf2a63c, icon: true }));
-    if (w.shrine) targets.push({ x: w.shrine.x, y: w.shrine.y, gold: 0xb58cff, icon: false });
+    // Cofres (dorado los de varias mejoras, ámbar el resto) y, con variedad, el santuario (violeta).
+    const targets = w.pickups
+      .filter((item) => item.kind === 'chest' && !item.dead)
+      .map((item) => ({ x: item.x, y: item.y, color: item.value > 1 ? 0xffd25a : 0xf2a63c, icon: 'i_chest', scale: 1 }));
+    if (w.shrine) targets.push({ x: w.shrine.x, y: w.shrine.y, color: 0xc49bff, icon: `o_shrine_${Math.floor(this.clock * 2.5) % 2}`, scale: 0.7 });
     for (const item of targets) {
       const dx = item.x - p.x;
       const dy = item.y - p.y;
-      // Punto del borde útil en la dirección del cofre; si el cofre está dentro, se ve y no lleva flecha.
+      // Punto del borde útil en la dirección del objetivo; si está dentro de la pantalla, se ve y no lleva indicador.
       const k = Math.min(dx > 0 ? right / dx : dx < 0 ? left / -dx : Infinity, dy > 0 ? bottom / dy : dy < 0 ? top / -dy : Infinity);
       if (k >= 1) continue;
       const angle = Math.atan2(dy, dx);
-      const pulse = 1 + Math.sin(this.clock * 6) * 0.12;
-      const x = p.x + dx * k;
-      const y = p.y + dy * k;
-      const gold = item.gold;
-      // Punta de flecha: dos barras en «>» apuntando al cofre, con el icono del cofre detrás.
-      const icon = this.actors.next(this.tex(item.icon ? 'i_chest' : 'disc'));
-      icon.position.set(x - Math.cos(angle) * 11, y - Math.sin(angle) * 11);
-      icon.scale.set(item.icon ? pulse : (5 * pulse) / CIRCLE_RADIUS);
-      if (!item.icon) icon.tint = gold;
-      for (const side of [-1, 1]) {
-        const bar = this.actors.next(this.tex('px'));
-        bar.position.set(x + Math.cos(angle + side * 2.4) * 4, y + Math.sin(angle + side * 2.4) * 4);
-        bar.rotation = angle - side * 0.75;
-        bar.scale.set(4.5 * pulse, 1.4);
-        bar.tint = gold;
-      }
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const beat = 0.5 + 0.5 * Math.sin(this.clock * 6);
+      const ex = p.x + dx * k;
+      const ey = p.y + dy * k;
+      // La insignia, hacia dentro; la flecha, entre ella y el borde.
+      const bx = ex - cos * (BADGE.radius + 5);
+      const by = ey - sin * (BADGE.radius + 5);
+      const disc = (r: number, tint: number, alpha: number, add = false) => {
+        const s = this.actors.next(this.tex('disc'));
+        s.position.set(bx, by);
+        s.scale.set(r / CIRCLE_RADIUS);
+        s.tint = tint;
+        s.alpha = alpha;
+        if (add) s.blendMode = 'add';
+      };
+      disc(BADGE.radius * (1.55 + beat * 0.25), item.color, 0.25 + beat * 0.2, true);
+      // Contorno oscuro, aro grueso del color y fondo oscuro dentro.
+      disc(BADGE.radius + 1.5, 0x07060f, 0.95);
+      disc(BADGE.radius, item.color, 1);
+      disc(BADGE.radius - BADGE.rim, 0x1b1530, 0.95);
+      const icon = this.actors.next(this.tex(item.icon));
+      icon.position.set(bx, by);
+      icon.scale.set(item.scale * (1 + beat * 0.08));
+      // Flecha: contorno oscuro y, encima, las dos barras del color; avanza y vuelve con el latido.
+      const tipX = ex - cos * (2 - beat * 1.5);
+      const tipY = ey - sin * (2 - beat * 1.5);
+      for (const [thick, long, tint] of [
+        [BADGE.arrow + 1.6, BADGE.arrowLength + 1.2, 0x07060f],
+        [BADGE.arrow, BADGE.arrowLength, item.color],
+      ] as const)
+        for (const side of [-1, 1]) {
+          const bar = this.actors.next(this.tex('px'));
+          bar.position.set(tipX + Math.cos(angle + side * 2.45) * long * 0.5, tipY + Math.sin(angle + side * 2.45) * long * 0.5);
+          bar.rotation = angle - side * 0.7;
+          bar.scale.set(long / 2, thick / 2);
+          bar.tint = tint;
+        }
     }
   }
 

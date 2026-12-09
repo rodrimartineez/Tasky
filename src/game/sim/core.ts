@@ -499,6 +499,7 @@ export function hurtPlayer(w: World, amount: number) {
   p.hp -= dmg;
   w.streak = 0; // un golpe reinicia la racha
   w.furyBase = 0;
+  w.furyChain = 0;
   p.hurtTimer = 0.5;
   emit(w, { type: 'number', x: p.x, y: p.y - 10, value: dmg, crit: false, player: true });
   emit(w, { type: 'shake', power: 3 });
@@ -514,6 +515,9 @@ export const furyKills = (w: World) => {
   return FURY.steps.reduce((kills, step) => (minute >= step.from ? step.kills : kills), FURY.kills);
 };
 
+/** Segundos que dura la furia número `chain` de una racha (sin la mejora de duración del jugador). */
+export const furyDuration = (chain: number) => FURY.duration * Math.min(FURY.chainMax, 1 + FURY.chain * (chain - 1));
+
 function gainStreak(w: World) {
   w.streak = (w.streak ?? 0) + 1;
   if (!w.config.variety) return;
@@ -523,7 +527,9 @@ function gainStreak(w: World) {
   }
   if (w.streak - (w.furyBase ?? 0) < furyKills(w)) return;
   w.furyBase = w.streak;
-  w.furyUntil = w.time + FURY.duration * (w.player.stats.furyTime ?? 1);
-  w.notice = { text: '¡Furia!', until: w.time + 2 };
+  // Cada furia de la misma racha dura un poco más que la anterior.
+  w.furyChain = (w.furyChain ?? 0) + 1;
+  w.furyUntil = w.time + furyDuration(w.furyChain) * (w.player.stats.furyTime ?? 1);
+  w.notice = { text: w.furyChain > 1 ? `¡Furia ×${w.furyChain}!` : '¡Furia!', until: w.time + 2 };
   emit(w, { type: 'surge', x: w.player.x, y: w.player.y, color: 0xff7a2e, power: 2 });
 }

@@ -3,7 +3,7 @@ import { ENEMY_BY_ID } from '../content/enemies';
 import { WITHERED_WOODS } from '../content/stages';
 import { BOSS_VARIANTS, FURY, MODIFIER_BY_ID, MODIFIERS, RUN_EVENTS, SHRINES, TRAITS, type EliteTrait } from '../content/variety';
 import { botPlay } from './bot';
-import { damageEnemy, FURY_ACTIVE, furyKills, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
+import { damageEnemy, FURY_ACTIVE, furyDuration, furyKills, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
 import { BASE_STATS, passiveLimit, weaponLimit, type RunConfig, type World } from './types';
 import { newWeapon, slotsUsed } from './upgrades';
 import { chooseShrine, rollBossVariant, rollModifier } from './variety';
@@ -285,6 +285,15 @@ describe('variedad: rachas y furia', () => {
     expect(FURY_ACTIVE(w)).toBe(false);
     w.time += 600;
     expect(furyKills(w)).toBe(350);
+    // Cada furia encadenada en la racha dura un 10 % más, hasta el doble; un golpe reinicia la cadena.
+    expect(w.furyChain).toBe(1);
+    expect(furyDuration(1)).toBe(FURY.duration);
+    expect(furyDuration(2)).toBeCloseTo(FURY.duration * 1.1);
+    expect(furyDuration(3)).toBeCloseTo(FURY.duration * 1.2);
+    expect(furyDuration(50)).toBe(FURY.duration * FURY.chainMax);
+    w.player.hurtTimer = 0;
+    hurtPlayer(w, 5);
+    expect(w.furyChain).toBe(0);
   });
 });
 

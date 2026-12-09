@@ -687,6 +687,8 @@ export interface World {
   furyUntil?: number;
   /** Racha con la que acabó la última furia (o con la que se reinició): las bajas se cuentan desde ahí. */
   furyBase?: number;
+  /** Furias seguidas en la racha actual (un golpe la reinicia): cada una dura más. */
+  furyChain?: number;
   /** Aviso en pantalla (suceso, jefe enfurecido…) y hasta cuándo se muestra. */
   notice?: { text: string; until: number };
 }
