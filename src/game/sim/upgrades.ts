@@ -514,7 +514,7 @@ export const CHEST = {
   boss: { min: 3500, max: 4000 },
   /** Cofre del jefe de nivel: su oro es fijo, sin los multiplicadores de los demás. */
   levelBoss: { min: 10_000, max: 15_000 },
-  heal: 0.1,
+  heal: 0.3,
 };
 
 /** Cofre: evoluciona las armas que lo tengan listo y, si no, mejora al azar objetos que ya tengas; da oro. */

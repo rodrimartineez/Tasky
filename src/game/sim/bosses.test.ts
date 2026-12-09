@@ -76,7 +76,7 @@ describe('jefes de ciclo', () => {
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
-    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([48_500, 50_250, 54_750, 50_250, 53_000, 51_750, 53_000, 57_750, 54_750, 60_750]);
+    expect(CYCLE_BOSSES.map((b) => b.hp)).toEqual([315_250, 326_500, 356_000, 326_500, 344_500, 336_500, 344_500, 375_500, 356_000, 395_000]);
     const w = createWorld(bossLevel(7));
     spawnCycleBoss(w);
     const boss = bossOf(w)!;

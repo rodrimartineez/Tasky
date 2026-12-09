@@ -3,7 +3,8 @@ import type { EnemyDef } from '../sim/types';
 /**
  * Jefes de ciclo (HABITS_GUIDE §11): cierran cada ciclo de 7 niveles (niveles 7, 14, 21…). Son 10 y se van
  * alternando; al acabar la rotación vuelven a salir en orden, más fuertes y con ataques nuevos (sim/bosses.ts):
- * - Siempre: vida y daño según el nivel, como el resto de enemigos.
+ * - Siempre: vida y daño según el nivel, como el resto de enemigos. Su vida (×6,5 desde el 09/12/2026) hace que cueste
+ *   más que un jefe de escenario del minuto 13: llega cuando ya se tienen las evoluciones.
  * - Desde la 2.ª vuelta: añaden sus ataques `advanced` y se enfurecen por debajo de la mitad de vida.
  * - En cada vuelta: más proyectiles, ataques más seguidos y algo más de vida.
  * Aparecen en el minuto 10; para superar el nivel hay que vencerlo antes de que llegue La Muerte (minuto 15).
@@ -18,7 +19,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'gatekeeper',
     name: 'Guardián del Umbral',
     sprite: 'e_gatekeeper',
-    hp: 48500,
+    hp: 315_250,
     speed: 20,
     damage: 26,
     radius: 18,
@@ -31,7 +32,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'broodmother',
     name: 'Madre de la Nidada',
     sprite: 'e_broodmother',
-    hp: 50250,
+    hp: 326_500,
     speed: 24,
     damage: 24,
     radius: 18,
@@ -44,7 +45,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'colossus',
     name: 'Coloso de Piedra',
     sprite: 'e_colossus',
-    hp: 54750,
+    hp: 356_000,
     speed: 16,
     damage: 34,
     radius: 19,
@@ -57,7 +58,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'shadow_magus',
     name: 'Mago de las Sombras',
     sprite: 'e_shadow_magus',
-    hp: 50250,
+    hp: 326_500,
     speed: 22,
     damage: 26,
     radius: 17,
@@ -70,7 +71,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'hydra',
     name: 'Hidra del Pantano',
     sprite: 'e_hydra',
-    hp: 53000,
+    hp: 344_500,
     speed: 18,
     damage: 28,
     radius: 19,
@@ -83,7 +84,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'plague_lord',
     name: 'Señor de la Plaga',
     sprite: 'e_plague_lord',
-    hp: 51750,
+    hp: 336_500,
     speed: 20,
     damage: 26,
     radius: 18,
@@ -96,7 +97,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'wraith_knight',
     name: 'Caballero Espectral',
     sprite: 'e_wraith_knight',
-    hp: 53000,
+    hp: 344_500,
     speed: 26,
     damage: 32,
     radius: 17,
@@ -109,7 +110,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'abyss_maw',
     name: 'Fauces del Abismo',
     sprite: 'e_abyss_maw',
-    hp: 57750,
+    hp: 375_500,
     speed: 15,
     damage: 30,
     radius: 20,
@@ -122,7 +123,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'chrono_weaver',
     name: 'Tejedora del Tiempo',
     sprite: 'e_chrono_weaver',
-    hp: 54750,
+    hp: 356_000,
     speed: 22,
     damage: 28,
     radius: 17,
@@ -135,7 +136,7 @@ export const CYCLE_BOSSES: EnemyDef[] = [
     id: 'eclipse_dragon',
     name: 'Dragón del Eclipse',
     sprite: 'e_eclipse_dragon',
-    hp: 60750,
+    hp: 395_000,
     speed: 20,
     damage: 34,
     radius: 21,

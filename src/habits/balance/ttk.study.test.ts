@@ -1,4 +1,5 @@
 import { describe, it } from 'vitest';
+import { CYCLE_BOSS_BY_ID } from '../../game/content/bosses';
 import { ENEMY_BY_ID } from '../../game/content/enemies';
 import { EVOLUTIONS } from '../../game/content/evolutions';
 import { PASSIVE_BY_ID } from '../../game/content/passives';
@@ -17,7 +18,8 @@ import { mulberry, PROFILES, simulateEconomy } from './economy';
  *
  * Un jugador fuerte de cada nivel (mejoras permanentes del perfil Constante en el día igual al nivel, seis evoluciones
  * al azar con las pasivas de sus recetas al máximo) contra un blanco quieto: el jefe del escenario en el minuto 13, un
- * élite en el 9 y un normal en el 9. Anota los segundos que tarda en matarlo (tope 600).
+ * élite en el 9, un normal en el 9 y el jefe de nivel (de ciclo) frente al de escenario en el minuto 10. Anota los
+ * segundos que tarda en matarlo (tope 600).
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const OUT = env.TTK_OUT;
@@ -48,7 +50,7 @@ function ttk(level: number, stats: typeof BASE_STATS, loadout: Loadout, enemy: s
   w.time = minute * 60;
   w.nextEvent = 1e9;
   w.bossesSpawned = 1e9;
-  const target = spawnEnemy(w, ENEMY_BY_ID.get(enemy)!, w.player.x + 50, w.player.y, elite);
+  const target = spawnEnemy(w, (ENEMY_BY_ID.get(enemy) ?? CYCLE_BOSS_BY_ID.get(enemy))!, w.player.x + 50, w.player.y, elite);
   target.speed = 0;
   for (let i = 0; i < 600 * 60; i++) {
     step(w, 1 / 60, 0, 0);
@@ -82,6 +84,9 @@ describe.skipIf(!OUT)('tiempo para matar', () => {
             boss: ttk(level, stats, evolved(ids), 'elder', 13, false),
             elite: ttk(level, stats, evolved(ids), 'blob', 9, true),
             normal: ttk(level, stats, evolved(ids), 'wisp', 9, false),
+            // Jefe de nivel (de ciclo): sale en el minuto 10 y hay que vencerlo antes del 15.
+            cycle: ttk(level, stats, evolved(ids), 'gatekeeper', 10, false),
+            mapBoss10: ttk(level, stats, evolved(ids), 'elder', 10, false),
           });
         }
       }

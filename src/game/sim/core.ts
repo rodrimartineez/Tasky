@@ -116,14 +116,14 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  * - Vida (09/12/2026, medido con dps y ttk.study): normales ×13, élites (vida base ×ELITE_HP, y luego ×100: flojos al
  *   principio para matarlos con armas base y conseguir cofres, duros al final contra evoluciones) y jefes
  *   de escenario ×22 en el minuto 15. Los jefes de ciclo solo escalan con el nivel (y tienen menos vida base).
- * - Daño de todos: ×1,7 en el minuto 15, sube poco a poco para que el daño medio de la partida sea casi el inicial.
+ * - Daño de todos: ×1,35 en el minuto 15 (antes ×1,7: dos golpes mataban en el minuto 13), sube poco a poco.
  * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
  * - Veteranos: desde el minuto 4, una parte creciente de las apariciones normales sale reforzada (hasta 1 de cada 8
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
   hp: { normal: 13, big: 100, boss: 22 },
-  damage: 1.7,
+  damage: 1.35,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },

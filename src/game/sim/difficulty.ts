@@ -8,7 +8,7 @@ import type { RunConfig } from './types';
  * alta con la que aún llega al minuto 15). Así ese jugador supera de media un nivel al día, y quien cumple menos
  * avanza más despacio porque sus mejoras crecen más despacio. Sin techo, pero cada vez más despacio.
  *
- * Todo se expresa con un único factor de dureza H (vida de los enemigos ×H). El daño sube la mitad (1 + (H−1)/2) y la
+ * Todo se expresa con un único factor de dureza H (vida de los enemigos ×H). El daño sube un tercio (1 + (H−1)/3) y la
  * densidad de aparición depende de H, no del número de nivel: así la frontera medida vale para cualquier nivel,
  * modificador (reflejo = ×2) o estudio de equilibrio.
  */
@@ -44,8 +44,8 @@ export const levelHp = (level: number) =>
   Math.pow(1 + (Math.max(1, level) - 1) / DIFFICULTY.ramp, DIFFICULTY.rampExp);
 export const levelGold = (level: number) => 1 + DIFFICULTY.goldA * Math.pow(Math.max(0, level - 1), DIFFICULTY.goldExp);
 
-/** El daño sube la mitad que la vida al endurecer (y baja igual al suavizar). */
-const damageFor = (hp: number) => (hp >= 1 ? 1 + (hp - 1) / 2 : hp);
+/** El daño sube un tercio de lo que sube la vida al endurecer (y baja igual que ella al suavizar). */
+const damageFor = (hp: number) => (hp >= 1 ? 1 + (hp - 1) / 3 : hp);
 /**
  * Densidad según la dureza: equivale a +0,4 % por cada nivel de la curva anterior a la Fase 5d (con la que se midió
  * la frontera), hasta ×1,3.
