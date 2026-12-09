@@ -113,7 +113,8 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
  * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
  * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
- * - Vida (08/12/2026, medido con sim/dps y ttk.study): normales ×13, élites (vida base ×ELITE_HP, y luego ×18) y jefes
+ * - Vida (09/12/2026, medido con dps y ttk.study): normales ×13, élites (vida base ×ELITE_HP, y luego ×100: flojos al
+ *   principio para matarlos con armas base y conseguir cofres, duros al final contra evoluciones) y jefes
  *   de escenario ×22 en el minuto 15. Los jefes de ciclo solo escalan con el nivel (y tienen menos vida base).
  * - Daño de todos: ×1,7 en el minuto 15, sube poco a poco para que el daño medio de la partida sea casi el inicial.
  * - Cantidad de los normales: +5 % por minuto de tabla (×2,5 en el 15).
@@ -121,14 +122,14 @@ const minutes = (w: World) => (w.time * TIMELINE) / 60;
  *   en el 15), con más vida y daño.
  */
 export const RAMP = {
-  hp: { normal: 13, big: 18, boss: 22 },
+  hp: { normal: 13, big: 100, boss: 22 },
   damage: 1.7,
   density: 0.05,
   /** Veteranos: minuto en que empiezan, fracción en el 30 y refuerzo (vida, daño, tamaño, experiencia). */
   champion: { from: 8, share: 1 / 8, hp: 3, damage: 1.3, radius: 1.2, xp: 3 },
 };
 /** Vida base de un élite: veces la de su enemigo normal (antes de la escalada por minutos). */
-export const ELITE_HP = 50;
+export const ELITE_HP = 11;
 /** Oro de un élite: veces el valor de una moneda del suelo en ese momento. */
 const ELITE_COIN = 4;
 /** Valor de una moneda del suelo: empieza en 1 y llega a 15 en el minuto 15 (por `grow`), además de la dificultad. */

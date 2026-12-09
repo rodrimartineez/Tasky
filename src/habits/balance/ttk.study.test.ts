@@ -4,7 +4,7 @@ import { EVOLUTIONS } from '../../game/content/evolutions';
 import { PASSIVE_BY_ID } from '../../game/content/passives';
 import { WITHERED_WOODS } from '../../game/content/stages';
 import { withUpgrades } from '../../game/content/upgrades';
-import { maxLevelOf, WEAPON_BY_ID } from '../../game/content/weapons';
+import { maxLevelOf, WEAPON_BY_ID, WEAPONS } from '../../game/content/weapons';
 import { spawnEnemy } from '../../game/sim/core';
 import { BASE_STATS, type World } from '../../game/sim/types';
 import { applyChoice, newWeapon, recomputeStats, statsAt } from '../../game/sim/upgrades';
@@ -26,16 +26,19 @@ const BUILDS = Number(env.TTK_BUILDS ?? 6);
 /** Armas de apoyo: no cuentan como build de daño. */
 const SUPPORT = new Set(['fullmoon', 'thornmail', 'luckyblades', 'eternal']);
 
-function ttk(level: number, stats: typeof BASE_STATS, evos: string[], enemy: string, minute: number, elite: boolean): number {
+/** Arma y nivel: las evoluciones conservan el nivel de su arma base (el máximo), como en la partida. */
+type Loadout = { id: string; level: number }[];
+const evolved = (ids: string[]): Loadout => ids.map((id) => ({ id, level: maxLevelOf(id) }));
+
+function ttk(level: number, stats: typeof BASE_STATS, loadout: Loadout, enemy: string, minute: number, elite: boolean): number {
   const w: World = createWorld({ seed: 3, level, stage: WITHERED_WOODS, stats: { ...stats, maxHp: 1e9 }, startingWeapon: 'spark', sprite: 'hero' });
   w.player.weapons = [];
-  for (const id of evos) {
-    // Como en la partida, la evolución conserva el nivel de su arma base (el máximo).
+  for (const { id, level: weaponLevel } of loadout) {
     const ws = newWeapon(id);
-    ws.level = maxLevelOf(id);
+    ws.level = weaponLevel;
     ws.stats = statsAt(WEAPON_BY_ID.get(id)!, ws.level);
     w.player.weapons.push(ws);
-    for (const pid of EVOLUTIONS.find((e) => e.def.id === id)!.passives) {
+    for (const pid of EVOLUTIONS.find((e) => e.def.id === id)?.passives ?? []) {
       if (w.player.passives.some((x) => x.id === pid)) continue;
       applyChoice(w, { kind: 'passive', id: pid, name: '', icon: '', level: 1, text: '' });
       w.player.passives.find((x) => x.id === pid)!.level = PASSIVE_BY_ID.get(pid)!.maxLevel;
@@ -76,14 +79,57 @@ describe.skipIf(!OUT)('tiempo para matar', () => {
             level,
             might: stats.might,
             build: ids,
-            boss: ttk(level, stats, ids, 'elder', 13, false),
-            elite: ttk(level, stats, ids, 'blob', 9, true),
-            normal: ttk(level, stats, ids, 'wisp', 9, false),
+            boss: ttk(level, stats, evolved(ids), 'elder', 13, false),
+            elite: ttk(level, stats, evolved(ids), 'blob', 9, true),
+            normal: ttk(level, stats, evolved(ids), 'wisp', 9, false),
           });
         }
       }
       // @ts-expect-error módulo de Node solo disponible al ejecutar el estudio
       (await import('node:fs')).writeFileSync(OUT, JSON.stringify(out, null, 1));
+    },
+    3_600_000,
+  );
+});
+
+/**
+ * Élites del principio con armas base (sin evolucionar todavía): en cada minuto real, las armas y el nivel típicos de
+ * ese momento. Si tardan demasiado, no hay cofres y nunca llegan las evoluciones.
+ */
+const EARLY = [
+  { minute: 1, weapons: 1, level: 2 },
+  { minute: 2, weapons: 2, level: 3 },
+  { minute: 3, weapons: 2, level: 4 },
+  { minute: 5, weapons: 3, level: 5 },
+  { minute: 7, weapons: 4, level: 6 },
+  { minute: 9, weapons: 4, level: 8 },
+];
+/** Tipo de élite según el minuto real (content/stages.ts, `elites`). */
+const eliteAt = (minute: number) => (minute < 3 ? 'bones' : minute < 7 ? 'shroom' : minute < 11 ? 'blob' : 'golem');
+const EARLY_OUT = env.TTK_EARLY_OUT;
+
+describe.skipIf(!EARLY_OUT)('élites con armas base', () => {
+  it(
+    'tiempo para matar un élite en los primeros minutos',
+    async () => {
+      const days = simulateEconomy(PROFILES[0], Math.max(...LEVELS), 7);
+      const pool = WEAPONS.map((x) => x.id).filter((id) => !['pentagram', 'laurel'].includes(id));
+      const out: unknown[] = [];
+      for (const level of LEVELS) {
+        const stats = withUpgrades(BASE_STATS, days[level - 1].levels);
+        const rng = mulberry(level * 31);
+        for (let b = 0; b < BUILDS; b++) {
+          const ids = [...pool].sort(() => rng() - 0.5);
+          for (const at of EARLY)
+            out.push({
+              level,
+              minute: at.minute,
+              elite: ttk(level, stats, ids.slice(0, at.weapons).map((id) => ({ id, level: at.level })), eliteAt(at.minute), at.minute, true),
+            });
+        }
+      }
+      // @ts-expect-error módulo de Node solo disponible al ejecutar el estudio
+      (await import('node:fs')).writeFileSync(EARLY_OUT, JSON.stringify(out, null, 1));
     },
     3_600_000,
   );
