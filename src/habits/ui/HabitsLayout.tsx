@@ -57,7 +57,9 @@ export function HabitsLayout() {
   const syncError = useHabitsSync((s) => s.error);
   usePointsNotice(status === 'ready', economy.totalPointsEarned, economy.points, economy.upgrades);
   // Hábitos vive fuera de AppLayout (sin useScrollMemory): cada pantalla nueva empieza arriba del todo.
-  useLayoutEffect(() => window.scrollTo(0, 0), [location.pathname]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
     <div className={styles.shell}>
