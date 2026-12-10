@@ -13,14 +13,14 @@ const s = (stats: Partial<WeaponStats>): WeaponStats => ({ damage: 0, cooldown: 
  * solo están sus números y textos. Cada entrada de `levels` es un nivel más (su máximo es `levels.length + 1`) y sus
  * `mods` se suman a los valores anteriores. Conversión desde la referencia: daño ×1,6 y tiempo entre ataques ×0,75 (las
  * partidas de Tasky duran la mitad); `area` en píxeles (radio, alcance o media anchura) y `speed` en píxeles/s.
- * Daño base subido el 01/12/2026 en las que empezaban muy flojas (Aguijones, Reguero, Incienso, Viento, Espada, Láser Pulsante, Munición
+ * Daño base subido el 01/12/2026 en las que empezaban muy flojas (Aguijones, Reguero, Aura, Viento, Espada, Láser Pulsante, Munición
  * y Singularidad) para que los enemigos no se acumulen en los primeros minutos.
  * Las evoluciones (content/evolutions.ts) no están en `WEAPONS` (no se ofrecen al subir de nivel), pero sí en `WEAPON_BY_ID`.
  */
 export const WEAPONS: WeaponDef[] = [
   {
     id: 'whip',
-    name: 'Flagelo',
+    name: 'Látigo',
     description: 'Azota en horizontal hacia donde miras; atraviesa a todos.',
     attack: 'Cuerpo a cuerpo horizontal',
     icon: 'w_whip',
@@ -37,7 +37,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'spark',
-    name: 'Báculo Arcano',
+    name: 'Varita Arcana',
     description: 'Lanza un orbe lento que rebota de enemigo en enemigo y gana un 20 % de daño con cada rebote.',
     attack: 'Orbe que rebota y se hace más fuerte',
     icon: 'w_spark',
@@ -118,7 +118,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'orbs',
-    name: 'Grimorio Orbital',
+    name: 'Biblia Sagrada',
     description: 'Libros que giran a tu alrededor durante unos segundos, golpeando y apartando lo que tocan.',
     attack: 'Órbita',
     icon: 'w_orb',
@@ -158,7 +158,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'ember',
-    name: 'Incienso',
+    name: 'Aura',
     description: 'Un aura que daña sin parar a los enemigos que se te acercan y los aparta.',
     attack: 'Aura',
     icon: 'w_ember',
@@ -175,7 +175,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'cloud',
-    name: 'Frasco Sagrado',
+    name: 'Agua Bendita',
     description: 'Arroja frascos que dejan charcos sagrados que dañan a quien los pisa.',
     attack: 'Charco de daño',
     icon: 'w_cloud',
@@ -217,7 +217,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'storm',
-    name: 'Sello del Trueno',
+    name: 'Anillo de Rayos',
     description: 'Rayos que caen sobre enemigos al azar y dañan a todo el que haya alrededor.',
     attack: 'Rayo del cielo',
     icon: 'w_storm',
@@ -234,7 +234,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'pentagram',
-    name: 'Runa del Vacío',
+    name: 'Pentáculo',
     description: 'Borra a los enemigos normales en pantalla y daña a élites y jefes. Al maximizarlo, conserva toda la experiencia del suelo.',
     attack: 'Limpieza de pantalla',
     icon: 'w_pentagram',
@@ -252,7 +252,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'mana',
-    name: 'Coro Arcano',
+    name: 'Haz de Maná',
     description: 'Una columna vertical de energía que te sigue y daña todo lo que atraviesa.',
     attack: 'Columna vertical',
     icon: 'w_mana',
@@ -289,7 +289,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'laurel',
-    name: 'Corona de Olivo',
+    name: 'Laurel',
     description: 'Cargas que absorben golpes enteros; al romperse, un pulso aparta y aturde a los enemigos. Las recuperan el tiempo y las bajas.',
     attack: 'Escudo con pulso',
     icon: 'w_laurel',
@@ -307,7 +307,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'vento',
-    name: 'Brisa Errante',
+    name: 'Viento Cortante',
     description: 'Tajos rápidos hacia delante; mientras caminas ataca más a menudo y cada vez más fuerte.',
     attack: 'Cuerpo a cuerpo en movimiento',
     icon: 'w_vento',
@@ -326,7 +326,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'victory',
-    name: 'Hoja Triunfal',
+    name: 'Espada Triunfal',
     description: 'Combos de tajos sobre los enemigos más cercanos; si te golpean, contraataca a tu alrededor.',
     attack: 'Combo de tajos',
     icon: 'w_victory',
@@ -476,8 +476,8 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'tuna1',
-    name: 'Bacalao Exprés',
-    description: 'Forma rápida del Bacalao Cambiante: lanza un bacalao al más cercano que estalla en burbujas.',
+    name: 'Pez Veloz',
+    description: 'Forma rápida del Pez Cambiante: lanza un pez al más cercano que estalla en burbujas.',
     attack: 'Proyectil al más cercano',
     icon: 'w_tuna1',
     interval: 0.2,
@@ -486,14 +486,14 @@ export const WEAPONS: WeaponDef[] = [
       L('+10 % de velocidad', { speed: 15 }),
       L('+21 de daño', { damage: 21 }),
       L('+10 % de velocidad', { speed: 15 }),
-      L('Un bacalao más', { amount: 1 }),
+      L('Un pez más', { amount: 1 }),
       L('+20 % de velocidad', { speed: 30 }),
     ],
   },
 ];
 
 /**
- * Formas del Bacalao Cambiante. Solo la primera (`tuna1`, en `WEAPONS`) se ofrece al subir
+ * Formas del Pez Cambiante. Solo la primera (`tuna1`, en `WEAPONS`) se ofrece al subir
  * de nivel; cada evolución (sin pasiva) deja elegir una forma ya desbloqueada o la siguiente, que hereda las mejoras
  * de nivel de todas las anteriores. A partir de la sexta evolución se puede elegir el Milagro (todas a la vez).
  */
@@ -501,8 +501,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   WEAPONS.find((w) => w.id === 'tuna1')!,
   {
     id: 'tuna2',
-    name: 'Remolino de Bacalao',
-    description: 'Forma de duración: un remolino con un bacalao dentro que persigue a los enemigos.',
+    name: 'Remolino de Peces',
+    description: 'Forma de duración: un remolino con un pez dentro que persigue a los enemigos.',
     attack: 'Remolino',
     icon: 'w_tuna2',
     interval: 0.25,
@@ -517,8 +517,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna3',
-    name: 'Bacalao Saltarín',
-    description: 'Forma de velocidad de ataque: bacalaos que saltan desde abajo y rebotan en los bordes dejando burbujas.',
+    name: 'Pez Saltarín',
+    description: 'Forma de velocidad de ataque: peces que saltan desde abajo y rebotan en los bordes dejando burbujas.',
     attack: 'Salto con rebotes',
     icon: 'w_tuna3',
     interval: 0.1,
@@ -533,24 +533,24 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna4',
-    name: 'Lluvia de Bacalaos',
-    description: 'Forma de cantidad: bacalaos que llueven en diagonal y dejan charcos de burbujas.',
+    name: 'Lluvia de Peces',
+    description: 'Forma de cantidad: peces que llueven en diagonal y dejan charcos de burbujas.',
     attack: 'Lluvia',
     icon: 'w_tuna4',
     interval: 0.1,
     base: s({ damage: 16, cooldown: 3, amount: 2, area: 16, duration: 1.75, knockback: 10 }),
     levels: [
-      L('Un bacalao más', { amount: 1 }),
+      L('Un pez más', { amount: 1 }),
       L('+16 de daño', { damage: 16 }),
-      L('Un bacalao más', { amount: 1 }),
+      L('Un pez más', { amount: 1 }),
       L('+10 % de área', { area: 1.6 }),
-      L('Dos bacalaos más', { amount: 2 }),
+      L('Dos peces más', { amount: 2 }),
     ],
   },
   {
     id: 'tuna5',
-    name: 'Bacalao Colosal',
-    description: 'Forma de área: un bacalao gigante cae dando una voltereta y deja un gran charco.',
+    name: 'Pez Colosal',
+    description: 'Forma de área: un pez gigante cae dando una voltereta y deja un gran charco.',
     attack: 'Golpe de área',
     icon: 'w_tuna5',
     base: s({ damage: 24, cooldown: 3, area: 40, duration: 1.75, knockback: 10 }),
@@ -564,8 +564,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna6',
-    name: 'Bacalao Insuperable',
-    description: 'Forma de daño: bacalaos dorados que cruzan la pantalla en horizontal arrollándolo todo.',
+    name: 'Pez Dorado',
+    description: 'Forma de daño: peces dorados que cruzan la pantalla en horizontal arrollándolo todo.',
     attack: 'Embestida horizontal',
     icon: 'w_tuna6',
     interval: 0.25,
@@ -586,8 +586,8 @@ export const TUNA_IDS = TUNA_FORMS.map((f) => f.id);
 const TUNA_EXTRAS: WeaponDef[] = [
   {
     id: 'miracle',
-    name: 'Banco de Bacalaos',
-    description: 'Todas las formas de bacalao usadas en la partida atacan a la vez y se reparten sus mejoras.',
+    name: 'Banco de Peces',
+    description: 'Todas las formas de pez usadas en la partida atacan a la vez y se reparten sus mejoras.',
     attack: 'Todas las formas',
     icon: 'w_miracle',
     base: s({ cooldown: 1, knockback: 20 }),

@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Ráfaga del Brisa Errante (turquesa, ondulante, con remolinos en el frente) y de la Danza del Vendaval (carmesí y rosa, vetas
+ * Ráfaga del Viento Cortante (turquesa, ondulante, con remolinos en el frente) y de la Danza del Vendaval (carmesí y rosa, vetas
  * rectas), mirando a la derecha con el origen en el jugador: una masa de aire en abanico surcada por vetas finas que
  * corren hacia delante. El frente no se corta: se deshace en motas dispersas. Función pura de `u` (0–1).
  */
@@ -26,7 +26,7 @@ export function drawGust(p: Painter, u: number, o: GustOptions) {
   p.fade = Math.pow(1 - u, 0.6);
   p.shade(0, -E, E, E, (x, y, out) => {
     if (x < 0 || x > front + 6) return;
-    // Brisa Errante: el aire ondula en remolinos; el Vendaval corre recto.
+    // Viento Cortante: el aire ondula en remolinos; el Vendaval corre recto.
     const yy = sacred ? y + Math.sin(x * 0.13 - u * 9) * (2 + x * 0.05) : y;
     const spread = (sacred ? 0.2 : 0.15) * R + x * (sacred ? 0.75 : 0.6);
     const q = Math.abs(yy) / spread;
@@ -39,7 +39,7 @@ export function drawGust(p: Painter, u: number, o: GustOptions) {
     const v = noise2(x * (sacred ? 0.03 : 0.045) - u * 5, yy * (sacred ? 0.4 : 0.55), o.seed);
     const k = Math.pow(clamp((v - (sacred ? 0.28 : 0.45)) * (sacred ? 4 : 3)), sacred ? 0.8 : 1.2) * (1 - q * q) * (0.35 + 0.65 * Math.min(1, f));
     if (k < 0.12) {
-      // Brisa Errante: velo de aire entre las vetas, para que se lea como una masa y no como puntos.
+      // Viento Cortante: velo de aire entre las vetas, para que se lea como una masa y no como puntos.
       if (sacred) {
         out.c = body;
         out.a = 0.5 * (1 - q) * (0.4 + 0.6 * Math.min(1, f));
@@ -55,7 +55,7 @@ export function drawGust(p: Painter, u: number, o: GustOptions) {
     const y = (rand(o.seed, i, 2) - 0.5) * (0.4 * R + front * s);
     p.dot(Math.min(R + 4, front * (0.6 + 0.5 * s)), y, i % 3 ? streak : edge, 0.8 * (1 - s));
   }
-  // Brisa Errante: dos remolinos pequeños que se enroscan en el frente.
+  // Viento Cortante: dos remolinos pequeños que se enroscan en el frente.
   if (sacred) {
     for (const side of [-1, 1]) {
       const cx = front * 0.92;

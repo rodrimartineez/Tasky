@@ -1,5 +1,5 @@
 /**
- * Arsenal: iconos 16×16 de las armas finales/evolucionadas (victoria, sol, hechizos, rayos, bacalaos...)
+ * Arsenal: iconos 16×16 de las armas finales/evolucionadas (victoria, sol, hechizos, rayos, peces...)
  * y sus proyectiles/efectos (x_*). Arte original en texto; cada carácter es una clave de PALETTE ('.' = transparente).
  */
 export const ART: Record<string, string[]> = {

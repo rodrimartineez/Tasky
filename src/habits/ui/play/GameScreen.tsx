@@ -47,7 +47,7 @@ function Slots({
       {Array.from({ length: total }, (_, i) => {
         const item = items[i];
         const def = item && defs.get(item.id);
-        // Las formas del bacalao (salvo la primera) son evoluciones del Bacalao Exprés.
+        // Las formas del pez (salvo la primera) son evoluciones del Pez Veloz.
         const evolvedItem = !!def && (!!def.evolvedFrom || (TUNA_IDS.includes(item.id) && item.id !== 'tuna1'));
         // Sobremejora: muestra el nivel; el hueco brilla con el color de su tramo (las evoluciones conservan su marco).
         const extra = !passive && item ? overLevels(item.id, item.level) : 0;
@@ -503,7 +503,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
           <div className={styles.panel} role="dialog" aria-label="Subida de nivel">
             {choices.some((c) => c.kind === 'form') ? (
               <>
-                <h2 className={styles.title}>¡El bacalao evoluciona!</h2>
+                <h2 className={styles.title}>¡El pez evoluciona!</h2>
                 <p className={styles.subtitle}>Elige su nueva forma: hereda las mejoras de las anteriores</p>
               </>
             ) : (

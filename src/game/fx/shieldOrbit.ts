@@ -4,8 +4,8 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Escudo del Corona de Olivo y del Manto Escarlata, con el origen en el jugador: una carga por hueco orbitando (las vacías, tenues;
- * la próxima brilla al recuperarse) y una burbuja con el borde animado mientras quede alguna carga. Corona de Olivo: brotes con
+ * Escudo del Laurel y del Manto Escarlata, con el origen en el jugador: una carga por hueco orbitando (las vacías, tenues;
+ * la próxima brilla al recuperarse) y una burbuja con el borde animado mientras quede alguna carga. Laurel: brotes con
  * dos hojas y burbuja de trazos que giran con un destello. Sudario: cristales rojos con púas y burbuja de espinas que
  * late. Función pura de `time` (s).
  */

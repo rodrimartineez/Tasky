@@ -286,7 +286,7 @@ export interface RunConfig {
   difficultyScale?: number;
   /** Jefe de ciclo de esta partida (niveles múltiplos de 7) y vuelta de la rotación (0 = primera). */
   cycleBoss?: { id: string; round: number };
-  /** Rasgo del Oráculo: cada carga del Corona de Olivo que se rompe estalla en luz (sim/core.ts `SHIELD_BURST`). */
+  /** Rasgo del Oráculo: cada carga del Laurel que se rompe estalla en luz (sim/core.ts `SHIELD_BURST`). */
   shieldBurst?: boolean;
   /** Arcanas y arcanas oscuras elegidas (hasta dos): sus efectos van en `stats` o los aplica sim/arcana.ts. */
   arcana?: string[];
@@ -309,16 +309,16 @@ export interface WeaponState {
   timer: number;
   /** Daño total causado en la partida (resumen final). */
   dealt: number;
-  /** Contador propio de algunas armas (Corona de Olivo: bajas hacia la próxima carga; Espada: tajos del combo; Aguijones: aguijones sembrados). */
+  /** Contador propio de algunas armas (Laurel: bajas hacia la próxima carga; Espada: tajos del combo; Aguijones: aguijones sembrados). */
   step?: number;
   /** Ráfaga en curso: proyectiles que faltan y segundos hasta el siguiente. */
   burst?: number;
   burstT?: number;
-  /** Hoja Triunfal: segundo del último contraataque. */
+  /** Espada Triunfal: segundo del último contraataque. */
   comboT?: number;
-  /** Corona de Olivo: bajas ya contadas para recuperar cargas (`step` = las acumuladas desde la última carga). */
+  /** Laurel: bajas ya contadas para recuperar cargas (`step` = las acumuladas desde la última carga). */
   seen?: number;
-  /** Bacalao Cambiante: mejoras de nivel heredadas de las formas anteriores, evoluciones hechas y formas usadas. */
+  /** Pez Cambiante: mejoras de nivel heredadas de las formas anteriores, evoluciones hechas y formas usadas. */
   carry?: Partial<WeaponStats>;
   evos?: number;
   forms?: string[];
@@ -351,9 +351,9 @@ export interface Player {
   /** Hijo de la fortuna: bajas con fuego sin canjear y escalones ya ganados. */
   heirKills?: number;
   heirSteps?: number;
-  /** Cargas del escudo (Corona de Olivo): cada una absorbe un golpe entero. */
+  /** Cargas del escudo (Laurel): cada una absorbe un golpe entero. */
   shield?: number;
-  /** Segundos seguidos en movimiento (Brisa Errante). */
+  /** Segundos seguidos en movimiento (Viento Cortante). */
   moveTime?: number;
   /** Curación de las armas que aún puede aplicarse este segundo (tope por segundo, como el robo de vida). */
   healPool?: number;
@@ -445,7 +445,7 @@ export type ProjKind =
   | 'orbit'
   | 'bomb'
   | 'enemyShot'
-  /** Flagelo y tajos: daño instantáneo en un sector; el proyectil es solo el destello. */
+  /** Látigo y tajos: daño instantáneo en un sector; el proyectil es solo el destello. */
   | 'slash'
   /** Cae del cielo (o en diagonal) y, al llegar, estalla o deja un charco. */
   | 'meteor'
@@ -461,7 +461,7 @@ export type ProjKind =
   | 'ray'
   /** Llamarada que avanza, crece y se apaga. */
   | 'flare'
-  /** Bacalao que salta desde abajo, rebota en los lados y luego se queda junto al jugador. */
+  /** Pez que salta desde abajo, rebota en los lados y luego se queda junto al jugador. */
   | 'leap'
   /** Ánima (Almas en Pena) que posee a un enemigo y salta de uno a otro, o espectro aliado de la Legión de Ánimas. */
   | 'wisp'
@@ -513,7 +513,7 @@ export interface Projectile {
   bounces?: number;
   /** Color del haz (rayos) o del charco. */
   color?: number;
-  /** Al golpear o al caer deja un charco de este radio (formas del bacalao). */
+  /** Al golpear o al caer deja un charco de este radio (formas del pez). */
   splash?: number;
   /** Disparo enemigo que los ataques del jugador pueden destruir (flechas y espinas de enemigos normales). */
   soft?: boolean;
@@ -582,7 +582,7 @@ export interface Hazard {
 export type PickKind = 'passive' | 'weapon' | 'evolution';
 
 export interface UpgradeChoice {
-  /** `form`: forma del Bacalao Cambiante que se elige tras su evolución. */
+  /** `form`: forma del Pez Cambiante que se elige tras su evolución. */
   kind: 'weapon' | 'passive' | 'gold' | 'heal' | 'evolution' | 'purge' | 'form';
   id: string;
   name: string;
@@ -617,7 +617,7 @@ export interface World {
   gold: number;
   /** Subidas de nivel pendientes de elegir. */
   pendingLevels: number;
-  /** Evoluciones del Bacalao Cambiante pendientes de elegir forma (índice del arma en `player.weapons`). */
+  /** Evoluciones del Pez Cambiante pendientes de elegir forma (índice del arma en `player.weapons`). */
   pendingForms?: number[];
   choices: UpgradeChoice[];
   /** Últimas mejoras concedidas por un cofre (la interfaz las muestra y las vacía). */

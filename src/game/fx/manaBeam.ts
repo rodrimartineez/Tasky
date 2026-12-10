@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Columna de la Coro Arcano y el Himno Estelar, con el origen en su centro: un hilo de luz que ondula y se afila en
+ * Columna de la Haz de Maná y el Himno Estelar, con el origen en su centro: un hilo de luz que ondula y se afila en
  * los extremos, cintas que se enroscan a su alrededor, un halo tenue, destellos en cruz que suben y, en la evolución
  * (dorada), una tercera cinta y más destellos. Ligera y calada: nada de bloque macizo. Función pura de `time` (s).
  */

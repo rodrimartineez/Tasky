@@ -659,7 +659,7 @@ export function chooseUpgrade(w: World, index: number) {
   continueLevelUps(w);
 }
 
-/** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del bacalao). */
+/** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del pez). */
 export function skipUpgrade(w: World) {
   if (w.phase !== 'levelup' || w.choices.some((c) => c.kind === 'form')) return;
   if (w.choices.some((c) => c.bonus)) {
@@ -681,7 +681,7 @@ const graceAfterChoice = (w: World) => void (w.player.hurtTimer = Math.max(w.pla
 
 /** Tras elegir: más subidas pendientes o vuelta a la partida. */
 function continueLevelUps(w: World) {
-  // Primero, la forma del bacalao que acaba de evolucionar.
+  // Primero, la forma del pez que acaba de evolucionar.
   if ((w.pendingForms?.length ?? 0) > 0) {
     w.phase = 'levelup';
     w.choices = formChoices(w, w.pendingForms![0]);

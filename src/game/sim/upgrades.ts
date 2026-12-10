@@ -19,7 +19,7 @@ export const WEAPON_LEVEL_CAP = 999;
 /**
  * Sobremejoras (niveles por encima del máximo). Cada par arma + evolución tiene 2 o 3 mejoras propias (`OVER_TRACKS`)
  * que se turnan nivel a nivel (la 1.ª, la 2.ª, la 3.ª, la 1.ª…): así cada arma mejora en lo que le es propio (el Agua
- * Bendita en área, daño y recarga; el Corona de Olivo en recarga, protección y cargas…). `OVERLEVEL` es lo que suma cada vez que
+ * Bendita en área, daño y recarga; el Laurel en recarga, protección y cargas…). `OVERLEVEL` es lo que suma cada vez que
  * se aplica una de ellas. El render lo refleja con `overTier`: el arma brilla y crece por tramos.
  */
 export type OverKind = 'damage' | 'area' | 'haste' | 'speed' | 'duration' | 'knockback' | 'amount' | 'pierce' | 'length';
@@ -70,7 +70,7 @@ export const overLevels = (id: string, level: number) => Math.max(0, Math.min(le
 export const overTier = (extra: number) => (extra >= 25 ? 3 : extra >= 10 ? 2 : extra >= 1 ? 1 : 0);
 export const OVER_TIER_COLORS = [0xffffff, 0xffc93d, 0x7fe3ff, 0xff7ac3];
 
-/** Estadísticas de un arma en cualquier nivel (1–999), con las mejoras heredadas (`carry`, Bacalao Cambiante). */
+/** Estadísticas de un arma en cualquier nivel (1–999), con las mejoras heredadas (`carry`, Pez Cambiante). */
 export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponStats>) {
   const max = maxLevelOf(def.id);
   const stats = weaponStatsAt(def, Math.min(level, max));
@@ -142,7 +142,7 @@ function overlevelText(id: string, level: number): string {
 export function newWeapon(id: string): WeaponState {
   const def = WEAPON_BY_ID.get(id);
   if (!def) throw new Error(`Arma desconocida: ${id}`);
-  // Las armas de recarga muy larga (Runa del Vacío) no se gastan nada más cogerlas, con la pantalla vacía.
+  // Las armas de recarga muy larga (Pentáculo) no se gastan nada más cogerlas, con la pantalla vacía.
   const level = def.evolvedFrom ? maxLevelOf(def.evolvedFrom) : 1;
   return { id, level, stats: statsAt(def, level), timer: def.base.cooldown >= 20 ? 5 : 0.5, dealt: 0 };
 }
@@ -184,13 +184,13 @@ function recipeMet(w: World, evo: EvolutionDef, assume?: { id: string; level: nu
 
 const isTuna = (id: string) => TUNA_IDS.includes(id);
 
-/** Evolución del Bacalao Cambiante: sin pasiva, al máximo de su forma; luego se elige la forma nueva. */
-const TUNA_EVOLUTION = { def: { id: 'penshin', name: 'Bacalao Cambiante', icon: 'w_penshin' } };
+/** Evolución del Pez Cambiante: sin pasiva, al máximo de su forma; luego se elige la forma nueva. */
+const TUNA_EVOLUTION = { def: { id: 'penshin', name: 'Pez Cambiante', icon: 'w_penshin' } };
 type Evolution = EvolutionDef | typeof TUNA_EVOLUTION;
 
 /**
  * Evolución que el arma tiene lista: nivel máximo y todo lo que pide su receta, sin haber evolucionado ya (un regalo
- * solo se da una vez). Las formas del Bacalao Cambiante, sin receta.
+ * solo se da una vez). Las formas del Pez Cambiante, sin receta.
  */
 export function evolutionReady(w: World, ws: WeaponState): Evolution | null {
   if (ws.level < maxLevelOf(ws.id)) return null;
@@ -200,7 +200,7 @@ export function evolutionReady(w: World, ws: WeaponState): Evolution | null {
   return recipeMet(w, evo) ? evo : null;
 }
 
-/** Suma de las mejoras de nivel que lleva un arma, incluidas las heredadas (las hereda la siguiente forma del bacalao). */
+/** Suma de las mejoras de nivel que lleva un arma, incluidas las heredadas (las hereda la siguiente forma del pez). */
 function levelMods(ws: WeaponState): Partial<WeaponStats> {
   const out: Partial<WeaponStats> = { ...ws.carry };
   for (const lvl of WEAPON_BY_ID.get(ws.id)!.levels.slice(0, ws.level - 1))
@@ -213,7 +213,7 @@ function levelMods(ws: WeaponState): Partial<WeaponStats> {
 
 /**
  * Evoluciona el arma en su mismo hueco (conserva el daño acumulado para el resumen) y devuelve lo que se muestra.
- * En una fusión, la otra arma desaparece y deja libre su hueco. El bacalao deja
+ * En una fusión, la otra arma desaparece y deja libre su hueco. El pez deja
  * pendiente la elección de forma (sim/world.ts la muestra como una pantalla de mejora).
  */
 function evolve(w: World, ws: WeaponState, evo: Evolution): UpgradeChoice {
@@ -228,7 +228,7 @@ function evolve(w: World, ws: WeaponState, evo: Evolution): UpgradeChoice {
     ws.evos = (ws.evos ?? 0) + 1;
     ws.forms = [...new Set([...(ws.forms ?? []), ws.id])];
     (w.pendingForms ??= []).push(p.weapons.indexOf(ws));
-    return { kind: 'evolution', id: evo.def.id, name: evo.def.name, icon: evo.def.icon, level: ws.level, text: 'Elige la nueva forma del bacalao' };
+    return { kind: 'evolution', id: evo.def.id, name: evo.def.name, icon: evo.def.icon, level: ws.level, text: 'Elige la nueva forma del pez' };
   }
   const next = newWeapon(evo.def.id);
   next.level = ws.level;
@@ -272,7 +272,7 @@ function canAddWeapon(w: World, def: WeaponDef): boolean {
   const p = w.player;
   // Una evolución ocupa el lugar de su arma base (y de la otra de una fusión), que no vuelve a ofrecerse como nueva.
   const evolvedId = EVOLUTION_BY_WEAPON.get(def.id)?.def.id;
-  // El bacalao, solo una vez (en cualquiera de sus formas).
+  // El pez, solo una vez (en cualquiera de sus formas).
   const tunaOwned = isTuna(def.id) && p.weapons.some((x) => isTuna(x.id) || x.id === 'miracle');
   return !tunaOwned && !p.weapons.some((x) => x.id === def.id || x.id === evolvedId) && !(p.banished ?? []).includes(def.id);
 }
@@ -364,7 +364,7 @@ export function rollChoices(w: World): UpgradeChoice[] {
   return choices;
 }
 
-/** La pantalla de mejora es la elección de forma del bacalao (sin repetir ni descartar). */
+/** La pantalla de mejora es la elección de forma del pez (sin repetir ni descartar). */
 export const choosingForm = (w: World) => w.choices.some((c) => c.kind === 'form');
 
 /** Repite las opciones de la subida de nivel (gasta una repetición). Devuelve si se pudo. */
@@ -388,7 +388,7 @@ export function banishChoice(w: World, index: number): boolean {
 }
 
 /**
- * Formas que se pueden elegir tras una evolución del bacalao: cada evolución desbloquea la siguiente (en orden, sin
+ * Formas que se pueden elegir tras una evolución del pez: cada evolución desbloquea la siguiente (en orden, sin
  * saltarse ninguna) y las ya desbloqueadas se pueden repetir. Desde la sexta, también el Milagro.
  */
 export function formChoices(w: World, index: number): UpgradeChoice[] {
@@ -400,7 +400,7 @@ export function formChoices(w: World, index: number): UpgradeChoice[] {
   });
 }
 
-/** Cambia el bacalao a la forma elegida: nivel 1, con las mejoras heredadas de todas las anteriores. */
+/** Cambia el pez a la forma elegida: nivel 1, con las mejoras heredadas de todas las anteriores. */
 export function applyForm(w: World, index: number, id: string) {
   const p = w.player;
   const old = p.weapons[index];

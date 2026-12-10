@@ -14,7 +14,7 @@ export interface CharacterDef {
   weapon: string;
   /** Armas adicionales con las que empieza (solo los legendarios). */
   bonusWeapons?: string[];
-  /** Cada carga del Corona de Olivo que se rompe estalla en luz y daña alrededor (Oráculo). */
+  /** Cada carga del Laurel que se rompe estalla en luz y daña alrededor (Oráculo). */
   shieldBurst?: boolean;
   /** Si existe, al empezar la partida se eligen `count` armas (o evoluciones) iniciales en lugar de `weapon`/`bonusWeapons`. */
   pickStart?: { count: number; from: 'weapons' | 'evolutions' };
@@ -132,9 +132,9 @@ export const CHARACTERS: CharacterDef[] = [
     sprite: 'c_oracle',
     price: 15_000,
     weapon: 'laurel',
-    // El Corona de Olivo solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
+    // El Laurel solo protege: sus cargas, al romperse, estallan en luz (es su forma de abatir enemigos).
     shieldBurst: true,
-    trait: 'Las cargas del Corona de Olivo estallan en luz al romperse. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
+    trait: 'Las cargas del Laurel estallan en luz al romperse. Regenera +0,3 de vida por segundo y +20 % de vida, pero es un 10 % más lento.',
     apply: (s) => {
       s.regen += 0.3;
       s.maxHp *= 1.2;
@@ -245,7 +245,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
   {
     id: 'occultist',
-    name: 'Diablillo del Runa del Vacío',
+    name: 'Diablillo del Pentáculo',
     sprite: 'c_occultist',
     price: 150_000,
     weapon: 'pentagram',
@@ -391,7 +391,7 @@ export const CHARACTERS: CharacterDef[] = [
     legendary: true,
     weapon: 'storm',
     bonusWeapons: ['phaser', 'ember', 'spark'],
-    trait: 'Empieza con cuatro armas: Sello del Trueno, Láser Pulsante, Incienso y Báculo Arcano. +50 % de oro y +20 % de velocidad de ataque.',
+    trait: 'Empieza con cuatro armas: Anillo de Rayos, Láser Pulsante, Aura y Varita Arcana. +50 % de oro y +20 % de velocidad de ataque.',
     apply: (s) => {
       s.greed *= 1.5;
       s.cooldown *= 0.8;

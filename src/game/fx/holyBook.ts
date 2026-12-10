@@ -4,13 +4,13 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Aura de los libros de la Grimorio Orbital (dorada) y de los Grimorio Eclipsado (violeta, con runas extra), con el origen en el
+ * Aura de los libros de la Biblia Sagrada (dorada) y de los Biblia Profana (violeta, con runas extra), con el origen en el
  * libro: halo, anillo de runas que gira, motas de luz que suben y destellos. `phase` (0–1) es un ciclo completo.
  */
 
 export interface HolyBookOptions {
   color: number;
-  /** Grimorio Eclipsado: segundo anillo de runas girando al revés y más motas. */
+  /** Biblia Profana: segundo anillo de runas girando al revés y más motas. */
   rite: boolean;
 }
 

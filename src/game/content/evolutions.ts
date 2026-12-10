@@ -7,7 +7,7 @@ import type { WeaponDef, WeaponStats } from '../sim/types';
  * tiene más niveles. Recetas:
  * - `passives`: pasivas necesarias; a cualquier nivel salvo con `maxed` (al máximo) o `level` (a ese nivel).
  * - `union`: segunda arma (o evolución), también al máximo, que se fusiona con la primera (libera su hueco).
- * El Bacalao Cambiante evoluciona aparte (sin pasiva, eligiendo forma: sim/upgrades.ts).
+ * El Pez Cambiante evoluciona aparte (sin pasiva, eligiendo forma: sim/upgrades.ts).
  * No importa de `weapons.ts` (que sí las importa a ellas) para evitar un ciclo.
  */
 export interface EvolutionDef {
@@ -48,13 +48,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'whip',
     'oakheart',
-    { id: 'galewhip', name: 'Flagelo Carmesí', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
+    { id: 'galewhip', name: 'Látigo Carmesí', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
     { damage: 184, cooldown: 0.9, amount: 2, area: 100, duration: 0.25, knockback: 50 },
   ),
   evolution(
     'spark',
     'hourglass',
-    { id: 'constellation', name: 'Báculo Celeste', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
+    { id: 'constellation', name: 'Varita Celeste', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
     { damage: 38, cooldown: 1.8, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 15 },
   ),
   evolution(
@@ -101,7 +101,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'orbs',
     'candle',
-    { id: 'eclipse', name: 'Grimorio Eclipsado', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
+    { id: 'eclipse', name: 'Biblia Profana', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
     { damage: 129, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
   ),
   evolution(
@@ -120,7 +120,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ember',
     'herb',
-    { id: 'pyre', name: 'Pira Sagrada', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
+    { id: 'pyre', name: 'Aura Devoradora', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
     { damage: 91, cooldown: 0.7, area: 90, knockback: 18 },
   ),
   evolution(

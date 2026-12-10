@@ -350,13 +350,13 @@ export const HOOKS: {
   kill?: (w: World, weapon: number) => void;
   /** Muere un enemigo en llamas (Círculo Infernal). */
   burnt?: (w: World, e: Enemy) => void;
-  /** Se rompe una carga del escudo del arma de ese índice (Corona de Olivo, Sudario). */
+  /** Se rompe una carga del escudo del arma de ese índice (Laurel, Sudario). */
   shieldBreak?: (w: World, weapon: number) => void;
   /** Probabilidad de crítico extra del arma en su estado actual. */
   crit?: (w: World, weapon: number) => number;
 } = {};
 
-/** Cura de las armas (Flagelo Carmesí, Pira Sagrada…): con tope por segundo, como el robo de vida. */
+/** Cura de las armas (Látigo Carmesí, Aura Devoradora…): con tope por segundo, como el robo de vida. */
 export function healPlayer(w: World, amount: number) {
   const p = w.player;
   const healed = Math.min(amount, p.healPool ?? 0);
@@ -437,7 +437,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
 }
 
 /**
- * Estallido del Oráculo al romperse una carga del Corona de Olivo: daño (× daño del personaje y +`perLevel` por nivel del Corona de Olivo),
+ * Estallido del Oráculo al romperse una carga del Laurel: daño (× daño del personaje y +`perLevel` por nivel del Laurel),
  * radio (× área) y empuje. Sin él, el Oráculo no tendría con qué abatir enemigos.
  */
 export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback: 90 };
@@ -446,7 +446,7 @@ export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback:
 const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1, might: 0.08 };
 
 /**
- * Golpe al jugador. El Corona de Olivo (y el Sudario) gastan una carga en vez de recibir el daño; el Sudario además limita el
+ * Golpe al jugador. El Laurel (y el Sudario) gastan una carga en vez de recibir el daño; el Sudario además limita el
  * daño y, con cada carga gastada, estalla devolviéndolo.
  */
 export function hurtPlayer(w: World, amount: number) {

@@ -64,7 +64,7 @@ const AMBIENT_COUNT = 28;
 const SHADE_SIZE = 256;
 /** Opacidad de las capas de armas y efectos. */
 const EFFECTS_ALPHA = 0.82;
-/** Lado (px) de las texturas de degradado del Incienso. */
+/** Lado (px) de las texturas de degradado del Aura. */
 const GLOW_SIZE = 256;
 const SHADE_CLEAR = 52;
 
@@ -268,7 +268,7 @@ export class Renderer {
   private zones: { x: number; y: number; r: number }[] = [];
 
   /**
-   * Opacidad de un círculo grande de arma (charcos del Frasco Sagrado y el Marea Sagrada, vórtices de la Singularidad y el
+   * Opacidad de un círculo grande de arma (charcos del Agua Bendita y la Marea Sagrada, vórtices de la Singularidad y el
    * Horizonte de Sucesos): baja si tapa a un jefe o la zona de uno de sus ataques, para que se lea dónde está y dónde va a
    * golpear. Lejos de ellos el efecto queda igual.
    */
@@ -423,7 +423,7 @@ export class Renderer {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, SHADE_SIZE, SHADE_SIZE);
     this.shadeHole = new Sprite(Texture.from(canvas));
-    // Incienso: halo y onda suaves (degradados con filtrado lineal, sin pixelar), blancos para teñirlos con el color del arma.
+    // Aura: halo y onda suaves (degradados con filtrado lineal, sin pixelar), blancos para teñirlos con el color del arma.
     this.garlicHalo = this.radialTexture([[0, 0.1], [0.55, 0.13], [0.8, 0.24], [0.93, 0.5], [0.975, 0.32], [1, 0]]);
     this.garlicRipple = this.radialTexture([[0.7, 0], [0.9, 0.45], [0.97, 0.7], [1, 0]]);
     this.shadeHole.anchor.set(0.5);
@@ -604,7 +604,7 @@ export class Renderer {
   }
 
   /** Añade una partícula si cabe (tope según la calidad). */
-  /** Tramo recto entre dos puntos con la textura de un píxel (líneas continuas: flagelo, manecillas). */
+  /** Tramo recto entre dos puntos con la textura de un píxel (líneas continuas: látigo, manecillas). */
   private segment(pool: Pool, x1: number, y1: number, x2: number, y2: number, width: number, tint: number, alpha: number, add = false) {
     const seg = pool.next(this.tex('px'));
     seg.position.set((x1 + x2) / 2, (y1 + y2) / 2);
@@ -716,7 +716,7 @@ export class Renderer {
   }
 
   /**
-   * Libro de Grimorio Eclipsado: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
+   * Libro de Biblia Profana: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
    * suelo por el que se lanzan y chispas sagradas.
    */
   private drawRiteBook(pool: Pool, shot: Projectile) {
@@ -800,7 +800,7 @@ export class Renderer {
   }
 
   /**
-   * Hoja Triunfal. Tres lecturas distintas: el tajo de combo (media luna que barre en dos filos, de acero blanco
+   * Espada Triunfal. Tres lecturas distintas: el tajo de combo (media luna que barre en dos filos, de acero blanco
    * a oro según avanza el combo, con estrella de impacto y chispas), el contraataque (seis cuchillas radiales azul hielo
    * con onda expansiva, `orbitR` < 0) y el remate (una columna de luz dorada que cae del cielo, `x_finisher`).
    */
@@ -871,7 +871,7 @@ export class Renderer {
   }
 
   /**
-   * Brisa Errante: media luna turquesa que barre rápida, con rachas de viento que salen disparadas por delante y un
+   * Viento Cortante: media luna turquesa que barre rápida, con rachas de viento que salen disparadas por delante y un
    * filo cian; el Vendaval la vuelve carmesí y rosa.
    */
   private drawGust(pool: Pool, shot: Projectile, s: Sprite, t: number, crimson: boolean) {
@@ -1289,7 +1289,7 @@ export class Renderer {
       hero.scale.set(hero.scale.x * (1 + 0.25 * Math.sin(t * Math.PI)), 1 + 0.25 * Math.sin(t * Math.PI));
       hero.tint = Math.floor(this.clock * 24) % 2 === 0 ? 0xffffff : 0xffe08a;
     }
-    // Escudo del Corona de Olivo: una hoja por carga que orbita (las vacías, tenues; la próxima brilla al acercarse a recuperarse) y una burbuja
+    // Escudo del Laurel: una hoja por carga que orbita (las vacías, tenues; la próxima brilla al acercarse a recuperarse) y una burbuja
     // mientras quede alguna; con el Manto Escarlata, espinas rojas.
     const shield = p.shield ?? 0;
     const shieldWeapon = p.weapons.find((x) => x.id === 'thornmail' || x.id === 'laurel');
@@ -1712,7 +1712,7 @@ export class Renderer {
         return;
       }
       case 'meteor': {
-        // Cae del cielo: sombra en el suelo que se concreta al caer y el bacalao dando vueltas con su estela.
+        // Cae del cielo: sombra en el suelo que se concreta al caer y el pez dando vueltas con su estela.
         const t = 1 - Math.max(0, shot.life) / shot.total;
         const shadow = pool.next(this.tex('disc'));
         shadow.position.set(shot.tx, shot.ty);
@@ -1889,7 +1889,7 @@ export class Renderer {
         return;
       }
       case 'critter': {
-        // Remolino: gira deformándose, con polvo en la base y un bacalao dando vueltas dentro.
+        // Remolino: gira deformándose, con polvo en la base y un pez dando vueltas dentro.
         const base = pool.next(this.tex('disc'));
         base.position.set(shot.x, shot.y + 7);
         base.scale.set(9 / CIRCLE_RADIUS, 3 / CIRCLE_RADIUS);
@@ -1997,7 +1997,7 @@ export class Renderer {
         return;
       }
       case 'leap': {
-        // Bacalao saltarín: gira en el aire, se mece junto al jugador y suelta burbujas.
+        // Pez saltarín: gira en el aire, se mece junto al jugador y suelta burbujas.
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         s.rotation = shot.total === 0 ? Math.atan2(shot.vy, shot.vx || 0.001) : Math.sin(this.clock * 6) * 0.3;
@@ -2429,7 +2429,7 @@ export class Renderer {
   }
 
   /**
-   * Incienso / Pira Sagrada: halo translúcido y suave (degradado, no pixelado) que respira, con un borde más claro y ondas
+   * Aura / Aura Devoradora: halo translúcido y suave (degradado, no pixelado) que respira, con un borde más claro y ondas
    * que salen del centro. La evolución es más intensa, brilla en aditivo y lanza dos ondas desfasadas.
    */
   private drawGarlicAura(x: number, y: number, radius: number, color: number, evolved: boolean) {
@@ -2461,7 +2461,7 @@ export class Renderer {
   }
 
   /**
-   * Coro Arcano / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
+   * Haz de Maná / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
    * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {

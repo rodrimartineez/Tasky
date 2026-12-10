@@ -50,6 +50,6 @@ describe('catálogo', () => {
     expect(ids('eternal')).toEqual(['silverring', 'goldring']);
     expect(ids('legion')).toEqual(['tiramisu']);
     expect(ids('galedance')).toEqual(['galewhip']);
-    expect(recipeText(EVOLUTIONS.find((e) => e.def.id === 'galedance')!, 'vento')).toBe('Flagelo Carmesí');
+    expect(recipeText(EVOLUTIONS.find((e) => e.def.id === 'galedance')!, 'vento')).toBe('Látigo Carmesí');
   });
 });
