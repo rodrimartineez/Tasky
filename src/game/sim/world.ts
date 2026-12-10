@@ -582,7 +582,7 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   if ((w.pendingForms?.length ?? 0) > 0 || w.pendingLevels > 0) continueLevelUps(w);
 }
 
-/** Heredero del destino: bajas con fuego necesarias por escalón y escalones máximos. */
+/** Hijo de la fortuna: bajas con fuego necesarias por escalón y escalones máximos. */
 const HEIR = { kills: 25, steps: 60 };
 
 HOOKS.kill = (w, weapon) => {
@@ -611,7 +611,7 @@ function revive(w: World) {
   p.hurtTimer = REVIVE_GRACE;
   p.reviveTimer = REVIVE_GRACE;
   w.reviveFreeze = REVIVE_FREEZE;
-  // Con la segunda (última) resurrección del Tiramisú, la pasiva se agota y libera su hueco; las evoluciones ya logradas se conservan.
+  // Con la segunda (última) resurrección del Pastel de Miel, la pasiva se agota y libera su hueco; las evoluciones ya logradas se conservan.
   const tiramisu = PASSIVE_BY_ID.get('tiramisu');
   if (tiramisu && p.passives.some((x) => x.id === 'tiramisu') && p.revivalsUsed >= (w.config.stats.revival ?? 0) + tiramisu.maxLevel) {
     p.passives = p.passives.filter((x) => x.id !== 'tiramisu');
@@ -659,7 +659,7 @@ export function chooseUpgrade(w: World, index: number) {
   continueLevelUps(w);
 }
 
-/** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del atún). */
+/** Salta la subida de nivel sin elegir mejora (nunca en la elección de forma del bacalao). */
 export function skipUpgrade(w: World) {
   if (w.phase !== 'levelup' || w.choices.some((c) => c.kind === 'form')) return;
   if (w.choices.some((c) => c.bonus)) {
@@ -681,7 +681,7 @@ const graceAfterChoice = (w: World) => void (w.player.hurtTimer = Math.max(w.pla
 
 /** Tras elegir: más subidas pendientes o vuelta a la partida. */
 function continueLevelUps(w: World) {
-  // Primero, la forma del atún que acaba de evolucionar.
+  // Primero, la forma del bacalao que acaba de evolucionar.
   if ((w.pendingForms?.length ?? 0) > 0) {
     w.phase = 'levelup';
     w.choices = formChoices(w, w.pendingForms![0]);

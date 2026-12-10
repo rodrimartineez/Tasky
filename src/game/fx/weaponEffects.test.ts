@@ -27,7 +27,7 @@ import { drawLightningStrike } from './lightningStrike';
 
 const SIZE = 200;
 const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
-  látigo: (p, u) => drawLashSlash(p, u, { reach: 60, body: 0x6e2c12, hot: 0xff7a24, tip: 0xffe08a, seed: 3 }),
+  flagelo: (p, u) => drawLashSlash(p, u, { reach: 60, body: 0x6e2c12, hot: 0xff7a24, tip: 0xffe08a, seed: 3 }),
   arco: (p, u) => drawArcBolt(p, u, { dx: 60, dy: -20, color: 0x9fe6ff, seed: 2 }),
   charco: (p, u) => drawGroundPool(p, u * 3, { radius: 40, color: 0x6bc5ff, kind: 'water', fade: 1, seed: 4 }),
   lava: (p, u) => drawGroundPool(p, u * 3, { radius: 40, color: 0xff5a1f, kind: 'magma', fade: 1, seed: 4 }),

@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Remate de la Espada de la Victoria: columna de luz dorada que cae del cielo sobre el objetivo, con el origen en el
+ * Remate de la Hoja Triunfal: columna de luz dorada que cae del cielo sobre el objetivo, con el origen en el
  * punto de impacto. Nada de rectángulos: la columna baja como un haz de bordes irregulares que se deshilachan, con un
  * filo de espada brillante en la punta; al tocar el suelo estalla en un fogonazo con onda, runas, rayos cortos y motas
  * que suben, y se apaga estrechándose. Función pura de `u` (0–1 de su vida).

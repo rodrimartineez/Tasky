@@ -5,7 +5,7 @@ import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
 
 /**
  * Comportamiento de cada arma (clave = id en content/weapons.ts) y movimiento de los proyectiles. La referencia
- * mecánica es la del género (Vampire Survivors): cada arma conserva su patrón de ataque, alcance y efectos.
+ * mecánica es la del género survivors: cada arma conserva su patrón de ataque, alcance y efectos.
  */
 
 /** Media pantalla visible alrededor del jugador (render/renderer.ts: lado corto 260 px, apaisada ~16:9). */
@@ -79,14 +79,14 @@ function onScreen(w: World): Enemy[] {
 
 const pick = <T>(w: World, list: T[]): T | null => (list.length > 0 ? list[Math.floor(rand(w) * list.length)] : null);
 
-/** Velocidad de proyectiles del jugador; con Caos en la noche oscura oscila entre −50 % y +50 % cada 10 s y gana un 1 % por nivel. */
+/** Velocidad de proyectiles del jugador; con Noche sin estrellas oscila entre −50 % y +50 % cada 10 s y gana un 1 % por nivel. */
 function projSpeed(w: World): number {
   const { stats, level } = w.player;
   if (!hasArcana(w, 'chaos')) return stats.projSpeed;
   return stats.projSpeed * (1 + 0.5 * Math.sin((w.time * Math.PI * 2) / 10)) * (1 + 0.01 * (level - 1));
 }
 
-/** Proyectiles rectos: los únicos que rebotan (Vals de perlas, Voluntad azul de hierro). */
+/** Proyectiles rectos: los únicos que rebotan (Danza de nácar, Temple de acero). */
 const BOUNCY = new Set<ProjKind>(['bolt', 'lance']);
 
 /** Proyectil con los valores habituales del arma (daño, tamaño, vida, perforación y retroceso). */
@@ -125,7 +125,7 @@ function blast(w: World, x: number, y: number, radius: number, damage: number, w
   }
 }
 
-/** Charco que daña cada `tick` segundos (Agua Bendita, formas del atún). */
+/** Charco que daña cada `tick` segundos (Frasco Sagrado, formas del bacalao). */
 function pool(w: World, weapon: number, sprite: string, x: number, y: number, radius: number, damage: number, life: number, tick: number, color: number) {
   const p = spawnProjectile(w, 'cloud', sprite, weapon, x, y);
   p.radius = radius;
@@ -159,7 +159,7 @@ const freezeFor = (e: Enemy, seconds: number) => {
 
 // ── Armas ───────────────────────────────────────────────────────────────────────────────────────
 
-/** Látigo: tajo horizontal hacia donde mira; los siguientes, al otro lado y algo más arriba. */
+/** Flagelo: tajo horizontal hacia donde mira; los siguientes, al otro lado y algo más arriba. */
 const whip: Fire = (w, ws, index, n) => {
   const { player } = w;
   const reach = ws.stats.area * player.stats.area;
@@ -184,9 +184,9 @@ const whip: Fire = (w, ws, index, n) => {
 };
 
 /**
- * Varita Mágica: el orbe rebota de enemigo en enemigo (tantas veces como la `pierce` del arma) y gana `ramp` de daño en
+ * Báculo Arcano: el orbe rebota de enemigo en enemigo (tantas veces como la `pierce` del arma) y gana `ramp` de daño en
  * cada rebote; si no queda nadie nuevo cerca, vuelve a por el más cercano de los ya golpeados (`reach` px).
- * Varita Sagrada: cada rebote traza una línea de constelación y estalla en estrella (`star`: radio y daño × el del orbe);
+ * Báculo Celeste: cada rebote traza una línea de constelación y estalla en estrella (`star`: radio y daño × el del orbe);
  * el último rebote lo remata una supernova (`nova`: radio y daño × el del orbe).
  */
 export const WAND = { ramp: 0.2, reach: 220, star: { radius: 16, damage: 0.4 }, nova: { radius: 46, damage: 1.5 } };
@@ -202,13 +202,13 @@ const wand: Fire = (w, ws, index, n) => {
 };
 
 /**
- * Ritos Impíos: cada `every` s los libros se lanzan hacia fuera (`reach` × su radio, girando más rápido) durante `span` s; en
+ * Grimorio Eclipsado: cada `every` s los libros se lanzan hacia fuera (`reach` × su radio, girando más rápido) durante `span` s; en
  * el punto más lejano cada libro estalla (`blast` px, `damage` × su daño) y deja un charco de fuego sagrado que arde `fire` s.
  * Campos del libro: `tx` = cuánto está lanzado (0–1, para el dibujo) y `total` = último rito del que ya ha estallado.
  */
 export const RITE = { every: 6, span: 1.4, reach: 1.9, spin: 1.8, blast: 30, damage: 1.2, fire: 2.5, fireDamage: 0.3 };
 
-/** Avanza el rito de un libro de Ritos Impíos y devuelve cuánto está lanzado (0–1). */
+/** Avanza el rito de un libro de Grimorio Eclipsado y devuelve cuánto está lanzado (0–1). */
 function riteStep(w: World, p: Projectile): number {
   const t = w.time % RITE.every;
   const k = t < RITE.span ? Math.sin((Math.PI * t) / RITE.span) : 0;
@@ -227,7 +227,7 @@ function riteStep(w: World, p: Projectile): number {
   return k;
 }
 
-/** Biblia: libros que orbitan un tiempo; luego descansan. Ritos Impíos: no se acaban nunca y celebran un rito. */
+/** Biblia: libros que orbitan un tiempo; luego descansan. Grimorio Eclipsado: no se acaban nunca y celebran un rito. */
 const bible: Fire = (w, ws, index, n) => {
   const { player } = w;
   const forever = ws.id === 'eclipse';
@@ -250,7 +250,7 @@ const bible: Fire = (w, ws, index, n) => {
   if (!forever) ws.timer += life; // el descanso empieza cuando desaparecen
 };
 
-/** Ajo: daño periódico a todo lo que esté dentro del radio, apartándolo. */
+/** Incienso: daño periódico a todo lo que esté dentro del radio, apartándolo. */
 const garlic: Fire = (w, ws, index) => {
   const { player } = w;
   const radius = emberRadius(w, ws);
@@ -267,7 +267,7 @@ const garlic: Fire = (w, ws, index) => {
 
 export const emberRadius = (w: World, ws: WeaponState) => ws.stats.area * w.player.stats.area;
 
-/** Agua Bendita: arroja un frasco a un punto al azar cerca del jugador; al romperse deja un charco. */
+/** Frasco Sagrado: arroja un frasco a un punto al azar cerca del jugador; al romperse deja un charco. */
 const holyWater: Fire = (w, ws, index, n) => {
   const { player } = w;
   for (let i = 0; i < n; i++) {
@@ -286,7 +286,7 @@ const holyWater: Fire = (w, ws, index, n) => {
 /** Tormenta Eléctrica: saltos de cada rayo a enemigos cercanos, su alcance y la parte del daño que hacen. */
 export const TEMPEST = { arcs: 2, range: 70, damage: 0.35 };
 /**
- * Anillo Relámpago: rayos del cielo sobre enemigos al azar, con daño en un área pequeña. Tormenta: caen dos veces y
+ * Sello del Trueno: rayos del cielo sobre enemigos al azar, con daño en un área pequeña. Tormenta: caen dos veces y
  * cada rayo salta después a los enemigos más cercanos.
  */
 const lightning: Fire = (w, ws, index, n) => {
@@ -319,8 +319,8 @@ const lightning: Fire = (w, ws, index, n) => {
 };
 
 /**
- * Pentáculo: borra a los enemigos normales que hay en su radio (élites y jefes solo reciben su daño) y también la
- * experiencia del suelo. La Luna Preciosa, en cambio, la atrae toda hacia el jugador.
+ * Runa del Vacío: borra a los enemigos normales que hay en su radio (élites y jefes solo reciben su daño) y también la
+ * experiencia del suelo. La Luna Llena, en cambio, la atrae toda hacia el jugador.
  */
 const pentagram: Fire = (w, ws, index) => {
   const { player } = w;
@@ -351,7 +351,7 @@ const pentagram: Fire = (w, ws, index) => {
 const COLUMN_TICK = 1;
 /** Media altura de las columnas (algo más que la pantalla). */
 export const COLUMN_HALF = 150;
-/** Canción de Maná: una columna vertical que sigue al jugador (ignora los proyectiles extra). */
+/** Coro Arcano: una columna vertical que sigue al jugador (ignora los proyectiles extra). */
 const songOfMana: Fire = (w, ws, index) => {
   const { player } = w;
   const p = spawnProjectile(w, 'column', look(ws, 'x_mana'), index, player.x, player.y);
@@ -438,7 +438,7 @@ function thaw(w: World, p: Projectile) {
   if (healed > 0) heal(w, healed);
 }
 
-/** Laurel y Sudario: recuperan una carga con el tiempo (sim/core.ts hurtPlayer las gasta) y otra cada `speed` bajas. */
+/** Corona de Olivo y Sudario: recuperan una carga con el tiempo (sim/core.ts hurtPlayer las gasta) y otra cada `speed` bajas. */
 function gainCharge(w: World, ws: WeaponState) {
   const { player } = w;
   player.shield = Math.min(ws.stats.amount, (player.shield ?? 0) + 1);
@@ -463,7 +463,7 @@ function laurelKills(w: World, ws: WeaponState) {
 }
 
 /**
- * Pulso al romperse una carga: el Laurel aparta a los enemigos (`knockback`, en `area` px) y ambos los aturden
+ * Pulso al romperse una carga: el Corona de Olivo aparta a los enemigos (`knockback`, en `area` px) y ambos los aturden
  * (`stun` s; élites y jefes, menos). El Sudario ya los empuja con su represalia.
  */
 export const PULSE = { laurel: 0.8, thornmail: 1.2 };
@@ -491,8 +491,8 @@ HOOKS.shieldBreak = (w, index) => {
   emit(w, { type: 'shake', power: 1.5 });
 };
 
-/** Daño extra de Viento Sacro por caminar sin parar: +8 por segundo, hasta 8 por nivel. */
-/** Viento Sacro y Danza del Vendaval: daño extra mientras te mueves, `VENTO_RUN` por nivel (y por segundo andando). */
+/** Daño extra de Brisa Errante por caminar sin parar: +8 por segundo, hasta 8 por nivel. */
+/** Brisa Errante y Danza del Vendaval: daño extra mientras te mueves, `VENTO_RUN` por nivel (y por segundo andando). */
 const VENTO_RUN: Record<string, number> = { vento: 4.5, galedance: 3.5 };
 const ventoBonus = (w: World, ws: WeaponState) => {
   const run = VENTO_RUN[ws.id] ?? 0;
@@ -530,7 +530,7 @@ function cyclone(w: World, ws: WeaponState, index: number, damage: number, reach
   healPlayer(w, GALE.heal);
 }
 
-/** Viento Sacro: tajos horizontales delante; el Vendaval añade cortes alrededor y, de vez en cuando, un ciclón. */
+/** Brisa Errante: tajos horizontales delante; el Vendaval añade cortes alrededor y, de vez en cuando, un ciclón. */
 const vento: Fire = (w, ws, index, n) => {
   const { player } = w;
   const reach = ws.stats.area * player.stats.area;
@@ -563,7 +563,7 @@ const vento: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Espada de la Victoria: tajos sobre los enemigos más cercanos; desde el nivel 8, cada cinco, un remate vertical. */
+/** Hoja Triunfal: tajos sobre los enemigos más cercanos; desde el nivel 8, cada cinco, un remate vertical. */
 const victory: Fire = (w, ws, index, n) => {
   const { player } = w;
   const radius = ws.stats.area * player.stats.area;
@@ -633,16 +633,16 @@ HOOKS.hurt = (w) => {
   });
 };
 
-/** Críticos propios según el estado del arma: la Espada de la Victoria los gana en el nivel 8. */
+/** Críticos propios según el estado del arma: la Hoja Triunfal los gana en el nivel 8. */
 HOOKS.crit = (w, weapon) => {
   const ws = w.player.weapons[weapon];
   return ws?.id === 'victory' && ws.level >= 8 ? 0.1 : 0;
 };
 
-/** Daño extra por cada 5000 muertes (Solución Única y Cenizas de Exizografía). */
+/** Daño extra por cada 5000 muertes (Respuesta Definitiva y Cenizas de Exizografía). */
 const killBonus = (w: World) => Math.floor(w.kills / 5000);
 
-/** Solución Única: una galaxia que arrasa la pantalla durante 10 s; mientras, el jugador es intocable. */
+/** Respuesta Definitiva: una galaxia que arrasa la pantalla durante 10 s; mientras, el jugador es intocable. */
 const soleSolution: Fire = (w, ws, index) => {
   const { player } = w;
   const life = ws.stats.duration;
@@ -661,7 +661,7 @@ const soleSolution: Fire = (w, ws, index) => {
 };
 
 /**
- * Anillo Infernal: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
+ * Círculo Infernal: sus llamas prenden a los enemigos (`duration` s; cada `tick` s reciben `dot` × el daño de la
  * llama). Un enemigo en llamas prende a los que tiene a `spread` px y, si muere ardiendo, estalla en una erupción
  * (radio `eruption`, daño × `blow` el de la llama) que prende a todo lo de alrededor: la reacción en cadena.
  */
@@ -730,9 +730,9 @@ HOOKS.burnt = (w, e) => {
   });
 };
 
-/** Llamas de Hechizografía: llamaradas en abanico hacia donde camina; el Anillo Infernal sale en todas direcciones y prende a lo que alcanza. */
+/** Llamas Rúnicas: llamaradas en abanico hacia donde camina; el Círculo Infernal sale en todas direcciones y prende a lo que alcanza. */
 const misspell: Fire = (w, ws, index, n) => {
-  // Anillo Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
+  // Círculo Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
   const ring = ws.id === 'muspell';
   ws.step = (ws.step ?? 0) + 1;
   for (let i = 0; i < n; i++) {
@@ -748,7 +748,7 @@ const misspell: Fire = (w, ws, index, n) => {
 const PHASER_COLORS = [0xff5a4a, 0xf6c945, 0x6bc5ff, 0xff7ac3];
 const PHOTON_COLORS = [0xff5a4a, 0xff9f3a, 0xf6c945, 0x5ee08a, 0x6bc5ff, 0xb58cff];
 /**
- * Tormenta de Fotones: cada disparo es una estrella de `lines` haces de colores (separados 180°/`lines`, y la estrella gira
+ * Tempestad Láser: cada disparo es una estrella de `lines` haces de colores (separados 180°/`lines`, y la estrella gira
  * `turn` rad en cada disparo) que cruzan a un enemigo en todas las direcciones, `length` px a cada lado. Cada enemigo
  * recibe un solo golpe por estrella; el centro estalla (`flash` × el daño, radio `core`). Con probabilidad `extra` lanza de
  * 1 a 3 estrellas más.
@@ -795,7 +795,7 @@ function photonStar(w: World, ws: WeaponState, index: number) {
   }
 }
 /**
- * Fasor: cada proyectil es una secuencia de cuatro haces horizontales (rojo, amarillo, azul y magenta) centrados en un
+ * Láser Pulsante: cada proyectil es una secuencia de cuatro haces horizontales (rojo, amarillo, azul y magenta) centrados en un
  * enemigo; el primero de cada secuencia busca uno lejano y es más grueso.
  */
 const phaser: Fire = (w, ws, index) => {
@@ -1100,10 +1100,10 @@ function splitSlug(w: World, p: Projectile) {
   });
 }
 
-// ── Atún Cambiante ──────────────────────────────────────────────────────────────────────────────
+// ── Bacalao Cambiante ──────────────────────────────────────────────────────────────────────────────
 
 const BUBBLES = 0x9ad8ff;
-/** Atún Exprés: al más cercano; al golpear estalla en un charco de burbujas. */
+/** Bacalao Exprés: al más cercano; al golpear estalla en un charco de burbujas. */
 const tuna1: Fire = (w, ws, index, n) => {
   for (let i = 0; i < n; i++) {
     const p = shot(w, ws, index, 'bolt', 'x_tuna', aimAngle(w) + (rand(w) - 0.5) * 0.2);
@@ -1114,7 +1114,7 @@ const tuna1: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Atunado: un remolino que persigue a los enemigos y salta de uno a otro. */
+/** Remolino de Bacalao: un remolino que persigue a los enemigos y salta de uno a otro. */
 const tuna2: Fire = (w, ws, index, n) => {
   for (let i = 0; i < n; i++) {
     const p = shot(w, ws, index, 'critter', 'x_tornado', rand(w) * Math.PI * 2);
@@ -1122,7 +1122,7 @@ const tuna2: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Atún Saltarín: salta en diagonal desde abajo, rebota en los lados y se queda junto al jugador hasta acabar. */
+/** Bacalao Saltarín: salta en diagonal desde abajo, rebota en los lados y se queda junto al jugador hasta acabar. */
 const tuna3: Fire = (w, ws, index, n) => {
   const { player } = w;
   for (let i = 0; i < n; i++) {
@@ -1138,7 +1138,7 @@ const tuna3: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Lluvia de Atunes: caen en diagonal desde arriba a la derecha y dejan charcos de burbujas. */
+/** Lluvia de Bacalaos: caen en diagonal desde arriba a la derecha y dejan charcos de burbujas. */
 const tuna4: Fire = (w, ws, index, n) => {
   const { player } = w;
   for (let i = 0; i < n; i++) {
@@ -1158,7 +1158,7 @@ const tuna4: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Atún Colosal: un atún gigante cae dando una voltereta sobre el jugador y deja un gran charco. */
+/** Bacalao Colosal: un bacalao gigante cae dando una voltereta sobre el jugador y deja un gran charco. */
 const tuna5: Fire = (w, ws, index, n) => {
   const { player } = w;
   for (let i = 0; i < n; i++) {
@@ -1178,7 +1178,7 @@ const tuna5: Fire = (w, ws, index, n) => {
   }
 };
 
-/** Atún Insuperable: atunes dorados que salen de detrás del jugador y cruzan la pantalla en horizontal. */
+/** Bacalao Insuperable: bacalaos dorados que salen de detrás del jugador y cruzan la pantalla en horizontal. */
 const tuna6: Fire = (w, ws, index, n) => {
   const { player } = w;
   const dir = side(w);
@@ -1723,7 +1723,7 @@ const FIRE: Record<string, Fire> = {
 /** Armas que no usan los proyectiles extra del jugador. */
 const OWN_AMOUNT = new Set(['mana', 'cataract', 'clock', 'eternal', 'laurel', 'thornmail', 'pentagram', 'fullmoon', 'sole', 'ember', 'pyre', 'ricochet', 'luckyblades']);
 
-/** Proyectiles de un disparo: los del arma, los del jugador y, en el Fasor, cuatro haces por cada uno. */
+/** Proyectiles de un disparo: los del arma, los del jugador y, en el Láser Pulsante, cuatro haces por cada uno. */
 function amountOf(w: World, ws: WeaponState): number {
   if (OWN_AMOUNT.has(ws.id)) return ws.stats.amount;
   let n = ws.stats.amount + w.player.stats.amount;
@@ -1760,9 +1760,9 @@ export function updateWeapons(w: World, dt: number) {
       }
     }
     const fixedCooldown = behaviourOf(ws.id) === 'pentagram';
-    // Viento Sacro ataca el doble de a menudo mientras se camina.
+    // Brisa Errante ataca el doble de a menudo mientras se camina.
     let rate = !fixedCooldown && behaviourOf(ws.id) === 'vento' && w.player.moving ? 2 : 1;
-    // Princesa trágica: todas las armas se recargan un 50 % más rápido al moverse.
+    // Reina olvidada: todas las armas se recargan un 50 % más rápido al moverse.
     if (!fixedCooldown && w.player.moving && hasArcana(w, 'tragic')) rate *= 1.5;
     ws.timer -= dt * rate;
     if (ws.timer > 0) continue;
@@ -1775,7 +1775,7 @@ export function updateWeapons(w: World, dt: number) {
       ws.burst = (ws.burst ?? 0) + n - 1;
       ws.burstT = def.interval;
     } else fire(w, ws, i, n);
-    // Niebla de zafiro: a veces el arma vuelve a atacar casi al instante.
+    // Bruma de cobalto: a veces el arma vuelve a atacar casi al instante.
     if (!fixedCooldown && hasArcana(w, 'sapphire') && rand(w) < 0.25) ws.timer = Math.min(ws.timer, 0.15);
   }
   flush();
@@ -1800,7 +1800,7 @@ function hitLine(w: World, p: Projectile) {
     hitFx(w, p, e.x, e.y);
     if (weaponOf(w, p) === 'muspell') ignite(e, p.weapon, p.damage);
     if (p.splash) {
-      // Atún Exprés: estalla en burbujas al primer golpe.
+      // Bacalao Exprés: estalla en burbujas al primer golpe.
       const { x, y, splash, damage, weapon, total } = p;
       deferred.push(() => pool(w, weapon, 'x_bubble', x, y, splash, damage * 0.5, Math.max(0.4, total + 0.3), 0.35, BUBBLES));
       p.splash = undefined;
@@ -1813,7 +1813,7 @@ function hitLine(w: World, p: Projectile) {
   }
 }
 
-/** Supernova de la Varita Sagrada: remata el último rebote de cada estrella con un estallido grande. */
+/** Supernova de la Báculo Celeste: remata el último rebote de cada estrella con un estallido grande. */
 function nova(w: World, p: Projectile, x: number, y: number) {
   const { damage, weapon, color } = p;
   const radius = WAND.nova.radius * Math.sqrt(w.player.stats.area);
@@ -1907,7 +1907,7 @@ export function updateProjectiles(w: World, dt: number) {
         break;
       }
       case 'bomb': {
-        // Frasco de Agua Bendita: vuela en arco y, al romperse, deja un charco.
+        // Frasco de Frasco Sagrado: vuela en arco y, al romperse, deja un charco.
         const t = 1 - Math.max(0, p.life) / p.total;
         p.x = p.sx + (p.tx - p.sx) * t;
         p.y = p.sy + (p.ty - p.sy) * t;
@@ -1937,7 +1937,7 @@ export function updateProjectiles(w: World, dt: number) {
       }
       case 'cloud': {
         if (weaponOf(w, p) === 'plague') {
-          // Brebaje Santo: crece y se arrastra hacia el jugador.
+          // Marea Sagrada: crece y se arrastra hacia el jugador.
           const dx = player.x - p.x;
           const dy = player.y - p.y;
           const d = Math.hypot(dx, dy) || 1;

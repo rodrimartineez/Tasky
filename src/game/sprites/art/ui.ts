@@ -1,4 +1,4 @@
-/** Arte de interfaz: cofre abierto (presentación de cofres), icono de la mejora de recompensas y cartas de arcanas y darkanas (20×28: marco dorado o violeta). */
+/** Arte de interfaz: cofre abierto (presentación de cofres), icono de la mejora de recompensas y cartas de arcanas y arcanas oscuras (20×28: marco dorado o violeta). */
 export const ART: Record<string, string[]> = {
   i_chest_open: [
     '..kkkkkkkkkkkk..',

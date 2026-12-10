@@ -71,7 +71,7 @@ export const PASSIVES: PassiveDef[] = [
     icon: 'p_scales',
     text: '+1 de armadura y +10 % de daño devuelto',
     maxLevel: 5,
-    // El daño devuelto (Sudario Carmesí) lo calcula sim/core.ts con el nivel de esta pasiva.
+    // El daño devuelto (Manto Escarlata) lo calcula sim/core.ts con el nivel de esta pasiva.
     apply: (s, n) => void (s.armor += n),
   },
   {
@@ -110,7 +110,7 @@ export const PASSIVES: PassiveDef[] = [
   },
   {
     id: 'skull',
-    name: 'Calavera maldita',
+    name: 'Tótem maldito',
     icon: 'p_skull',
     text: '+10 % de maldición: más enemigos, más rápidos y más resistentes',
     maxLevel: 5,
@@ -118,7 +118,7 @@ export const PASSIVES: PassiveDef[] = [
   },
   {
     id: 'tiramisu',
-    name: 'Tiramisú',
+    name: 'Pastel de Miel',
     icon: 'p_tiramisu',
     text: '+1 resurrección (revives con media vida)',
     maxLevel: 2,

@@ -27,7 +27,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Menú de arcanas y darkanas: se abre al pulsar «Jugar», antes de gastar el intento. */
+/** Menú de arcanas y arcanas oscuras: se abre al pulsar «Jugar», antes de gastar el intento. */
 export function CardPickerDialog({ open, cards, max, initial, onConfirm, onClose }: Props) {
   const [picked, setPicked] = useState<string[]>(initial);
   // Carta cuyo texto se muestra: la última tocada (al abrir, la primera elegida o la primera de todas).
@@ -44,7 +44,7 @@ export function CardPickerDialog({ open, cards, max, initial, onConfirm, onClose
       open={open}
       onClose={onClose}
       title="Elige tus cartas"
-      description={`Hasta ${max} arcanas o darkanas para esta partida (${picked.length}/${max}). Se desbloquean con logros de hábitos.`}
+      description={`Hasta ${max} arcanas o arcanas oscuras para esta partida (${picked.length}/${max}). Se desbloquean con logros de hábitos.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

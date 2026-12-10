@@ -204,13 +204,13 @@ describe('evoluciones', () => {
     const photon = EVOLUTIONS.find((e) => e.def.id === 'photonstorm')!;
     expect(many(recipeWorld(photon, undefined, undefined, 3)).find((c) => c.id === 'hourglass')?.evolves).toBeUndefined();
     expect(many(recipeWorld(photon, undefined, undefined, 4)).find((c) => c.id === 'hourglass')).toMatchObject({ level: 5, evolves: photon.def.name });
-    // Fusión: Viento Sacro al máximo con el Látigo de Sangre.
+    // Fusión: Brisa Errante al máximo con el Flagelo Carmesí.
     const gale = EVOLUTIONS.find((e) => e.def.id === 'galedance')!;
     expect(many(recipeWorld(gale, undefined, 7)).find((c) => c.id === 'vento')).toMatchObject({ level: 8, evolves: gale.def.name });
   });
 });
 
-describe('Atún Cambiante', () => {
+describe('Bacalao Cambiante', () => {
   function evolveTuna(w: World, pick: string) {
     w.player.weapons[0].level = maxLevelOf(w.player.weapons[0].id);
     openChest(w);
@@ -234,7 +234,7 @@ describe('Atún Cambiante', () => {
     chooseUpgrade(w, 1);
     const ws = w.player.weapons[0];
     expect(ws).toMatchObject({ id: 'tuna2', level: 1, evos: 1 });
-    // Atún Exprés al máximo: +60 de velocidad, +21 de daño y un atún más, que pasan a la nueva forma.
+    // Bacalao Exprés al máximo: +60 de velocidad, +21 de daño y un bacalao más, que pasan a la nueva forma.
     expect(ws.stats.speed).toBeCloseTo(WEAPON_BY_ID.get('tuna2')!.base.speed + 60);
     expect(ws.stats.damage).toBe(WEAPON_BY_ID.get('tuna2')!.base.damage + 21);
     expect(ws.stats.amount).toBe(2);
@@ -276,7 +276,7 @@ describe('mecánicas propias de las armas', () => {
     for (let i = 0; i < seconds * 60 && w.phase === 'playing'; i++) step(w, 1 / 60, mx, my);
   };
 
-  it('el Látigo azota en horizontal: no toca lo que está justo encima', () => {
+  it('el Flagelo azota en horizontal: no toca lo que está justo encima', () => {
     const w = createWorld(config('whip', tough));
     const side = dummy(w, 25, 0);
     const above = dummy(w, 0, -40);
@@ -325,7 +325,7 @@ describe('mecánicas propias de las armas', () => {
     expect(v.player.hp).toBeGreaterThan(10);
   });
 
-  it('Ritos Impíos lanza los libros hacia fuera cada pocos segundos: estallan y dejan fuego sagrado', () => {
+  it('Grimorio Eclipsado lanza los libros hacia fuera cada pocos segundos: estallan y dejan fuego sagrado', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     const ws = put(w, 'eclipse');
@@ -518,7 +518,7 @@ describe('mecánicas propias de las armas', () => {
     expect(walkers.filter((e) => e.hp < e.maxHp).length).toBeGreaterThan(3);
   });
 
-  it('la Varita Mágica rebota entre enemigos y gana daño con cada rebote', () => {
+  it('la Báculo Arcano rebota entre enemigos y gana daño con cada rebote', () => {
     const w = createWorld(config('spark', tough));
     const targets = [60, 100, 140].map((dx) => dummy(w, w.player.x + dx, w.player.y + (dx % 3)));
     w.player.weapons[0].timer = 0;
@@ -528,7 +528,7 @@ describe('mecánicas propias de las armas', () => {
     expect(dealt[2]).toBeGreaterThan(dealt[0]);
   });
 
-  it('la Varita Sagrada traza constelaciones y remata con una supernova', () => {
+  it('la Báculo Celeste traza constelaciones y remata con una supernova', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'constellation').timer = 0;
@@ -554,7 +554,7 @@ describe('mecánicas propias de las armas', () => {
     expect(bullet.damage).toBeGreaterThan(damage);
   });
 
-  it('el Anillo Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
+  it('el Círculo Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'muspell').timer = 0;
@@ -595,7 +595,7 @@ describe('mecánicas propias de las armas', () => {
     expect(before - e.hp).toBeGreaterThan(ws.stats.damage * 2);
   });
 
-  it('la Tormenta de Fotones lanza una estrella de seis haces que golpea una vez y estalla en el centro', () => {
+  it('la Tempestad Láser lanza una estrella de seis haces que golpea una vez y estalla en el centro', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'photonstorm').timer = 0;
@@ -639,7 +639,7 @@ describe('mecánicas propias de las armas', () => {
     expect(farther.hp).toBe(farther.maxHp);
   });
 
-  it('el Oráculo hace estallar en luz cada carga del Laurel que se rompe; con otro personaje, el Laurel no daña', () => {
+  it('el Oráculo hace estallar en luz cada carga del Corona de Olivo que se rompe; con otro personaje, el Corona de Olivo no daña', () => {
     for (const shieldBurst of [true, false]) {
       const w = createWorld({ ...config('laurel'), shieldBurst });
       w.player.weapons[0].timer = 0;
@@ -678,7 +678,7 @@ describe('mecánicas propias de las armas', () => {
     expect(feet.hp).toBeLessThan(feet.maxHp);
   });
 
-  it('el Laurel absorbe golpes enteros con sus cargas y el Sudario limita el daño y devuelve el golpe', () => {
+  it('el Corona de Olivo absorbe golpes enteros con sus cargas y el Sudario limita el daño y devuelve el golpe', () => {
     const w = createWorld(config('laurel'));
     w.player.weapons[0].timer = 0;
     step(w, 1 / 60, 0, 0);
@@ -701,7 +701,7 @@ describe('mecánicas propias de las armas', () => {
     expect(e.hp).toBeLessThan(e.maxHp);
   });
 
-  it('al romperse una carga, el Laurel aparta y aturde a los enemigos, y recupera cargas con las bajas', () => {
+  it('al romperse una carga, el Corona de Olivo aparta y aturde a los enemigos, y recupera cargas con las bajas', () => {
     const w = createWorld(config('laurel'));
     const ws = w.player.weapons[0];
     ws.timer = 999;
@@ -720,7 +720,7 @@ describe('mecánicas propias de las armas', () => {
     expect(w.player.shield).toBe(1);
   });
 
-  it('la Espada de la Victoria contraataca al recibir un golpe', () => {
+  it('la Hoja Triunfal contraataca al recibir un golpe', () => {
     const w = createWorld(config('victory'));
     w.player.weapons[0].timer = 99;
     const e = dummy(w, 20, 0);
@@ -738,7 +738,7 @@ describe('mecánicas propias de las armas', () => {
     expect(e.sap).toBeGreaterThanOrEqual(0.2);
   });
 
-  it('el Fasor dispara cuatro haces por proyectil', () => {
+  it('el Láser Pulsante dispara cuatro haces por proyectil', () => {
     const v = createWorld(config('phaser', tough));
     dummy(v, 60, 0);
     v.player.weapons[0].timer = 0;
@@ -746,7 +746,7 @@ describe('mecánicas propias de las armas', () => {
     expect(v.player.weapons[0].step).toBe(4);
   });
 
-  it('la Solución Única vuelve intocable al jugador mientras dura', () => {
+  it('la Respuesta Definitiva vuelve intocable al jugador mientras dura', () => {
     const w = createWorld(config('spark', tough));
     put(w, 'sole').timer = 0;
     step(w, 1 / 60, 0, 0);
@@ -754,7 +754,7 @@ describe('mecánicas propias de las armas', () => {
     expect(w.projectiles.some((p) => p.kind === 'galaxy')).toBe(true);
   });
 
-  it('el Viento Sacro ataca más a menudo mientras se camina', () => {
+  it('el Brisa Errante ataca más a menudo mientras se camina', () => {
     const count = (moving: boolean) => {
       const w = createWorld(config('vento', tough));
       for (let i = 0; i < 600; i++) step(w, 1 / 60, moving ? 1 : 0, 0);
@@ -773,7 +773,7 @@ function hurt(w: World, amount: number, reset = true) {
 }
 
 describe('pasivas, inmunidad y partidas guardadas', () => {
-  it('el Tiramisú da resurrecciones que no vuelven al coger otra pasiva', () => {
+  it('el Pastel de Miel da resurrecciones que no vuelven al coger otra pasiva', () => {
     const w = createWorld(config('spark'));
     passive(w, 'tiramisu');
     expect(w.player.stats.revival).toBe(1);
@@ -789,7 +789,7 @@ describe('pasivas, inmunidad y partidas guardadas', () => {
     expect(w.player.stats.revival).toBe(1);
   });
 
-  it('el Tiramisú pausa la acción al revivir, da 3 s de inmunidad y se agota con la segunda resurrección', () => {
+  it('el Pastel de Miel pausa la acción al revivir, da 3 s de inmunidad y se agota con la segunda resurrección', () => {
     const w = createWorld(config('spark'));
     passive(w, 'tiramisu');
     passive(w, 'tiramisu', 2);
@@ -938,7 +938,7 @@ describe('Repetir y Descartar (C1)', () => {
 const UTILITY = ['laurel'];
 
 /**
- * Evoluciones sin el tope de 3 veces en la partida de 5 minutos. El Brebaje Santo: sus charcos siguen al jugador y en
+ * Evoluciones sin el tope de 3 veces en la partida de 5 minutos. El Marea Sagrada: sus charcos siguen al jugador y en
  * esa partida su cifra depende mucho de qué otras armas coja el bot. En la medida de 90 s contra enemigos duros sí
  * respeta el tope.
  */
@@ -1096,7 +1096,7 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
     expect(statsAt(def, max + 3).amount).toBe(top.amount + OVERLEVEL.amount);
     expect(statsAt(def, max + 300).amount).toBe(top.amount + OVERLEVEL.amountMax);
     expect(statsAt(def, max + 300).area).toBe(top.area);
-    // Cada arma tiene las suyas: el Agua Bendita crece en área y el Laurel no gana daño.
+    // Cada arma tiene las suyas: el Frasco Sagrado crece en área y el Corona de Olivo no gana daño.
     const water = WEAPON_BY_ID.get('cloud')!;
     expect(statsAt(water, 9 + 200).area).toBeCloseTo(statsAt(water, 8).area * OVERLEVEL.areaMax, 5);
     const laurel = WEAPON_BY_ID.get('laurel')!;
@@ -1106,7 +1106,7 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
   });
 });
 
-describe('pentáculo', () => {
+describe('runa del vacío', () => {
   it('afecta a todos los enemigos visibles, incluidos los jefes de mapa, y la evolución también los daña', () => {
     for (const id of ['pentagram', 'fullmoon']) {
       const w = createWorld(config());

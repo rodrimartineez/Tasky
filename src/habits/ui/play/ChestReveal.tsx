@@ -61,7 +61,7 @@ function fountain(count: number) {
 }
 
 /**
- * Apertura de cofre a pantalla completa, al estilo de Vampire Survivors: el cofre cae y tiembla cada vez más fuerte
+ * Apertura de cofre a pantalla completa, al estilo de los juegos del género: el cofre cae y tiembla cada vez más fuerte
  * mientras brilla; luego la tapa se levanta y se abate hacia atrás, sale la luz con un fogonazo, rayos y chispas, y
  * después un chorro de monedas (más cuanto más oro) que saltan en arco y caen hasta el borde de abajo de la pantalla.
  * Las mejoras salen de una en una y el oro sube con un contador hasta su cifra. Tocar adelanta la animación; con todo

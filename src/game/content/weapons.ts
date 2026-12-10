@@ -8,19 +8,19 @@ const L = (text: string, mods: Partial<WeaponStats>): WeaponLevel => ({ text, mo
 const s = (stats: Partial<WeaponStats>): WeaponStats => ({ damage: 0, cooldown: 1, amount: 1, pierce: 999, area: 0, speed: 0, duration: 0, knockback: 0, ...stats });
 
 /**
- * Catálogo cerrado de armas (17/11/2026). Mecánicas de referencia: las del género (Vampire Survivors), con nombres,
+ * Catálogo cerrado de armas (17/11/2026). Mecánicas de referencia: las del género survivors, con nombres,
  * arte y efectos propios de Tasky. Cada arma tiene un comportamiento propio en sim/weapons.ts (misma clave `id`); aquí
  * solo están sus números y textos. Cada entrada de `levels` es un nivel más (su máximo es `levels.length + 1`) y sus
  * `mods` se suman a los valores anteriores. Conversión desde la referencia: daño ×1,6 y tiempo entre ataques ×0,75 (las
  * partidas de Tasky duran la mitad); `area` en píxeles (radio, alcance o media anchura) y `speed` en píxeles/s.
- * Daño base subido el 01/12/2026 en las que empezaban muy flojas (Aguijones, Reguero, Ajo, Viento, Espada, Fasor, Munición
+ * Daño base subido el 01/12/2026 en las que empezaban muy flojas (Aguijones, Reguero, Incienso, Viento, Espada, Láser Pulsante, Munición
  * y Singularidad) para que los enemigos no se acumulen en los primeros minutos.
  * Las evoluciones (content/evolutions.ts) no están en `WEAPONS` (no se ofrecen al subir de nivel), pero sí en `WEAPON_BY_ID`.
  */
 export const WEAPONS: WeaponDef[] = [
   {
     id: 'whip',
-    name: 'Látigo',
+    name: 'Flagelo',
     description: 'Azota en horizontal hacia donde miras; atraviesa a todos.',
     attack: 'Cuerpo a cuerpo horizontal',
     icon: 'w_whip',
@@ -37,7 +37,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'spark',
-    name: 'Varita Mágica',
+    name: 'Báculo Arcano',
     description: 'Lanza un orbe lento que rebota de enemigo en enemigo y gana un 20 % de daño con cada rebote.',
     attack: 'Orbe que rebota y se hace más fuerte',
     icon: 'w_spark',
@@ -118,7 +118,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'orbs',
-    name: 'Biblia del Rey',
+    name: 'Grimorio Orbital',
     description: 'Libros que giran a tu alrededor durante unos segundos, golpeando y apartando lo que tocan.',
     attack: 'Órbita',
     icon: 'w_orb',
@@ -158,7 +158,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'ember',
-    name: 'Ajo',
+    name: 'Incienso',
     description: 'Un aura que daña sin parar a los enemigos que se te acercan y los aparta.',
     attack: 'Aura',
     icon: 'w_ember',
@@ -175,7 +175,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'cloud',
-    name: 'Agua Bendita',
+    name: 'Frasco Sagrado',
     description: 'Arroja frascos que dejan charcos sagrados que dañan a quien los pisa.',
     attack: 'Charco de daño',
     icon: 'w_cloud',
@@ -217,7 +217,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'storm',
-    name: 'Anillo Relámpago',
+    name: 'Sello del Trueno',
     description: 'Rayos que caen sobre enemigos al azar y dañan a todo el que haya alrededor.',
     attack: 'Rayo del cielo',
     icon: 'w_storm',
@@ -234,7 +234,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'pentagram',
-    name: 'Pentáculo',
+    name: 'Runa del Vacío',
     description: 'Borra a los enemigos normales en pantalla y daña a élites y jefes. Al maximizarlo, conserva toda la experiencia del suelo.',
     attack: 'Limpieza de pantalla',
     icon: 'w_pentagram',
@@ -252,7 +252,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'mana',
-    name: 'Canción de Maná',
+    name: 'Coro Arcano',
     description: 'Una columna vertical de energía que te sigue y daña todo lo que atraviesa.',
     attack: 'Columna vertical',
     icon: 'w_mana',
@@ -289,7 +289,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'laurel',
-    name: 'Laurel',
+    name: 'Corona de Olivo',
     description: 'Cargas que absorben golpes enteros; al romperse, un pulso aparta y aturde a los enemigos. Las recuperan el tiempo y las bajas.',
     attack: 'Escudo con pulso',
     icon: 'w_laurel',
@@ -307,7 +307,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'vento',
-    name: 'Viento Sacro',
+    name: 'Brisa Errante',
     description: 'Tajos rápidos hacia delante; mientras caminas ataca más a menudo y cada vez más fuerte.',
     attack: 'Cuerpo a cuerpo en movimiento',
     icon: 'w_vento',
@@ -326,7 +326,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'victory',
-    name: 'Espada de la Victoria',
+    name: 'Hoja Triunfal',
     description: 'Combos de tajos sobre los enemigos más cercanos; si te golpean, contraataca a tu alrededor.',
     attack: 'Combo de tajos',
     icon: 'w_victory',
@@ -344,7 +344,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'misspell',
-    name: 'Llamas de Hechizografía',
+    name: 'Llamas Rúnicas',
     description: 'Una ráfaga de llamaradas en abanico hacia donde caminas; cada llama quema a varios enemigos.',
     attack: 'Cono de llamas',
     icon: 'w_misspell',
@@ -362,7 +362,7 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'phaser',
-    name: 'Fasor',
+    name: 'Láser Pulsante',
     description: 'Secuencias de cuatro haces horizontales de colores que cruzan la pantalla centrados en un enemigo.',
     attack: 'Haz horizontal',
     icon: 'w_phaser',
@@ -476,8 +476,8 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'tuna1',
-    name: 'Atún Exprés',
-    description: 'Forma rápida del Atún Cambiante: lanza un atún al más cercano que estalla en burbujas.',
+    name: 'Bacalao Exprés',
+    description: 'Forma rápida del Bacalao Cambiante: lanza un bacalao al más cercano que estalla en burbujas.',
     attack: 'Proyectil al más cercano',
     icon: 'w_tuna1',
     interval: 0.2,
@@ -486,14 +486,14 @@ export const WEAPONS: WeaponDef[] = [
       L('+10 % de velocidad', { speed: 15 }),
       L('+21 de daño', { damage: 21 }),
       L('+10 % de velocidad', { speed: 15 }),
-      L('Un atún más', { amount: 1 }),
+      L('Un bacalao más', { amount: 1 }),
       L('+20 % de velocidad', { speed: 30 }),
     ],
   },
 ];
 
 /**
- * Formas del Atún Cambiante (referencia: Penshin Fatcha). Solo la primera (`tuna1`, en `WEAPONS`) se ofrece al subir
+ * Formas del Bacalao Cambiante. Solo la primera (`tuna1`, en `WEAPONS`) se ofrece al subir
  * de nivel; cada evolución (sin pasiva) deja elegir una forma ya desbloqueada o la siguiente, que hereda las mejoras
  * de nivel de todas las anteriores. A partir de la sexta evolución se puede elegir el Milagro (todas a la vez).
  */
@@ -501,8 +501,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   WEAPONS.find((w) => w.id === 'tuna1')!,
   {
     id: 'tuna2',
-    name: 'Atunado',
-    description: 'Forma de duración: un remolino con un atún dentro que persigue a los enemigos.',
+    name: 'Remolino de Bacalao',
+    description: 'Forma de duración: un remolino con un bacalao dentro que persigue a los enemigos.',
     attack: 'Remolino',
     icon: 'w_tuna2',
     interval: 0.25,
@@ -517,8 +517,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna3',
-    name: 'Atún Saltarín',
-    description: 'Forma de velocidad de ataque: atunes que saltan desde abajo y rebotan en los bordes dejando burbujas.',
+    name: 'Bacalao Saltarín',
+    description: 'Forma de velocidad de ataque: bacalaos que saltan desde abajo y rebotan en los bordes dejando burbujas.',
     attack: 'Salto con rebotes',
     icon: 'w_tuna3',
     interval: 0.1,
@@ -533,24 +533,24 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna4',
-    name: 'Lluvia de Atunes',
-    description: 'Forma de cantidad: atunes que llueven en diagonal y dejan charcos de burbujas.',
+    name: 'Lluvia de Bacalaos',
+    description: 'Forma de cantidad: bacalaos que llueven en diagonal y dejan charcos de burbujas.',
     attack: 'Lluvia',
     icon: 'w_tuna4',
     interval: 0.1,
     base: s({ damage: 16, cooldown: 3, amount: 2, area: 16, duration: 1.75, knockback: 10 }),
     levels: [
-      L('Un atún más', { amount: 1 }),
+      L('Un bacalao más', { amount: 1 }),
       L('+16 de daño', { damage: 16 }),
-      L('Un atún más', { amount: 1 }),
+      L('Un bacalao más', { amount: 1 }),
       L('+10 % de área', { area: 1.6 }),
-      L('Dos atunes más', { amount: 2 }),
+      L('Dos bacalaos más', { amount: 2 }),
     ],
   },
   {
     id: 'tuna5',
-    name: 'Atún Colosal',
-    description: 'Forma de área: un atún gigante cae dando una voltereta y deja un gran charco.',
+    name: 'Bacalao Colosal',
+    description: 'Forma de área: un bacalao gigante cae dando una voltereta y deja un gran charco.',
     attack: 'Golpe de área',
     icon: 'w_tuna5',
     base: s({ damage: 24, cooldown: 3, area: 40, duration: 1.75, knockback: 10 }),
@@ -564,8 +564,8 @@ export const TUNA_FORMS: WeaponDef[] = [
   },
   {
     id: 'tuna6',
-    name: 'Atún Insuperable',
-    description: 'Forma de daño: atunes dorados que cruzan la pantalla en horizontal arrollándolo todo.',
+    name: 'Bacalao Insuperable',
+    description: 'Forma de daño: bacalaos dorados que cruzan la pantalla en horizontal arrollándolo todo.',
     attack: 'Embestida horizontal',
     icon: 'w_tuna6',
     interval: 0.25,
@@ -586,8 +586,8 @@ export const TUNA_IDS = TUNA_FORMS.map((f) => f.id);
 const TUNA_EXTRAS: WeaponDef[] = [
   {
     id: 'miracle',
-    name: 'Milagro del Banco',
-    description: 'Todas las formas de atún usadas en la partida atacan a la vez y se reparten sus mejoras.',
+    name: 'Banco de Bacalaos',
+    description: 'Todas las formas de bacalao usadas en la partida atacan a la vez y se reparten sus mejoras.',
     attack: 'Todas las formas',
     icon: 'w_miracle',
     base: s({ cooldown: 1, knockback: 20 }),
@@ -655,7 +655,7 @@ const FAMILY: Record<string, 'fire' | 'lightning' | 'arcane' | 'poison' | 'steel
   tuna6: 'steel',
 };
 
-/** ¿Es un arma de fuego (o la evolución de una)? Cuenta para el Heredero del destino. */
+/** ¿Es un arma de fuego (o la evolución de una)? Cuenta para el Hijo de la fortuna. */
 export const isFireWeapon = (id: string) => FAMILY[behaviourOf(id)] === 'fire';
 
 /** Impacto animado de un arma (o de su evolución): `fx_<familia>_hit`. */

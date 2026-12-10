@@ -124,7 +124,7 @@ export const attackOf = (def: WeaponDef): string =>
   def.attack ?? (def.evolvedFrom ? WEAPON_BY_ID.get(def.evolvedFrom)?.attack : undefined) ?? 'Especial';
 
 export function weaponEntries(): WeaponEntry[] {
-  // Las formas del atún que no se ofrecen al subir de nivel también salen (se consiguen evolucionándolo).
+  // Las formas del bacalao que no se ofrecen al subir de nivel también salen (se consiguen evolucionándolo).
   return [...WEAPONS, ...TUNA_FORMS.filter((f) => !WEAPONS.includes(f))].map((def) => {
     const maxLevel = def.levels.length + 1;
     return {

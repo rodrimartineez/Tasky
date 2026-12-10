@@ -31,7 +31,7 @@ export interface RunRecord {
   mods: RunMods;
   character: string;
   stage: string;
-  /** Arcanas y darkanas de la partida (hasta dos). */
+  /** Arcanas y arcanas oscuras de la partida (hasta dos). */
   arcana: string[];
   startedAt: Timestamp;
   /** null = en curso (empezada y sin resultado). */
@@ -372,7 +372,7 @@ export function startRun(
   /** Ayuda de vuelta aplicada (0 = ninguna), para el historial. */
   comeback = 0,
   release: GameRelease = GAME_RELEASE,
-  /** Arcanas y darkanas elegidas para esta partida (hasta dos, cada una desbloqueada por su logro). */
+  /** Arcanas y arcanas oscuras elegidas para esta partida (hasta dos, cada una desbloqueada por su logro). */
   arcana: string[] = [],
 ): { data: HabitsData; attempt: number; level: number } {
   // Las partidas de prueba no se guardan: no pasan por aquí.

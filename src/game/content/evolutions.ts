@@ -7,7 +7,7 @@ import type { WeaponDef, WeaponStats } from '../sim/types';
  * tiene más niveles. Recetas:
  * - `passives`: pasivas necesarias; a cualquier nivel salvo con `maxed` (al máximo) o `level` (a ese nivel).
  * - `union`: segunda arma (o evolución), también al máximo, que se fusiona con la primera (libera su hueco).
- * El Atún Cambiante evoluciona aparte (sin pasiva, eligiendo forma: sim/upgrades.ts).
+ * El Bacalao Cambiante evoluciona aparte (sin pasiva, eligiendo forma: sim/upgrades.ts).
  * No importa de `weapons.ts` (que sí las importa a ellas) para evitar un ciclo.
  */
 export interface EvolutionDef {
@@ -48,13 +48,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'whip',
     'oakheart',
-    { id: 'galewhip', name: 'Látigo de Sangre', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
+    { id: 'galewhip', name: 'Flagelo Carmesí', description: 'Dos latigazos de sangre enormes; sus críticos te curan.', icon: 'w_galewhip', proj: 'x_galewhip', crit: 0.1 },
     { damage: 184, cooldown: 0.9, amount: 2, area: 100, duration: 0.25, knockback: 50 },
   ),
   evolution(
     'spark',
     'hourglass',
-    { id: 'constellation', name: 'Varita Sagrada', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
+    { id: 'constellation', name: 'Báculo Celeste', description: 'Tres estrellas que rebotan seis veces ganando fuerza: cada rebote traza una constelación y el último estalla en supernova.', icon: 'w_constellation', proj: 'x_constellation', interval: 0.12 },
     { damage: 38, cooldown: 1.8, amount: 3, pierce: 6, area: 6, speed: 210, duration: 3, knockback: 15 },
   ),
   evolution(
@@ -101,7 +101,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'orbs',
     'candle',
-    { id: 'eclipse', name: 'Ritos Impíos', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
+    { id: 'eclipse', name: 'Grimorio Eclipsado', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
     { damage: 129, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
   ),
   evolution(
@@ -120,13 +120,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'ember',
     'herb',
-    { id: 'pyre', name: 'Engullealmas', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
+    { id: 'pyre', name: 'Pira Sagrada', description: 'Un aura enorme que daña y aparta a todo lo cercano, y te cura con cada golpe que da.', icon: 'w_pyre', color: 0x9b5cff },
     { damage: 91, cooldown: 0.7, area: 90, knockback: 18 },
   ),
   evolution(
     'cloud',
     'lodestone',
-    { id: 'plague', name: 'Brebaje Santo', description: 'Grandes charcos que crecen y te siguen allá donde vas, con un daño muy superior al del agua bendita.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
+    { id: 'plague', name: 'Marea Sagrada', description: 'Grandes charcos que crecen y te siguen allá donde vas, con un daño muy superior al del agua bendita.', icon: 'w_plague', proj: 'x_plague', interval: 0.3 },
     { damage: 72, cooldown: 5.5, amount: 4, area: 40, duration: 4.5 },
   ),
   evolution(
@@ -150,7 +150,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'pentagram',
     'tome',
-    { id: 'fullmoon', name: 'Luna Preciosa', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
+    { id: 'fullmoon', name: 'Luna Llena', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
     { damage: 700, cooldown: 40, area: 260 },
   ),
   evolution(
@@ -173,7 +173,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'laurel',
     { passives: ['medalleft', 'medalright'], maxed: true },
-    { id: 'thornmail', name: 'Sudario Carmesí', description: 'Cuatro cargas que se recuperan rápido; ningún golpe pasa de 8 de vida, cada carga gastada devuelve el daño y cada una activa da +8 % de daño.', icon: 'w_thornmail', color: 0xff5a6a },
+    { id: 'thornmail', name: 'Manto Escarlata', description: 'Cuatro cargas que se recuperan rápido; ningún golpe pasa de 8 de vida, cada carga gastada devuelve el daño y cada una activa da +8 % de daño.', icon: 'w_thornmail', color: 0xff5a6a },
     { cooldown: 3.5, amount: 4, area: 70, speed: 6, knockback: 30 },
   ),
   evolution(
@@ -185,19 +185,19 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'victory',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'sole', name: 'Solución Única', description: 'Cada 20 s, una galaxia arrasa la pantalla durante 10 s y te vuelve intocable.', icon: 'w_sole', color: 0x8f7bff },
+    { id: 'sole', name: 'Respuesta Definitiva', description: 'Cada 20 s, una galaxia arrasa la pantalla durante 10 s y te vuelve intocable.', icon: 'w_sole', color: 0x8f7bff },
     { damage: 19, cooldown: 20, area: 400, duration: 10 },
   ),
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Anillo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones: prenden a los enemigos, el fuego salta de uno a otro y los que mueren ardiendo estallan.', icon: 'w_muspell', proj: 'x_ashflame' },
+    { id: 'muspell', name: 'Círculo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones: prenden a los enemigos, el fuego salta de uno a otro y los que mueren ardiendo estallan.', icon: 'w_muspell', proj: 'x_ashflame' },
     { damage: 60, cooldown: 1.3, amount: 14, area: 14, speed: 90, duration: 0.55, knockback: 2 },
   ),
   evolution(
     'phaser',
     { passives: ['hourglass'], maxed: true },
-    { id: 'photonstorm', name: 'Tormenta de Fotones', description: 'Una estrella de seis haces de colores cruza a un enemigo en todas las direcciones y estalla en su centro; a veces lanza estrellas extra.', icon: 'w_photonstorm', interval: 0.15 },
+    { id: 'photonstorm', name: 'Tempestad Láser', description: 'Una estrella de seis haces de colores cruza a un enemigo en todas las direcciones y estalla en su centro; a veces lanza estrellas extra.', icon: 'w_photonstorm', interval: 0.15 },
     { damage: 21, cooldown: 3, amount: 4, area: 6, knockback: 2 },
   ),
   evolution(

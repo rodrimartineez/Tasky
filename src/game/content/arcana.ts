@@ -1,7 +1,7 @@
 import type { Stats } from '../sim/types';
 
 /**
- * Arcanas y darkanas (adaptadas de Vampire Survivors): cartas que se eligen al empezar una partida, hasta dos por
+ * Arcanas y arcanas oscuras: cartas que se eligen al empezar una partida, hasta dos por
  * partida y mezclando ambas clases. No se compran: cada una se desbloquea sola al cumplir su logro de hábitos
  * (habits/core/records.ts), así que solo se consiguen cumpliendo hábitos. Sus efectos van en `apply` (estadísticas) o
  * en la simulación (sim/arcana.ts), que consulta `RunConfig.arcana`.
@@ -9,7 +9,7 @@ import type { Stats } from '../sim/types';
 export interface ArcanaDef {
   id: string;
   name: string;
-  /** Arcana (marco dorado) o darkana (marco violeta). */
+  /** Arcana (marco dorado) o arcana oscura (marco violeta). */
   dark: boolean;
   icon: string;
   /** Qué hace, en una frase. */
@@ -26,7 +26,7 @@ export const MAX_ARCANA = 2;
 export const ARCANA: ArcanaDef[] = [
   {
     id: 'chaos',
-    name: 'Caos en la noche oscura',
+    name: 'Noche sin estrellas',
     dark: false,
     icon: 'a_chaos',
     text: 'La velocidad de los proyectiles oscila entre −50 % y +50 % cada 10 s y gana un 1 % por nivel.',
@@ -34,7 +34,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'tragic',
-    name: 'Princesa trágica',
+    name: 'Reina olvidada',
     dark: false,
     icon: 'a_tragic',
     text: 'Las armas se recargan un 50 % más rápido mientras te mueves.',
@@ -42,7 +42,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'waltz',
-    name: 'Vals de perlas',
+    name: 'Danza de nácar',
     dark: false,
     icon: 'a_waltz',
     text: 'Los proyectiles rectos rebotan hasta 3 veces hacia otro enemigo cercano.',
@@ -50,7 +50,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'sarabande',
-    name: 'Sarabanda de la curación',
+    name: 'Canto sanador',
     dark: false,
     icon: 'a_sarabande',
     text: 'La curación se duplica y, al curarte, dañas a los enemigos cercanos por esa cantidad.',
@@ -58,7 +58,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'beginning',
-    name: 'Principio',
+    name: 'Origen',
     dark: false,
     icon: 'a_beginning',
     text: '+1 proyectil en las armas; el arma inicial y su evolución ganan +3 en lugar de +1.',
@@ -69,7 +69,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'ironblue',
-    name: 'Voluntad azul de hierro',
+    name: 'Temple de acero',
     dark: false,
     icon: 'a_ironblue',
     text: 'Los proyectiles rectos rebotan hasta 3 veces hacia otro enemigo cercano y atraviesan 2 enemigos más.',
@@ -77,7 +77,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'sapphire',
-    name: 'Niebla de zafiro',
+    name: 'Bruma de cobalto',
     dark: true,
     icon: 'a_sapphire',
     text: 'Cada vez que un arma ataca, tiene un 25 % de probabilidad de volver a atacar casi al instante.',
@@ -85,7 +85,7 @@ export const ARCANA: ArcanaDef[] = [
   },
   {
     id: 'heir',
-    name: 'Heredero del destino',
+    name: 'Hijo de la fortuna',
     dark: true,
     icon: 'a_heir',
     text: 'Cada 25 enemigos abatidos con fuego dan +1 de vida máxima y +0,4 % de daño (hasta 60 veces).',

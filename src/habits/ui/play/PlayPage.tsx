@@ -46,7 +46,7 @@ const MODS: { id: keyof RunMods; name: string }[] = [
 /** Milisegundos que se ve el aviso de «Nivel requerido» al tocar un modificador bloqueado. */
 const LOCKED_NOTE_MS = 2500;
 
-/** Arcanas y darkanas elegidas: preferencia de este dispositivo (no cambian la progresión, no hace falta sincronizarlas). */
+/** Arcanas y arcanas oscuras elegidas: preferencia de este dispositivo (no cambian la progresión, no hace falta sincronizarlas). */
 const EXTRAS_KEY = 'tasky-game-extras';
 function loadExtras(): { arcana: string[] } {
   try {
@@ -148,7 +148,7 @@ export function PlayPage() {
   const ownedStages = STAGES.filter((s) => isUnlocked(eco, `stage:${s.id}`));
   const [viewing, setViewing] = useState<string | null>(null);
   const stageDef = STAGES.find((s) => s.id === viewing) ?? ownedStages[0] ?? STAGES[0];
-  // Cartas de arcana y darkana: cada una se desbloquea con su logro de hábitos (no se compran).
+  // Cartas de arcana y arcana oscura: cada una se desbloquea con su logro de hábitos (no se compran).
   const cardOwned = (def: (typeof ARCANA)[number]) => eco.testMode || earned.has(def.achievement);
   const cardsOwned = ARCANA.filter(cardOwned).length;
   // Lo elegido puede haber dejado de estar disponible (al salir del modo de pruebas): entonces, nada.

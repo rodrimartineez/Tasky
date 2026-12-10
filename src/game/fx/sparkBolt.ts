@@ -4,14 +4,14 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Proyectil de la Varita Mágica (orbe) y de la Varita Sagrada (estrella), mirando a la derecha y con el origen en su
+ * Proyectil de la Báculo Arcano (orbe) y de la Báculo Celeste (estrella), mirando a la derecha y con el origen en su
  * centro: núcleo que late, halo, destellos que orbitan y una estela corta hacia atrás. `phase` (0–1) es un ciclo
  * completo, así que se precalcula en pocos fotogramas en bucle.
  */
 
 export interface SparkBoltOptions {
   color: number;
-  /** Estrella de cuatro puntas (Varita Sagrada) en vez de orbe. */
+  /** Estrella de cuatro puntas (Báculo Celeste) en vez de orbe. */
   star: boolean;
   seed: number;
 }

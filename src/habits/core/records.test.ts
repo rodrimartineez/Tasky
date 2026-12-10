@@ -81,7 +81,7 @@ describe('estadísticas y logros', () => {
   });
 });
 
-describe('arcanas y darkanas', () => {
+describe('arcanas y arcanas oscuras', () => {
   it('cada carta tiene su propio logro de hábitos, y los de juego no desbloquean cartas', () => {
     const achievements = ARCANA.map((a) => a.achievement);
     expect(new Set(achievements).size).toBe(ARCANA.length);
@@ -98,7 +98,7 @@ describe('arcanas y darkanas', () => {
   });
 
   it('solo se pueden llevar si se ha cumplido su logro y quedan registradas en la partida', () => {
-    const d = withRewards(8); // racha de 8: logro «Racha de 7» (Caos en la noche oscura)
+    const d = withRewards(8); // racha de 8: logro «Racha de 7» (Noche sin estrellas)
     expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['waltz'])).toThrow(EconomyError);
     expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['chaos', 'chaos'])).toThrow(EconomyError);
     const e = play(d, 1, { gold: 10, time: 60, kills: 1, won: false, xpLevel: 1 }, ['chaos']);

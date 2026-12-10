@@ -163,7 +163,7 @@ describe('simulación', () => {
         else if (w.phase === 'purge') purgeItems(w, [], []);
         else step(w, DT, 1, 0);
       }
-      // El Laurel no hace daño: protege con su escudo.
+      // El Corona de Olivo no hace daño: protege con su escudo.
       if (weapon.id === 'laurel') expect(shielded, weapon.name).toBe(true);
       else expect(w.player.weapons[0].dealt, weapon.name).toBeGreaterThan(0);
       expect(finite(w)).toBe(true);

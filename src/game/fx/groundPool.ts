@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Charco de zona (Agua Bendita y sus evoluciones, burbujas del atún, Ritos Impíos y lava): borde que ondula, interior
+ * Charco de zona (Frasco Sagrado y sus evoluciones, burbujas del bacalao, Grimorio Eclipsado y lava): borde que ondula, interior
  * con reflejos que derivan, ondas que se expanden y motas que suben. Origen en el centro. Función pura del reloj `time`.
  */
 

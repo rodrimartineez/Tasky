@@ -1,5 +1,5 @@
 /**
- * Arsenal: iconos 16×16 de las armas finales/evolucionadas (victoria, sol, hechizos, rayos, atunes...)
+ * Arsenal: iconos 16×16 de las armas finales/evolucionadas (victoria, sol, hechizos, rayos, bacalaos...)
  * y sus proyectiles/efectos (x_*). Arte original en texto; cada carácter es una clave de PALETTE ('.' = transparente).
  */
 export const ART: Record<string, string[]> = {
@@ -766,7 +766,7 @@ export const ART: Record<string, string[]> = {
   ],
   x_ram: ['..kkkkkk....', '.kDTTTTkkk..', 'kDTqTTTSWWk.', 'kDTTTTTSWwWk', 'kDTqTTTSWWk.', '.kDTTTTkkk..', '..kkkkkk....'],
   x_press: ['..kkkkkkk.', '.kSWWWWSkk', 'kWwcLcwWkk', 'kWLcCcLWSk', 'kWwcLcwWkk', '.kSWWWWSkk', '..kkkkkkk.'],
-  // Llama en blanco para teñir (Llamas de Hechizografía, chispa del Reguero), y grano de pólvora.
+  // Llama en blanco para teñir (Llamas Rúnicas, chispa del Reguero), y grano de pólvora.
   x_flametongue: ['.....W......', '.....WW.....', '....WLW.....', '....WLWW....', '...WWLLW....', '...WLLLWW...', '..WWLwwLW...', '..WLwwwLWW..', '.WWLwwwwLW..', '.WLwwwwwLWW.', 'WWLwwwwwwLW.', 'WLwwwwwwwLWW', 'WLwwwwwwwwLW', '.WLwwwwwwLW.', '..WLLwwLLW..', '...WWWWWW...'],
   x_grain: ['.nS.', 'nnnS', '.nn.'],
   // Variedad (santuario, meteorito) y nuevo aspecto de los Dados del Destino (02/12/2026).

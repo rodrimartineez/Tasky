@@ -64,7 +64,7 @@ const AMBIENT_COUNT = 28;
 const SHADE_SIZE = 256;
 /** Opacidad de las capas de armas y efectos. */
 const EFFECTS_ALPHA = 0.82;
-/** Lado (px) de las texturas de degradado del Ajo. */
+/** Lado (px) de las texturas de degradado del Incienso. */
 const GLOW_SIZE = 256;
 const SHADE_CLEAR = 52;
 
@@ -268,7 +268,7 @@ export class Renderer {
   private zones: { x: number; y: number; r: number }[] = [];
 
   /**
-   * Opacidad de un círculo grande de arma (charcos del Agua Bendita y el Brebaje Santo, vórtices de la Singularidad y el
+   * Opacidad de un círculo grande de arma (charcos del Frasco Sagrado y el Marea Sagrada, vórtices de la Singularidad y el
    * Horizonte de Sucesos): baja si tapa a un jefe o la zona de uno de sus ataques, para que se lea dónde está y dónde va a
    * golpear. Lejos de ellos el efecto queda igual.
    */
@@ -423,7 +423,7 @@ export class Renderer {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, SHADE_SIZE, SHADE_SIZE);
     this.shadeHole = new Sprite(Texture.from(canvas));
-    // Ajo: halo y onda suaves (degradados con filtrado lineal, sin pixelar), blancos para teñirlos con el color del arma.
+    // Incienso: halo y onda suaves (degradados con filtrado lineal, sin pixelar), blancos para teñirlos con el color del arma.
     this.garlicHalo = this.radialTexture([[0, 0.1], [0.55, 0.13], [0.8, 0.24], [0.93, 0.5], [0.975, 0.32], [1, 0]]);
     this.garlicRipple = this.radialTexture([[0.7, 0], [0.9, 0.45], [0.97, 0.7], [1, 0]]);
     this.shadeHole.anchor.set(0.5);
@@ -604,7 +604,7 @@ export class Renderer {
   }
 
   /** Añade una partícula si cabe (tope según la calidad). */
-  /** Tramo recto entre dos puntos con la textura de un píxel (líneas continuas: látigo, manecillas). */
+  /** Tramo recto entre dos puntos con la textura de un píxel (líneas continuas: flagelo, manecillas). */
   private segment(pool: Pool, x1: number, y1: number, x2: number, y2: number, width: number, tint: number, alpha: number, add = false) {
     const seg = pool.next(this.tex('px'));
     seg.position.set((x1 + x2) / 2, (y1 + y2) / 2);
@@ -716,7 +716,7 @@ export class Renderer {
   }
 
   /**
-   * Libro de Ritos Impíos: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
+   * Libro de Grimorio Eclipsado: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
    * suelo por el que se lanzan y chispas sagradas.
    */
   private drawRiteBook(pool: Pool, shot: Projectile) {
@@ -800,7 +800,7 @@ export class Renderer {
   }
 
   /**
-   * Espada de la Victoria. Tres lecturas distintas: el tajo de combo (media luna que barre en dos filos, de acero blanco
+   * Hoja Triunfal. Tres lecturas distintas: el tajo de combo (media luna que barre en dos filos, de acero blanco
    * a oro según avanza el combo, con estrella de impacto y chispas), el contraataque (seis cuchillas radiales azul hielo
    * con onda expansiva, `orbitR` < 0) y el remate (una columna de luz dorada que cae del cielo, `x_finisher`).
    */
@@ -871,7 +871,7 @@ export class Renderer {
   }
 
   /**
-   * Viento Sacro: media luna turquesa que barre rápida, con rachas de viento que salen disparadas por delante y un
+   * Brisa Errante: media luna turquesa que barre rápida, con rachas de viento que salen disparadas por delante y un
    * filo cian; el Vendaval la vuelve carmesí y rosa.
    */
   private drawGust(pool: Pool, shot: Projectile, s: Sprite, t: number, crimson: boolean) {
@@ -1289,8 +1289,8 @@ export class Renderer {
       hero.scale.set(hero.scale.x * (1 + 0.25 * Math.sin(t * Math.PI)), 1 + 0.25 * Math.sin(t * Math.PI));
       hero.tint = Math.floor(this.clock * 24) % 2 === 0 ? 0xffffff : 0xffe08a;
     }
-    // Escudo del Laurel: una hoja por carga que orbita (las vacías, tenues; la próxima brilla al acercarse a recuperarse) y una burbuja
-    // mientras quede alguna; con el Sudario Carmesí, espinas rojas.
+    // Escudo del Corona de Olivo: una hoja por carga que orbita (las vacías, tenues; la próxima brilla al acercarse a recuperarse) y una burbuja
+    // mientras quede alguna; con el Manto Escarlata, espinas rojas.
     const shield = p.shield ?? 0;
     const shieldWeapon = p.weapons.find((x) => x.id === 'thornmail' || x.id === 'laurel');
     if (shieldWeapon && dying === null) {
@@ -1497,7 +1497,7 @@ export class Renderer {
   }
 
   /**
-   * Indicadores en el borde de la pantalla hacia los cofres y el santuario que quedan fuera de ella (como en Vampire
+   * Indicadores en el borde de la pantalla hacia los cofres y el santuario que quedan fuera de ella (como en los juegos del género
    * Survivors): una insignia con fondo oscuro, aro y halo de su color que laten, su icono dentro y una flecha gruesa con
    * contorno que apunta al objetivo. Se quedan dentro de los márgenes seguros y, arriba, a la altura del tiempo de
    * partida (el desenfoque del sistema en el iPhone taparía el borde).
@@ -1712,7 +1712,7 @@ export class Renderer {
         return;
       }
       case 'meteor': {
-        // Cae del cielo: sombra en el suelo que se concreta al caer y el atún dando vueltas con su estela.
+        // Cae del cielo: sombra en el suelo que se concreta al caer y el bacalao dando vueltas con su estela.
         const t = 1 - Math.max(0, shot.life) / shot.total;
         const shadow = pool.next(this.tex('disc'));
         shadow.position.set(shot.tx, shot.ty);
@@ -1889,7 +1889,7 @@ export class Renderer {
         return;
       }
       case 'critter': {
-        // Remolino: gira deformándose, con polvo en la base y un atún dando vueltas dentro.
+        // Remolino: gira deformándose, con polvo en la base y un bacalao dando vueltas dentro.
         const base = pool.next(this.tex('disc'));
         base.position.set(shot.x, shot.y + 7);
         base.scale.set(9 / CIRCLE_RADIUS, 3 / CIRCLE_RADIUS);
@@ -1997,7 +1997,7 @@ export class Renderer {
         return;
       }
       case 'leap': {
-        // Atún saltarín: gira en el aire, se mece junto al jugador y suelta burbujas.
+        // Bacalao saltarín: gira en el aire, se mece junto al jugador y suelta burbujas.
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
         s.rotation = shot.total === 0 ? Math.atan2(shot.vy, shot.vx || 0.001) : Math.sin(this.clock * 6) * 0.3;
@@ -2013,7 +2013,7 @@ export class Renderer {
         this.drawWisp(pool, shot);
         return;
       case 'galaxy': {
-        // Solución Única: la pantalla se oscurece y se llena de una galaxia que gira; el jugador, dentro, es intocable.
+        // Respuesta Definitiva: la pantalla se oscurece y se llena de una galaxia que gira; el jugador, dentro, es intocable.
         const elapsed = shot.sx - shot.life;
         const fade = Math.min(1, shot.life, elapsed * 4 + 0.2);
         const warn = shot.life < 1.2 ? 0.6 + 0.4 * Math.sin(this.clock * 30) : 1;
@@ -2360,8 +2360,8 @@ export class Renderer {
     this.drawPixelfx(pool, this.pixelfx.crystal, this.heroAt.x, this.heroAt.y, [half * 2, half * 2, half, half], (p) => drawCrystalArc(p, this.clock, options));
   }
 
-  /** Llamas de Hechizografía: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */
-  /** Anillo Infernal: cada llama es una llama de pixelfx y, una vez por anillo, se dibuja la corona de fuego que las une. */
+  /** Llamas Rúnicas: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */
+  /** Círculo Infernal: cada llama es una llama de pixelfx y, una vez por anillo, se dibuja la corona de fuego que las une. */
   private drawInfernalRing(shot: Projectile, t: number) {
     const key = `${shot.sx},${shot.sy}`;
     if (!this.ringsDrawn.has(key)) {
@@ -2429,7 +2429,7 @@ export class Renderer {
   }
 
   /**
-   * Ajo / Engullealmas: halo translúcido y suave (degradado, no pixelado) que respira, con un borde más claro y ondas
+   * Incienso / Pira Sagrada: halo translúcido y suave (degradado, no pixelado) que respira, con un borde más claro y ondas
    * que salen del centro. La evolución es más intensa, brilla en aditivo y lanza dos ondas desfasadas.
    */
   private drawGarlicAura(x: number, y: number, radius: number, color: number, evolved: boolean) {
@@ -2461,7 +2461,7 @@ export class Renderer {
   }
 
   /**
-   * Canción de Maná / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
+   * Coro Arcano / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
    * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {

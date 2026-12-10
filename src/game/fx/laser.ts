@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Haz del Fasor y de la Tormenta de Fotones, a lo largo del eje x con el origen en su extremo inicial: halo del color del
+ * Haz del Láser Pulsante y de la Tempestad Láser, a lo largo del eje x con el origen en su extremo inicial: halo del color del
  * haz, núcleo blanco que se estrecha al apagarse, pulsos de luz que lo recorren y destellos en los extremos.
  * Función pura de `u` (0–1, avance de la vida del haz).
  */

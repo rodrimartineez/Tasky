@@ -348,15 +348,15 @@ export const HOOKS: {
   hurt?: (w: World, amount: number) => void;
   /** Un arma (índice en `player.weapons`) abate a un enemigo. */
   kill?: (w: World, weapon: number) => void;
-  /** Muere un enemigo en llamas (Anillo Infernal). */
+  /** Muere un enemigo en llamas (Círculo Infernal). */
   burnt?: (w: World, e: Enemy) => void;
-  /** Se rompe una carga del escudo del arma de ese índice (Laurel, Sudario). */
+  /** Se rompe una carga del escudo del arma de ese índice (Corona de Olivo, Sudario). */
   shieldBreak?: (w: World, weapon: number) => void;
   /** Probabilidad de crítico extra del arma en su estado actual. */
   crit?: (w: World, weapon: number) => number;
 } = {};
 
-/** Cura de las armas (Látigo de Sangre, Engullealmas…): con tope por segundo, como el robo de vida. */
+/** Cura de las armas (Flagelo Carmesí, Pira Sagrada…): con tope por segundo, como el robo de vida. */
 export function healPlayer(w: World, amount: number) {
   const p = w.player;
   const healed = Math.min(amount, p.healPool ?? 0);
@@ -364,14 +364,14 @@ export function healPlayer(w: World, amount: number) {
   heal(w, healed);
 }
 
-/** ¿Lleva la partida esa arcana o darkana? */
+/** ¿Lleva la partida esa arcana o arcana oscura? */
 export const hasArcana = (w: World, id: string) => w.config.arcana?.includes(id) ?? false;
 
-/** Radio y umbral de la onda de la Sarabanda de la curación. */
+/** Radio y umbral de la onda de la Canto sanador. */
 const SARABANDE = { radius: 90, threshold: 4 };
 
 /**
- * Toda la curación pasa por aquí. Con la Sarabanda de la curación se duplica y la vida recuperada se devuelve como
+ * Toda la curación pasa por aquí. Con la Canto sanador se duplica y la vida recuperada se devuelve como
  * daño a los enemigos cercanos (acumulada, para que la regeneración continua no haga daño a cada fotograma).
  */
 export function heal(w: World, amount: number) {
@@ -395,7 +395,7 @@ export function heal(w: World, amount: number) {
 export const WEAPON_BOOST = { base: 0.04, early: 0.08, until: 600 };
 export const weaponBoost = (w: World) => 1 + WEAPON_BOOST.base + WEAPON_BOOST.early * Math.max(0, 1 - w.time / WEAPON_BOOST.until);
 
-/** Sudario Carmesí: cada carga activa da `SHROUD.might` más de daño. */
+/** Manto Escarlata: cada carga activa da `SHROUD.might` más de daño. */
 const shroudMight = (w: World) => ((w.player.shield ?? 0) > 0 && w.player.weapons.some((x) => x.id === 'thornmail') ? 1 + SHROUD.might * (w.player.shield ?? 0) : 1);
 
 /**
@@ -437,16 +437,16 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
 }
 
 /**
- * Estallido del Oráculo al romperse una carga del Laurel: daño (× daño del personaje y +`perLevel` por nivel del Laurel),
+ * Estallido del Oráculo al romperse una carga del Corona de Olivo: daño (× daño del personaje y +`perLevel` por nivel del Corona de Olivo),
  * radio (× área) y empuje. Sin él, el Oráculo no tendría con qué abatir enemigos.
  */
 export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback: 90 };
 
-/** Sudario Carmesí: tope de daño por golpe y represalia (daño recibido, con tope, +10 % por nivel de Coraza). */
+/** Manto Escarlata: tope de daño por golpe y represalia (daño recibido, con tope, +10 % por nivel de Coraza). */
 const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1, might: 0.08 };
 
 /**
- * Golpe al jugador. El Laurel (y el Sudario) gastan una carga en vez de recibir el daño; el Sudario además limita el
+ * Golpe al jugador. El Corona de Olivo (y el Sudario) gastan una carga en vez de recibir el daño; el Sudario además limita el
  * daño y, con cada carga gastada, estalla devolviéndolo.
  */
 export function hurtPlayer(w: World, amount: number) {

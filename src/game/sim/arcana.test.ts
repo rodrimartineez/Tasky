@@ -10,7 +10,7 @@ import { updateWeapons } from './weapons';
 const DT = 1 / 60;
 const world = (arcana: string[], character = 'wanderer') => createWorld(buildRunConfig(10, character, 'withered_woods', {}, { arcana }));
 
-describe('arcanas y darkanas', () => {
+describe('arcanas y arcanas oscuras', () => {
   it('las 8 cartas existen y se limitan a dos por partida', () => {
     expect(ARCANA).toHaveLength(8);
     expect(ARCANA.filter((a) => a.dark).map((a) => a.id)).toEqual(['sapphire', 'heir']);
@@ -24,7 +24,7 @@ describe('arcanas y darkanas', () => {
     expect(world(['beginning']).player.stats.amount).toBe(base.player.stats.amount + 1);
   });
 
-  it('Sarabanda de la curación: duplica la curación y daña a los enemigos cercanos', () => {
+  it('Canto sanador: duplica la curación y daña a los enemigos cercanos', () => {
     const w = world(['sarabande']);
     const e = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + 20, w.player.y);
     e.hp = 1000;
@@ -39,7 +39,7 @@ describe('arcanas y darkanas', () => {
     expect(plain.player.hp).toBe(20);
   });
 
-  it('Princesa trágica: las armas se recargan más rápido al moverse', () => {
+  it('Reina olvidada: las armas se recargan más rápido al moverse', () => {
     const slow = world([]);
     const fast = world(['tragic']);
     for (const w of [slow, fast]) {
@@ -50,7 +50,7 @@ describe('arcanas y darkanas', () => {
     expect(fast.player.weapons[0].timer).toBeLessThan(slow.player.weapons[0].timer);
   });
 
-  it('Niebla de zafiro: a veces el arma vuelve a atacar casi al instante', () => {
+  it('Bruma de cobalto: a veces el arma vuelve a atacar casi al instante', () => {
     const w = world(['sapphire']);
     let quick = 0;
     for (let i = 0; i < 200; i++) {
@@ -62,7 +62,7 @@ describe('arcanas y darkanas', () => {
     expect(quick).toBeLessThan(120);
   });
 
-  it('Heredero del destino: las bajas con fuego dan vida máxima y daño', () => {
+  it('Hijo de la fortuna: las bajas con fuego dan vida máxima y daño', () => {
     const w = world(['heir']);
     w.player.weapons[0].id = 'firewand';
     const maxHp = w.player.stats.maxHp;
@@ -77,7 +77,7 @@ describe('arcanas y darkanas', () => {
     expect(w.player.stats.might).toBeCloseTo(might + 0.004);
   });
 
-  it('Vals de perlas: el proyectil rebota hacia otro enemigo en vez de morir', () => {
+  it('Danza de nácar: el proyectil rebota hacia otro enemigo en vez de morir', () => {
     const w = world(['waltz']);
     const a = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + 30, w.player.y);
     const b = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + 30, w.player.y + 100);

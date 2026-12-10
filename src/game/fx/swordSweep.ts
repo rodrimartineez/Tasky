@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Tajo de combo de la Espada de la Victoria, con el origen en el centro del golpe: un arco cuya punta avanza mientras la
+ * Tajo de combo de la Hoja Triunfal, con el origen en el centro del golpe: un arco cuya punta avanza mientras la
  * cola se apaga, con filo blanco, centelleos y una estrella de impacto al empezar. `heat` (0–1) lo vuelve de acero azul
  * a dorado según el combo. Función pura de `u` (0–1).
  */

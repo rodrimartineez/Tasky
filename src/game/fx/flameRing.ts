@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Anillo Infernal: corona de fuego que se expande desde el lanzador, con lenguas hacia fuera, borde interior al rojo
+ * Círculo Infernal: corona de fuego que se expande desde el lanzador, con lenguas hacia fuera, borde interior al rojo
  * blanco, arcos de calor que giran, brasas que salen despedidas y una onda de luz. Origen en el centro. `u` (0–1).
  */
 

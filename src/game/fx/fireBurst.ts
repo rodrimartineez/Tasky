@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Explosión de fuego (Mecha Detonante y Llamas de Hechizografía), vista desde arriba y con el origen en el centro:
+ * Explosión de fuego (Mecha Detonante y Llamas Rúnicas), vista desde arriba y con el origen en el centro:
  * destello, bola de fuego turbulenta que pasa de blanco a rojo, onda de choque, chispas y humo que queda. `u` (0–1).
  */
 

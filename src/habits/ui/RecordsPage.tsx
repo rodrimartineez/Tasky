@@ -99,7 +99,7 @@ export function RecordsPage() {
                       <small>{a.def.text}</small>
                       {card && (
                         <small className={styles.reward}>
-                          Recompensa: {card.dark ? 'darkana' : 'arcana'} {card.name}
+                          Recompensa: {card.dark ? 'arcana oscura' : 'arcana'} {card.name}
                         </small>
                       )}
                       {!a.done && (

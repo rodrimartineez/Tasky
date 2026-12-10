@@ -14,7 +14,7 @@ import { withUpgrades } from './upgrades';
  * - `infinite` / `mirror`: modificadores combinables de la partida. En los niveles de jefe (múltiplos de 7)
  *   aparece el jefe de ciclo con cualquiera.
  * - `boost`: ayuda temporal solo para esta partida (fracciones: 0,3 = +30 %), p. ej. la ayuda de vuelta.
- * - `arcana`: arcanas y darkanas elegidas (hasta dos): cambian el personaje o las reglas de esta partida.
+ * - `arcana`: arcanas y arcanas oscuras elegidas (hasta dos): cambian el personaje o las reglas de esta partida.
  * - `variety`: modificador, sucesos, santuarios… (content/variety.ts). Lo activan las partidas de la app.
  */
 export function buildRunConfig(
