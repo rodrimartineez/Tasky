@@ -219,7 +219,7 @@ describe('revivir', () => {
   });
 });
 
-describe('escalada dentro de la partida (Fase 8)', () => {
+describe('escalada dentro de la partida', () => {
   const at = (minute: number) => {
     const w = createWorld(config(3));
     w.time = minute * 60;

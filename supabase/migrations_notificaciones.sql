@@ -1,5 +1,5 @@
 -- Notificaciones push (iPhone/PWA). Pegar en el SQL editor de Supabase (idempotente).
--- Antes, desplegar la función: npm run notify:deploy (y sus secretos VAPID, ver TASKY_GUIDE.md).
+-- Antes, desplegar la función: npm run notify:deploy (y sus secretos VAPID).
 
 -- ── Recordatorios de los hábitos: horas locales "HH:MM" ─────────────────────────────────────────
 alter table public.habits add column if not exists reminders text[] not null default '{}';

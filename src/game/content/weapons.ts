@@ -622,7 +622,7 @@ export function weaponStatsAt(def: WeaponDef, level: number): WeaponStats {
   return stats;
 }
 
-/** Familia de elemento de cada arma base (ARTE_GUIA.md): da el color y el impacto animado. */
+/** Familia de elemento de cada arma base: da el color y el impacto animado. */
 const FAMILY: Record<string, 'fire' | 'lightning' | 'arcane' | 'poison' | 'steel'> = {
   whip: 'steel',
   spark: 'arcane',

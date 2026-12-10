@@ -1,7 +1,7 @@
 import type { RunConfig } from './types';
 
 /**
- * Dificultad por nivel (HABITS_GUIDE §11, ANALISIS_ECONOMIA.md §11). Se suma a la escalada por minutos de cada partida.
+ * Dificultad por nivel. Se suma a la escalada por minutos de cada partida.
  *
  * El nivel solo sube al superar uno (llegar al minuto 15), así que la curva marca el ritmo de avance: la dureza del
  * nivel L es la «frontera» medida para un jugador que cumple ~100 % de sus hábitos en su día L (la dificultad más
@@ -47,7 +47,7 @@ export const levelGold = (level: number) => 1 + DIFFICULTY.goldA * Math.pow(Math
 /** El daño sube un tercio de lo que sube la vida al endurecer (y baja igual que ella al suavizar). */
 const damageFor = (hp: number) => (hp >= 1 ? 1 + (hp - 1) / 3 : hp);
 /**
- * Densidad según la dureza: equivale a +0,4 % por cada nivel de la curva anterior a la Fase 5d (con la que se midió
+ * Densidad según la dureza: equivale a +0,4 % por cada nivel de la curva anterior (con la que se midió
  * la frontera), hasta ×1,3.
  */
 const densityFor = (hp: number) =>
@@ -65,7 +65,7 @@ export const runGold = (config: Pick<RunConfig, 'level' | 'mirror' | 'goldScale'
   levelGold(config.level) * (config.mirror ? MIRROR_GOLD : 1) * (config.goldScale ?? 1);
 
 /**
- * Bonificación de oro por supervivencia al acabar la partida (ANALISIS_ECONOMIA.md §10–11). Solo existe en niveles
+ * Bonificación de oro por supervivencia al acabar la partida. Solo existe en niveles
  * altos (en el nivel 1 vale 0) y crece mucho con los minutos sobrevividos a partir del 10: la pagan las partidas
  * largas de un personaje fuerte, es decir, la constancia en los hábitos.
  */

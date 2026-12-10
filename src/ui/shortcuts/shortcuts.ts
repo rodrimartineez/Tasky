@@ -1,4 +1,4 @@
-/** Atajos disponibles, agrupados por contexto. Fuente única de la ayuda (y de TASKY_GUIDE §3.6). */
+/** Atajos disponibles, agrupados por contexto. Fuente única de la ayuda. */
 export const SHORTCUT_GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = [
   {
     title: 'Inicio',

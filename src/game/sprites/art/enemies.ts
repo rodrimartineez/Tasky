@@ -1,4 +1,4 @@
-/** Enemigos normales (ARTE_GUIA.md). Dibujados mirando a la derecha. */
+/** Enemigos normales. Dibujados mirando a la derecha. */
 export const ART: Record<string, string[]> = {
   e_slime: [
     '.....kkkkk.....',

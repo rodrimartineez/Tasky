@@ -214,7 +214,7 @@ describe('rachas en las recompensas', () => {
   });
 });
 
-describe('escudo de racha (Fase 5b)', () => {
+describe('escudo de racha', () => {
   const days = (from: number, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 10, from + i)).toISOString().slice(0, 10));
 
   const dayN = (n: number) => days(n, 1)[0];

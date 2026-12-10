@@ -6,7 +6,7 @@ import { GAME_RELEASE, type GameRelease } from './release';
 import { addDays, dateInZone, daysBetween, periodEnd, periodStart } from './periods';
 
 /**
- * Ayuda de vuelta (IDEAS_MEJORAS_JUEGO.md, C4). Premia *volver* a los hábitos, no dejarlos:
+ * Ayuda de vuelta. Premia *volver* a los hábitos, no dejarlos:
  *
  * - Hace falta una pausa de al menos 14 días seguidos sin cumplir ningún hábito, y que después se vuelva a
  *   cumplir alguno. Mientras la pausa sigue no hay ayuda (no es una ventaja permanente por no cumplir).

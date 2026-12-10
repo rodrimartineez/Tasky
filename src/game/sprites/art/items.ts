@@ -1,4 +1,4 @@
-/** Arte de la Fase 7 (ARTE_GUIA.md): sustituye a los sprites del mismo nombre de data.ts. */
+/** Arte de los objetos: sustituye a los sprites del mismo nombre de data.ts. */
 export const ART: Record<string, string[]> = {
   p_whetstone: [
     '...........y.h..',

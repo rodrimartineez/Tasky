@@ -1,4 +1,4 @@
-/** Arte de la Fase 7 (ARTE_GUIA.md): armas, evoluciones, proyectiles e impactos. */
+/** Arte de armas, evoluciones, proyectiles e impactos. */
 export const ART: Record<string, string[]> = {
   w_spark: [
     '.......kk.......',

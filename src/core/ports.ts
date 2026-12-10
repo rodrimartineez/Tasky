@@ -45,7 +45,7 @@ export interface AuthorizationRequest {
   email: string;
 }
 
-/** Servidor de sincronización (Supabase en adapters/). Ver TASKY_GUIDE §7.5. */
+/** Servidor de sincronización (Supabase en adapters/). */
 export interface SyncBackend {
   getSession(): Promise<SyncSession | null>;
   /** Avisa cuando la sesión empieza, termina o caduca. Devuelve la función para dejar de escuchar. */
@@ -84,7 +84,7 @@ export interface SyncBackend {
   /** Marca como vistos los avisos actuales. */
   markNotificationsSeen(): Promise<void>;
   /**
-   * Autorización de asistentes (§7.7). Devuelve la petición a confirmar, o directamente la URL de vuelta
+   * Autorización de asistentes. Devuelve la petición a confirmar, o directamente la URL de vuelta
    * si el usuario ya la había autorizado antes.
    */
   getAuthorizationRequest(id: string): Promise<AuthorizationRequest | { redirectUrl: string }>;

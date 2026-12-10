@@ -29,7 +29,7 @@ export const PALETTE: Record<string, string> = {
   c: '#7ee8e0',
   m: '#ff7ac3',
   M: '#b84a8c',
-  // Ampliación de la Fase 7 (ARTE_GUIA.md): más tonos para sombrear como en los personajes.
+  // Paleta ampliada: más tonos para sombrear como en los personajes.
   n: '#1f1b33', // sombra profunda
   e: '#3a2f5c', // sombra violeta
   a: '#ffd9b8', // piel clara
@@ -48,7 +48,7 @@ export const PALETTE: Record<string, string> = {
   L: '#f0f0ff', // blanco frío
 };
 
-/** Todos los sprites: el arte de `art/` (guía en ARTE_GUIA.md) y las cifras de daño. */
+/** Todos los sprites: el arte de `art/` y las cifras de daño. */
 export const SPRITES: Record<string, string[]> = {
   ...ART,
 

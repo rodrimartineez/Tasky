@@ -11,12 +11,12 @@ import { dateInZone } from './periods';
 import { GAME_RELEASE, type GameRelease } from './release';
 
 /**
- * Economía del juego: todo se calcula reproduciendo el ledger (HABITS_GUIDE §4). Nunca se guarda un saldo.
+ * Economía del juego: todo se calcula reproduciendo el ledger. Nunca se guarda un saldo.
  *
  * - Puntos de habilidad: 1 por cada paso registrado (asientos `steps`) y se gastan en mejoras permanentes. Los
  *   asientos de hábitos anteriores a los pasos traían puntos y se siguen contando.
  * - Oro: lo dan las partidas y se gasta en personajes y escenarios.
- * - Intentos (HABITS_GUIDE §11): se ganan cumpliendo hábitos (+1 por cada diario cumplido, +1 por cada porción de un
+ * - Intentos: se ganan cumpliendo hábitos (+1 por cada diario cumplido, +1 por cada porción de un
  *   semanal) y no caducan. Cada partida gasta uno. El nivel solo sube al superar el actual (llegar al minuto 15 en modo normal).
  *
  * Los ids de los asientos son deterministas: dos dispositivos que hacen lo mismo sin conexión generan el mismo

@@ -1,8 +1,8 @@
 import type { Stats } from '../sim/types';
 
 /**
- * Mejoras permanentes del personaje. Se compran con puntos de habilidad: 1 punto por cada paso (ANALISIS_ECONOMIA.md
- * §15). Hasta el nivel 999 (`MAX_UPGRADE_LEVEL`): el coste de cada nivel crece (`cost`) y cada nivel suma lo mismo
+ * Mejoras permanentes del personaje. Se compran con puntos de habilidad: 1 punto por cada paso. Hasta el nivel 999
+ * (`MAX_UPGRADE_LEVEL`): el coste de cada nivel crece (`cost`) y cada nivel suma lo mismo
  * que el anterior o algo menos, así ninguna deja obsoletas a las demás. Las muy potentes (proyectiles, revivir,
  * repeticiones, descartes) tienen coste exponencial: en la práctica solo se compran unas pocas.
  */

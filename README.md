@@ -1,29 +1,66 @@
 # Tasky
 
-Gestor personal de proyectos, tareas e ideas. App de escritorio para Windows (Tauri 2), sin conexión y sin inicio de sesión. Documentación completa: [TASKY_GUIDE.md](TASKY_GUIDE.md).
+Gestor personal de proyectos, tareas, ideas y hábitos. Funciona como aplicación de escritorio en Windows y como web instalable (PWA) en el iPhone, sin conexión y con los datos sincronizados entre dispositivos. Incluye un servidor MCP para gestionar proyectos y tareas hablando con Claude, y un pequeño juego que convierte los hábitos cumplidos en progreso.
 
-## Instalar en Windows
+## Funcionalidades
 
-1. **Generar el instalador** (solo hace falta tras cambiar el código):
-   ```bash
-   npm run tauri build
-   ```
-   El instalador queda en `src-tauri\target\release\bundle\nsis\Tasky_<versión>_x64-setup.exe`.
-2. **Instalar:** doble clic en el instalador → *Instalar* → *Terminar*. No pide permisos de administrador: se instala solo para tu usuario en `%LOCALAPPDATA%\Tasky`.
-   - Si aparece «Windows protegió su PC» (SmartScreen, porque el instalador no está firmado), pulsa *Más información* → *Ejecutar de todas formas*.
-3. **Abrir desde el buscador:** tecla Windows → escribe `tasky` → Enter.
-4. **Anclar a la barra de tareas:** con Tasky abierto, clic derecho en su icono de la barra de tareas → *Anclar a la barra de tareas*. (También: buscador → clic derecho en Tasky → *Anclar a la barra de tareas* / *Anclar a Inicio*.)
+- **Proyectos, tareas e ideas:** estados de proyecto, grupos y fases, orden manual con arrastrar y soltar, tareas programadas y con fecha límite, vista «Hoy».
+- **Hábitos:** diarios y semanales, positivos o de reducción, con rachas, historial y recordatorios.
+- **Juego de hábitos:** cumplir hábitos da intentos y puntos para mejorar a un personaje en un juego de supervivencia en pixel art.
+- **Sin conexión:** la app funciona completa sin Internet y sincroniza los cambios al recuperar la red.
+- **Sincronización y colaboración:** cuentas, proyectos e ideas compartidos con otras personas y cambios en tiempo real.
+- **Integración con Claude (MCP):** consultar y modificar proyectos y tareas desde claude.ai o la app del móvil.
+- **Notificaciones push** en el iPhone para tareas del día, fechas límite y recordatorios de hábitos.
 
-## Actualizar
+## Tecnologías
 
-Genera un instalador nuevo y ejecútalo: reemplaza la versión instalada y **conserva tus datos**. No hace falta desinstalar antes.
+| Parte | Tecnologías |
+| --- | --- |
+| Interfaz | React 19, TypeScript, Vite, CSS Modules, dnd-kit |
+| Escritorio | Tauri 2 (Rust) |
+| Móvil | PWA con service worker e IndexedDB, publicada en Cloudflare Pages |
+| Servidor | Supabase: PostgreSQL con seguridad a nivel de fila, Auth, Realtime y Edge Functions |
+| Juego | PixiJS 8, Web Audio |
+| IA | Servidor MCP (Model Context Protocol) con OAuth |
+| Calidad | Vitest, ESLint, Zod |
 
-## Tus datos
+## Arquitectura
 
-- Archivo: `%APPDATA%\com.tasky.app\tasky.json` (pega la ruta en el Explorador).
-- Copias automáticas diarias (las 14 últimas) en `%APPDATA%\com.tasky.app\backups\`.
-- Copia manual: menú *Copias de seguridad* de la cabecera → *Exportar copia* (va a Descargas) / *Importar copia…*.
-- Desinstalar Tasky (Configuración → Aplicaciones) **no borra** tus datos, salvo que marques la casilla de eliminar los datos de la aplicación en el desinstalador.
+```
+                 ┌──────────────────────────────┐
+                 │  src/core  (lógica pura, TS) │  ← modelo, reglas y fusión de cambios
+                 └──────────────┬───────────────┘
+            ┌───────────────────┼────────────────────┐
+     src/adapters          src/state              src/ui
+  (archivo local, IndexedDB,  (estado de la app)   (componentes React)
+   Supabase)
+            │
+            ▼
+   Supabase (PostgreSQL + Realtime) ◄── Edge Functions: MCP, notificaciones, cuentas
+```
+
+- **Lógica separada de la plataforma.** `src/core` no depende de React, Tauri ni Supabase. Define interfaces (`ports.ts`) que implementan los adaptadores de cada plataforma, así que el mismo código funciona en escritorio, en la web y en el servidor MCP.
+- **Primero en local, después sincronizar.** Cada dispositivo trabaja con su copia de los datos y envía los cambios al servidor cuando hay conexión. Los conflictos se resuelven por la última modificación, los borrados son lógicos y el orden usa índices fraccionales, para que reordenar una tarea no modifique las demás.
+- **Realtime como aviso.** Supabase Realtime solo avisa de que hay cambios y la app descarga lo nuevo con la misma lógica de siempre, así que hay un único camino de sincronización.
+- **PWA en lugar de app nativa para iOS.** Evita la cuenta de pago de Apple Developer y permite instalarla desde Safari con funcionamiento sin conexión.
+- **Juego determinista.** La simulación (`src/game/sim`) no depende del dibujado, así que se puede probar en tests, reanudar partidas exactamente y simular meses de juego para equilibrar la economía.
+
+## Estructura
+
+```
+src/
+  core/       Modelo de datos, reglas de proyectos y tareas, sincronización (con tests)
+  adapters/   Almacenamiento local (Tauri / IndexedDB) y Supabase
+  state/      Estado de la aplicación
+  ui/         Interfaz de Proyectos
+  habits/     Modo Hábitos: núcleo, economía, estudios de equilibrio e interfaz
+  game/       Juego: simulación, contenido, render con PixiJS y audio
+  mcp/        Servidor MCP
+  notify/     Planificación de notificaciones push
+src-tauri/    Aplicación de escritorio (Rust)
+supabase/     Edge Functions y migraciones SQL
+docs/         Guías de configuración
+```
 
 ## Desarrollo
 
@@ -31,58 +68,45 @@ Genera un instalador nuevo y ejecútalo: reemplaza la versión instalada y **con
 npm install
 npm run tauri dev     # app de escritorio con recarga en caliente
 npm run dev           # solo navegador (datos en IndexedDB)
-npm test              # tests
+npm test              # tests con Vitest
 npm run lint
+npm run build         # comprobación de tipos y build de producción
 ```
+
+Las variables de entorno necesarias están en [.env.example](.env.example).
+
+## Instalar en Windows
+
+1. Genera el instalador con `npm run tauri build`. Queda en `src-tauri\target\release\bundle\nsis\`.
+2. Ejecútalo. Se instala solo para tu usuario y no pide permisos de administrador. Como no está firmado, Windows puede mostrar el aviso de SmartScreen: *Más información → Ejecutar de todas formas*.
+3. Para actualizar, genera un instalador nuevo y ejecútalo. Conserva los datos.
+
+**Datos:** `%APPDATA%\com.tasky.app\` (`tasky.json`, `habits.json` y copias de seguridad diarias de los últimos 14 días). También se pueden exportar e importar copias desde el menú de la cabecera.
 
 ## iPhone (PWA)
 
-1. En Safari abre **https://tasky-2dd.pages.dev** → *Compartir → Añadir a pantalla de inicio*.
-2. Abre Tasky desde el icono e inicia sesión con tu cuenta. Funciona también sin conexión.
+1. En Safari, abre la web publicada → *Compartir → Añadir a pantalla de inicio*.
+2. Abre Tasky desde el icono e inicia sesión. Funciona también sin conexión.
 
-Cada vez que se sube código a la rama `main` de GitHub, Cloudflare Pages publica la versión nueva sola; la app instalada se actualiza al abrirla.
+Cada push a `main` publica automáticamente una versión nueva en Cloudflare Pages.
 
-## Sincronización (Supabase)
+Para contar los pasos del iPhone en el modo Hábitos, sigue [docs/ATAJO_PASOS_IOS.md](docs/ATAJO_PASOS_IOS.md).
 
-- **Escritorio:** icono de nube de la cabecera → *Activar sincronización…* → tu email y contraseña. Sin sesión, Tasky funciona solo en local como siempre.
-- **Web/iPhone:** el acceso es obligatorio. *Cerrar sesión* borra los datos de ese dispositivo (siguen en el servidor).
-- La única cuenta se crea en el panel de Supabase (*Authentication → Users*); el registro público está desactivado y la cuenta debe estar en la lista blanca (ver el final de [supabase/schema.sql](supabase/schema.sql)).
-- Plan gratuito: si el proyecto de Supabase se pausa tras 7 días sin uso, reactívalo desde el panel; mientras tanto Tasky sigue funcionando en local.
+## Sincronización y cuentas
 
-## Modo Hábitos
-
-Selector *Proyectos · Hábitos* en la cabecera. Diseño y estado: [HABITS_GUIDE.md](HABITS_GUIDE.md).
-- Datos propios: `%APPDATA%\com.tasky.app\habits.json` en escritorio (IndexedDB en web), independientes de `tasky.json`.
-- Para sincronizarlos, vuelve a ejecutar [supabase/schema.sql](supabase/schema.sql) en el SQL Editor de Supabase (es idempotente: añade las tablas de Hábitos sin tocar las de Proyectos).
-
-## Notificaciones (iPhone)
-
-- **Activar:** abre Tasky desde el icono de la pantalla de inicio → nube de la cabecera → *Activar notificaciones* (o añade un recordatorio a un hábito).
-- **Tareas:** si tienes tareas para hoy, un aviso entre las 10:30 y las 13:30; si a las 18:00–21:00 sigue quedando alguna, otro. El día antes de una fecha límite, un aviso por la tarde (16:00–17:30).
-- **Hábitos:** en la página del hábito, *Recordatorios* → añade las horas que quieras; solo avisa si aún no está cumplido.
-- **Servidor:** función `tasky-notify` (lógica en `src/notify/`), llamada por pg_cron cada 5 minutos. Instalación: secretos `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` de la función, `npm run notify:deploy` y [supabase/migrations_notificaciones.sql](supabase/migrations_notificaciones.sql) en el SQL Editor.
-
-## Cuentas y compartir
-
-- **Cuentas:** solo el administrador las crea, desde el menú de sincronización (*Crear cuenta para otra persona…*). Cada una entra con su usuario y contraseña y tiene sus propios proyectos, ideas y hábitos, privados.
-- **Compartir:** menú «···» de un proyecto o de una idea general → *Compartir…* con el nombre de usuario. Todos los participantes pueden editarlo; los cambios llegan al momento y la campana avisa de lo que hacen los demás.
-- **Dejar de compartir:** en el mismo diálogo, *Quitar* (quien lo creó) o *Salir* (el resto). Desaparece de las cuentas y dispositivos de quien sale.
-- **Orden:** el orden manual de Inicio es personal; los proyectos compartidos van detrás, por nombre.
-- **Servidor:** sección «Colaboración» de `supabase/schema.sql` y función `tasky-signup` (`npx supabase@latest functions deploy tasky-signup --no-verify-jwt --use-api --remote=yfcidccclkndbqhqpmzp`).
+- **Escritorio:** icono de nube de la cabecera → *Activar sincronización…*. Sin sesión, Tasky funciona solo en local.
+- **Web e iPhone:** el inicio de sesión es obligatorio.
+- **Cuentas:** el registro público está desactivado. Las cuentas las crea el administrador desde la propia app (Edge Function `tasky-signup`).
+- **Compartir:** menú «···» de un proyecto o idea → *Compartir…* con el nombre de usuario de otra persona.
 
 ## Claude (conector MCP)
 
-Gestiona Tasky hablando con Claude (claude.ai o la app del iPhone, con el ordenador apagado). Detalles en la guía, §7.7.
+El servidor MCP es una Edge Function de Supabase (`tasky-mcp`) con autorización OAuth. Todas las lecturas y escrituras pasan por las reglas de seguridad de la base de datos.
 
-- **Conectar (una vez, desde claude.ai en el navegador):** Customize → Connectors → Add custom connector → URL `https://yfcidccclkndbqhqpmzp.supabase.co/functions/v1/tasky-mcp` → OAuth client «Register automatically» → inicia sesión en Tasky y pulsa *Autorizar*.
-- **Usar:** pide cosas como «Añade una tarea a Wynot para optimizar las fotos» o «¿Qué tengo pendiente?». En el iPhone, usa el micrófono de **dictado**.
-- **Publicar cambios del servidor** (tras cambiar `src/core/` o `src/mcp/`): `npm run mcp:deploy` (requiere `npx supabase@latest login` una vez).
+- **Conectar:** en claude.ai, *Customize → Connectors → Add custom connector* con la URL de la función `tasky-mcp`, inicia sesión en Tasky y pulsa *Autorizar*.
+- **Usar:** por ejemplo «Añade una tarea a Wynot para optimizar las fotos» o «¿Qué tengo pendiente?».
+- **Publicar cambios:** `npm run mcp:deploy`.
 
-## Probar la PWA en red local (desarrollo)
+## Notificaciones (iPhone)
 
-```bash
-npm run build
-npx vite preview --host --port 4173
-```
-
-Abre en Safari `http://<IP del PC>:4173`. Por HTTP no hay modo sin conexión (requiere HTTPS).
+Función `tasky-notify` (lógica en `src/notify/`), ejecutada cada 5 minutos por pg_cron. Avisa de las tareas de hoy, de las fechas límite del día siguiente y de los recordatorios de hábitos pendientes. Para instalarla, configura las claves VAPID de la función, ejecuta `npm run notify:deploy` y aplica [supabase/migrations_notificaciones.sql](supabase/migrations_notificaciones.sql).

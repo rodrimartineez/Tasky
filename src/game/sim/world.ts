@@ -112,7 +112,7 @@ export function createWorld(base: RunConfig): World {
 }
 
 /**
- * Escala de la experiencia por nivel: ajustada para llegar a ~nivel 60 al final (ANALISIS_ECONOMIA.md §12). Desde que
+ * Escala de la experiencia por nivel: ajustada para llegar a ~nivel 60 al final. Desde que
  * la partida dura 15 minutos se necesita la mitad (1,05 / `TIMELINE`) para mantener el ritmo de mejoras.
  */
 export const XP_SCALE = 1.05 / TIMELINE;

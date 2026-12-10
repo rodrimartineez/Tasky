@@ -1,7 +1,7 @@
 import type { LocalDate } from '../../core/model';
 
 /**
- * Estado de publicación del juego del modo Hábitos (HABITS_GUIDE.md §10).
+ * Estado de publicación del juego del modo Hábitos.
  *
  * Modo de pruebas (`testMode: true`):
  * - Partidas ilimitadas, todas de nivel 1, con todos los personajes y escenarios disponibles.
@@ -28,10 +28,10 @@ export interface GameRelease {
  * - `devTools: false` (publicado): el selector desaparece y el modo de pruebas no se puede activar de ninguna forma.
  *
  * Temporada 0 = desarrollo: lo que se juegue con la progresión normal mientras tanto queda en la temporada 0, y al
- * publicar se pasa a la 1, que empieza de cero (§10).
+ * publicar se pasa a la 1, que empieza de cero.
  */
 export const GAME_BUILD = {
-  // Activado a petición del usuario (04/12/2026) para probar los efectos nuevos. La temporada sigue en 0 (cambiarla empezaría la progresión de cero).
+  // Activado para probar los efectos nuevos. La temporada sigue en 0 (cambiarla empezaría la progresión de cero).
   devTools: false,
   season: 0,
   startsOn: null as LocalDate | null,

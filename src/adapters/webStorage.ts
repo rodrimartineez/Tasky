@@ -4,7 +4,7 @@ import type { Storage } from '../core/ports';
 const DB_NAME = 'tasky';
 const STORE = 'documents';
 const DOC_KEY = 'data';
-/** Clave usada antes de la Fase 8; sus datos se migran a IndexedDB una sola vez. */
+/** Clave usada en versiones anteriores; sus datos se migran a IndexedDB una sola vez. */
 const LEGACY_KEY = 'tasky:data';
 
 let dbPromise: Promise<IDBDatabase> | null = null;

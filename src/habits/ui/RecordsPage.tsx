@@ -42,7 +42,7 @@ function GroupTable({ title, rows }: { title: string; rows: GroupStats[] }) {
 }
 
 /**
- * Logros y estadísticas (Fase 10, C2 y E2): todo se deduce de tus hábitos y partidas. Los logros no dan puntos ni
+ * Logros y estadísticas: todo se deduce de tus hábitos y partidas. Los logros no dan puntos ni
  * poder; algunos regalan una carta de arcana.
  */
 export function RecordsPage() {

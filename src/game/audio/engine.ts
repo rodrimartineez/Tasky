@@ -1,5 +1,5 @@
 /**
- * Motor de sonido del juego (Fase 9): todo se sintetiza con Web Audio, sin archivos (original, ligero, sin
+ * Motor de sonido del juego: todo se sintetiza con Web Audio, sin archivos (original, ligero, sin
  * conexión y compatible con la CSP). Un bus para efectos y otro para música, con volúmenes guardados en este
  * dispositivo. En móviles empieza en silencio. El contexto se crea al primer sonido y se desbloquea con el primer
  * toque o tecla (requisito de iOS y de los navegadores).

@@ -9,7 +9,7 @@ import { createWorld, runResult } from '../../game/sim/world';
 import { PROFILES, simulateEconomy } from './economy';
 
 /**
- * Estudio de los jefes de ciclo (ANALISIS_ECONOMIA.md §11). No es un test normal. Se ejecuta con
+ * Estudio de los jefes de ciclo. No es un test normal. Se ejecuta con
  *   BOSS_OUT=salida.json BOSS_INDEX=0 npx vitest run src/habits/balance/bosses.study.test.ts
  *
  * Con las mejoras del perfil Constante en cada día y la dureza de su frontera (FRONTIER, ajuste del estudio de
@@ -21,7 +21,7 @@ const INDEX = Number(env.BOSS_INDEX ?? 0);
 const ROUND = Number(env.BOSS_ROUND ?? 0);
 const DAYS = (env.BOSS_DAYS ?? '14,30,60,90,180,365,730').split(',').map(Number);
 const SEEDS = Number(env.BOSS_SEEDS ?? 2);
-/** Frontera ajustada: dureza con ~50 % de llegar al minuto 30 según los puntos gastados (ANALISIS §11). */
+/** Frontera ajustada: dureza con ~50 % de llegar al minuto 30 según los puntos gastados. */
 const FRONTIER = (points: number) => 0.842 * Math.pow(1 + points / 1277, 0.633) * Math.exp(0.02);
 
 describe.skipIf(!OUT)('jefes de ciclo', () => {

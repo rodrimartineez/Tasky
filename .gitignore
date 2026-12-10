@@ -42,3 +42,11 @@ supabase/schema.sql
 SEGURIDAD_AUTENTICACION.md
 # Avisos push: se genera con npm run notify:build
 supabase/functions/tasky-notify/dist/
+
+# Notas de trabajo internas (diseño, planificación y estudios de equilibrio): solo en local
+TASKY_GUIDE.md
+HABITS_GUIDE.md
+IDEAS_MEJORAS_JUEGO.md
+ANALISIS_ECONOMIA.md
+ARTE_GUIA.md
+.claude/

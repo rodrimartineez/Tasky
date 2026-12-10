@@ -3,7 +3,7 @@ import type { HabitsData } from './model';
 
 /**
  * Partida interrumpida guardada en este dispositivo (no se sincroniza: pesa mucho y cambia cada pocos segundos).
- * Si la partida en curso no tiene copia aquí, se cierra con el oro que se haya guardado (HABITS_GUIDE §8, D-G2).
+ * Si la partida en curso no tiene copia aquí, se cierra con el oro que se haya guardado.
  */
 export interface RunSnapshot {
   level: number;

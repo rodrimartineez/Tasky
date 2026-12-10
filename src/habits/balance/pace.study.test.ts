@@ -8,11 +8,11 @@ import { createWorld, runResult } from '../../game/sim/world';
 import { PROFILES, simulateEconomy } from './economy';
 
 /**
- * Estudio de ritmo de partida (ANALISIS_ECONOMIA.md §12). No es un test normal. Se ejecuta con
+ * Estudio de ritmo de partida. No es un test normal. Se ejecuta con
  *   PACE_OUT=salida.md npx vitest run src/habits/balance/pace.study.test.ts
  *
- * Partidas «bien jugadas»: mejoras del perfil Constante en varios días y una dureza algo por debajo de su frontera
- * (§11.1), para que el bot llegue al minuto 30. Mide el nivel del personaje cada 5 minutos, enemigos eliminados,
+ * Partidas «bien jugadas»: mejoras del perfil Constante en varios días y una dureza algo por debajo de su
+ * frontera, para que el bot llegue al minuto 30. Mide el nivel del personaje cada 5 minutos, enemigos eliminados,
  * enemigos en pantalla y coste de la simulación por paso.
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};

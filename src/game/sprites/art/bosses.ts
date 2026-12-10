@@ -1,4 +1,4 @@
-/** Arte de la Fase 7 (ARTE_GUIA.md): jefes. */
+/** Arte de los jefes. */
 export const ART: Record<string, string[]> = {
   e_elder: [
     '.kkk......kkllgggkk.....kkk.',

@@ -58,7 +58,7 @@ export function botMove(w: World): { x: number; y: number } {
 }
 
 /**
- * Elección de mejora «de persona» (Fase 8: el bot que elegía siempre la primera opción era mucho más débil que un
+ * Elección de mejora «de persona» (el bot que elegía siempre la primera opción era mucho más débil que un
  * jugador real y la dificultad quedaba baja): primero lo que completa una evolución, luego subir las armas que ya
  * tienen su pasiva, las pasivas que piden sus armas, el resto de armas y, al final, lo demás. Nunca la Purga.
  */

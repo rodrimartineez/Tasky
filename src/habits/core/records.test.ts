@@ -41,7 +41,7 @@ function play(
   return finishRun(started.data, started.attempt, result, T(at + 1), PROD);
 }
 
-describe('estadísticas y logros (Fase 10)', () => {
+describe('estadísticas y logros', () => {
   it('suma partidas, récords y rachas desde el ledger', () => {
     let d = withRewards(8);
     d = play(d, 1, { gold: 100, time: 1800, kills: 900, won: true, xpLevel: 40 });

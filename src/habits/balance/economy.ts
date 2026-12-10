@@ -1,7 +1,7 @@
 import { PRICE, UPGRADES } from '../../game/content/upgrades';
 
 /**
- * Modelo de la economía a largo plazo para los estudios de equilibrio (ANALISIS_ECONOMIA.md §15).
+ * Modelo de la economía a largo plazo para los estudios de equilibrio.
  * No forma parte de la app: lo usan los *.study.test.ts.
  *
  * Simula día a día a un usuario que camina (1 punto de habilidad por paso, sin límites) y gasta los puntos en las
@@ -24,7 +24,7 @@ export function mulberry(seed: number) {
   };
 }
 
-/** Mejoras que el usuario quiere, en orden de preferencia (todas las de combate). */
+/** Mejoras que el jugador quiere, en orden de preferencia (todas las de combate). */
 const WANTED = UPGRADES.map((u) => u.id).filter((id) => !['greed', 'fury', 'pickup', 'growth', 'projSpeed'].includes(id));
 
 export interface DaySnapshot {
@@ -34,7 +34,7 @@ export interface DaySnapshot {
   totalPoints: number;
   /**
    * Puntos acumulados en las unidades de la economía anterior (puntos de hábito), con las que se midieron las
-   * fronteras de dificultad (ANALISIS_ECONOMIA.md §11): los precios se multiplicaron por `PRICE`.
+   * fronteras de dificultad: los precios se multiplicaron por `PRICE`.
    */
   legacyPoints: number;
   levels: Record<string, number>;

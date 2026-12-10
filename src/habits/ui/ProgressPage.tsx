@@ -187,7 +187,7 @@ function Movements() {
       {days.length === 0 ? (
         <div className={styles.empty}>
           <Trophy />
-          <p>Aún no se han recibido pasos. Configura el Atajo de iOS (ver ATAJO_PASOS_IOS.md) y ejecútalo una vez.</p>
+          <p>Aún no se han recibido pasos. Configura el Atajo de iOS (ver docs/ATAJO_PASOS_IOS.md) y ejecútalo una vez.</p>
         </div>
       ) : (
         <section className={styles.group}>

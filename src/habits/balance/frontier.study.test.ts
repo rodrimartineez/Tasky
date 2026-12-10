@@ -8,7 +8,7 @@ import { createWorld, runResult } from '../../game/sim/world';
 import { PROFILES, simulateEconomy } from './economy';
 
 /**
- * Estudio de la frontera de dificultad (ANALISIS_ECONOMIA.md §11). No es un test normal: tarda mucho. Se ejecuta con
+ * Estudio de la frontera de dificultad. No es un test normal: tarda mucho. Se ejecuta con
  *   FRONTIER_OUT=salida.json FRONTIER_DAYS=1,7,30 npx vitest run src/habits/balance/frontier.study.test.ts
  * (varios procesos en paralelo, cada uno con sus días).
  *

@@ -944,7 +944,7 @@ const UTILITY = ['laurel'];
  */
 const UNCAPPED = ['plague'];
 
-/** Dureza de los enemigos en la medida de daño de las armas (la que daba el nivel 20 000 antes de la Fase 8). */
+/** Dureza de los enemigos en la medida de daño de las armas (la que daba el nivel 20 000 en versiones anteriores). */
 const SWARM_HARDNESS = 52.74;
 
 describe('equilibrio de builds (daño)', () => {

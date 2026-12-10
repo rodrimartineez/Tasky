@@ -1,4 +1,4 @@
-// Servidor MCP remoto de Tasky (Supabase Edge Function). Ver TASKY_GUIDE.md §7.7.
+// Servidor MCP remoto de Tasky (Supabase Edge Function).
 //
 // 1. withOAuthProtectedResource: publica los metadatos OAuth (RFC 9728) para que Claude descubra
 //    que el servidor de autorización es Supabase Auth, y añade WWW-Authenticate a los 401.

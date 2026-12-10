@@ -247,7 +247,7 @@ describe('apariciones de los jefes al azar', () => {
       run(w, 1);
       const bosses = w.enemies.filter((e) => !e.dead && e.def.ai === 'boss');
       expect(bosses.length).toBeLessThanOrEqual(MAP_BOSSES.maxAlive);
-      if (++step % 20 === 0) bosses[0] && (bosses[0].dead = true);
+      if (++step % 20 === 0 && bosses[0]) bosses[0].dead = true;
       expect(w.bossesSpawned).toBeLessThanOrEqual(times.filter((t) => t <= w.time).length);
     }
     for (let i = 0; i < 12 && (w.bossesSpawned ?? 0) < times.length; i++) {

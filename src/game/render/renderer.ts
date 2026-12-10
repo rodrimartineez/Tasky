@@ -143,7 +143,7 @@ interface Surge {
 const SURGE_LIFE = 0.7;
 const SURGE_FRAMES = 14;
 
-/** Color del brillo de cada familia de armas (ARTE_GUIA.md). */
+/** Color del brillo de cada familia de armas. */
 const FAMILY_GLOW: Record<string, number> = { fire: 0xff8a3a, lightning: 0x9fe6ff, arcane: 0xb58cff, poison: 0x9be06a, steel: 0xe8eeff };
 /** Proyectiles con sprite propio que reciben brillo de familia y, con sobremejora, halo de su tramo. */
 const GLOWING = new Set(['bolt', 'lance', 'orbit', 'bomb', 'bounce', 'meteor', 'critter', 'leap', 'flare', 'sting']);

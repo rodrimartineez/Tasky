@@ -3,7 +3,7 @@ import type { Stats } from '../sim/types';
 /**
  * Personajes jugables, en orden de desbloqueo. Cada uno cambia de verdad la forma de jugar: arma inicial propia
  * (dos personajes normales nunca empiezan con la misma; los legendarios quedan fuera de esa regla) y un rasgo que modifica sus estadísticas (siempre una virtud pagada con un defecto). Los precios están en
- * oro (ANALISIS_ECONOMIA.md §7); el primero es gratis.
+ * oro; el primero es gratis.
  */
 export interface CharacterDef {
   id: string;

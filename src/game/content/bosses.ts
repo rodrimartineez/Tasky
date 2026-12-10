@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../sim/types';
 
 /**
- * Jefes de ciclo (HABITS_GUIDE §11): cierran cada ciclo de 7 niveles (niveles 7, 14, 21…). Son 10 y se van
+ * Jefes de ciclo: cierran cada ciclo de 7 niveles (niveles 7, 14, 21…). Son 10 y se van
  * alternando; al acabar la rotación vuelven a salir en orden, más fuertes y con ataques nuevos (sim/bosses.ts):
  * - Siempre: vida y daño según el nivel, como el resto de enemigos. Su vida (×6,5 desde el 09/12/2026) hace que cueste
  *   más que un jefe de escenario del minuto 13: llega cuando ya se tienen las evoluciones.

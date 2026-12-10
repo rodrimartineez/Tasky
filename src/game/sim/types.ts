@@ -2,10 +2,10 @@ import type { EliteTrait, RunEventKind } from '../content/variety';
 
 /**
  * Tipos de la simulación. Todo el estado de una partida es datos planos (sin clases ni referencias a la pantalla):
- * se puede ejecutar sin render (tests, simulador de economía) y serializar (reanudar partidas, Fase 4).
+ * se puede ejecutar sin render (tests, simulador de economía) y serializar (reanudar partidas).
  */
 
-/** Estadísticas del personaje. Las mejoras permanentes (Fase 4) y las pasivas de la partida las modifican. */
+/** Estadísticas del personaje. Las mejoras permanentes y las pasivas de la partida las modifican. */
 export interface Stats {
   maxHp: number;
   /** Vida por segundo. */
@@ -225,7 +225,7 @@ export type BossPattern =
   | 'embers';
 
 /**
- * Modificadores de la partida (HABITS_GUIDE §11), independientes y combinables:
+ * Modificadores de la partida, independientes y combinables:
  * - `infinite`: sin La Muerte ni final; la dificultad sigue creciendo. Llegar al minuto 15 (y vencer al jefe en los
  *   niveles de jefe) supera el nivel; la partida acaba al morir o al salir.
  * - `mirror`: enemigos con el doble de vida y de daño, que dan el doble de oro.
@@ -384,7 +384,7 @@ export interface Enemy {
   speed: number;
   radius: number;
   elite: boolean;
-  /** Veterano (Fase 8): aparición normal reforzada, cada vez más frecuente con los minutos. */
+  /** Veterano: aparición normal reforzada, cada vez más frecuente con los minutos. */
   champion?: boolean;
   /** Élite poseído por un ánima (Almas en Pena): lucha por el jugador contra los enemigos. */
   ally?: boolean;

@@ -6,12 +6,12 @@ import type { BossPattern, Enemy, EnemyDef, Hazard, World } from './types';
 import { enemyShot } from './weapons';
 
 /**
- * Jefes de ciclo y La Muerte (HABITS_GUIDE §11). Todo es determinista (usa el azar de la partida) y se guarda en
+ * Jefes de ciclo y La Muerte. Todo es determinista (usa el azar de la partida) y se guarda en
  * el propio enemigo, así que una partida guardada con un jefe en pantalla se reanuda igual.
  */
 
 /**
- * Ajuste de los jefes con el estudio de jefes (ANALISIS_ECONOMIA.md §11): en la frontera de un jugador constante, un
+ * Ajuste de los jefes con el estudio de jefes: en la frontera de un jugador constante, un
  * nivel de jefe debe superarse en ~1 de cada 3 intentos (frente a ~1 de cada 2 en un nivel normal).
  */
 export const BOSS_TUNING = {
@@ -202,7 +202,7 @@ function aroundPlayer(c: Ctx, min: number, max: number): [number, number] {
 }
 
 /**
- * Los 40 ataques de los jefes de ciclo (HABITS_GUIDE §11). Cada jefe tiene los suyos (content/bosses.ts) y ninguno
+ * Los 40 ataques de los jefes de ciclo. Cada jefe tiene los suyos (content/bosses.ts) y ninguno
  * se repite entre jefes: cada uno juega con una idea distinta.
  */
 const ATTACKS: Record<BossPattern, Attack> = {

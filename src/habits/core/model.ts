@@ -3,7 +3,6 @@ import { REMINDER_PATTERN } from './reminders';
 
 /**
  * Datos del modo Hábitos: un documento independiente del de Proyectos (TaskyData), con su propia versión.
- * Ver HABITS_GUIDE.md §3–§4.
  */
 export const HABITS_SCHEMA_VERSION = 1;
 
