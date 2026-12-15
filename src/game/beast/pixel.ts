@@ -40,9 +40,18 @@ export class PixelCanvas {
   private readonly out: HTMLCanvasElement;
   private readonly o: CanvasRenderingContext2D;
 
-  constructor(size: number, private readonly outline = '#120a1c') {
+  /**
+   * `res`: píxeles que ocupan las 96 unidades de diseño. `margin`: unidades de diseño libres alrededor, para lo que
+   * sobresale (llamas, auras) sin que se corte; el lienzo real mide res × (96 + 2·margin) / 96.
+   */
+  constructor(
+    res: number,
+    private readonly outline = '#120a1c',
+    private readonly margin = 0,
+  ) {
+    const size = Math.round((res * (DESIGN + 2 * margin)) / DESIGN);
     this.size = size;
-    this.k = size / DESIGN;
+    this.k = res / DESIGN;
     this.rgba = new Uint8ClampedArray(size * size * 4);
     this.ids = new Uint16Array(size * size);
     this.tmp = document.createElement('canvas');
@@ -65,7 +74,7 @@ export class PixelCanvas {
     const { t, size, k } = this;
     t.setTransform(1, 0, 0, 1, 0, 0);
     t.clearRect(0, 0, size, size);
-    t.setTransform(k, 0, 0, k, 0, 0);
+    t.setTransform(k, 0, 0, k, this.margin * k, this.margin * k);
     if (o.flat) t.fillStyle = '#fff';
     else {
       const lx = o.cx + (o.lightX ?? -0.45) * o.r;
@@ -120,10 +129,11 @@ export class PixelCanvas {
   /** Píxel suelto (brillos, pupilas) en unidades de diseño. */
   dot(x: number, y: number, hex: string, w = 1, h = 1) {
     const c = rgb(hex);
-    const x0 = Math.round(x * this.k);
-    const y0 = Math.round(y * this.k);
-    const x1 = Math.max(x0 + 1, Math.round((x + w) * this.k));
-    const y1 = Math.max(y0 + 1, Math.round((y + h) * this.k));
+    const m = this.margin;
+    const x0 = Math.round((x + m) * this.k);
+    const y0 = Math.round((y + m) * this.k);
+    const x1 = Math.max(x0 + 1, Math.round((x + m + w) * this.k));
+    const y1 = Math.max(y0 + 1, Math.round((y + m + h) * this.k));
     for (let yy = y0; yy < y1; yy++) {
       for (let xx = x0; xx < x1; xx++) {
         if (xx < 0 || yy < 0 || xx >= this.size || yy >= this.size) continue;

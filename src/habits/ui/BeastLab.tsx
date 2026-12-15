@@ -3,7 +3,9 @@ import { AURA_GLOW, AURA_LEVELS, FORMS, type FormId } from '../../game/beast/for
 import { PixelCanvas } from '../../game/beast/pixel';
 
 const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría', joven: 'Ascuín', adulto: 'Dracoígneo' };
-const W = 480;
+const W = 560;
+/** Unidades de diseño libres alrededor de la bestia para que el aura y las llamas no se corten. */
+const MARGIN = 12;
 
 /** Pestaña Bestia (fase 1: laboratorio para revisar formas y animaciones mientras se diseñan). */
 export function BeastLab() {
@@ -37,13 +39,18 @@ export function BeastLab() {
         ctx.fillStyle = `rgba(255,180,120,${0.25 + 0.25 * Math.sin(t * 2 + m.x)})`;
         ctx.fillRect(m.x, m.y, 2, 2);
       }
-      const scale = Math.floor(384 / res);
-      const size = res * scale;
+      let pc = pcs.get(res);
+      if (!pc) pcs.set(res, (pc = new PixelCanvas(res, undefined, MARGIN)));
+      const scale = Math.floor((W - 20) / pc.size);
+      const size = pc.size * scale;
       const ox = (W - size) / 2;
-      const oy = W - size - 30;
-      const groundY = oy + (86 / 96) * size;
+      const oy = W - size - 10;
+      // y de diseño → pantalla
+      const sy = (y: number) => oy + ((y + MARGIN) / (96 + 2 * MARGIN)) * size;
+      const unit = size / (96 + 2 * MARGIN);
+      const groundY = sy(86);
       if (form === 'egg') {
-        const glow = ctx.createRadialGradient(W / 2, oy + size * 0.62, 10, W / 2, oy + size * 0.62, size * 0.45);
+        const glow = ctx.createRadialGradient(W / 2, sy(60), 10, W / 2, sy(60), unit * 43);
         glow.addColorStop(0, `rgba(255,210,120,${0.12 + progress * 0.3})`);
         glow.addColorStop(1, 'rgba(255,210,120,0)');
         ctx.fillStyle = glow;
@@ -51,8 +58,8 @@ export function BeastLab() {
       }
       // resplandor del aura (forma final): más grande e intenso con cada nivel
       if (form === 'adulto' && aura > 0) {
-        const r = size * (0.32 + aura * 0.05) * (1 + 0.04 * Math.sin(t * 3));
-        const glow = ctx.createRadialGradient(W / 2, oy + size * 0.6, 10, W / 2, oy + size * 0.6, r);
+        const r = unit * (31 + aura * 5) * (1 + 0.04 * Math.sin(t * 3));
+        const glow = ctx.createRadialGradient(W / 2, sy(58), 10, W / 2, sy(58), r);
         glow.addColorStop(0, `rgba(${AURA_GLOW[aura]},${0.18 + aura * 0.06})`);
         glow.addColorStop(1, `rgba(${AURA_GLOW[aura]},0)`);
         ctx.fillStyle = glow;
@@ -60,10 +67,8 @@ export function BeastLab() {
       }
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
-      ctx.ellipse(W / 2, groundY, size * 0.22, size * 0.04, 0, 0, Math.PI * 2);
+      ctx.ellipse(W / 2, groundY, unit * 21, unit * 4, 0, 0, Math.PI * 2);
       ctx.fill();
-      let pc = pcs.get(res);
-      if (!pc) pcs.set(res, (pc = new PixelCanvas(res)));
       pc.clear();
       FORMS[form](pc, t, { progress, aura, poke: t - pokedAt.current });
       ctx.imageSmoothingEnabled = false;
