@@ -1,9 +1,10 @@
-import type { LocalDate } from '../../core/model';
+import type { LocalDate, Timestamp } from '../../core/model';
 import { STAGES } from '../../game/content/stages';
 import { EGG_KINDS, type BeastChoice, type EggKind } from './beast';
 import type { Economy } from './economy';
-import type { HabitsData } from './model';
+import type { HabitsData, LedgerEntry } from './model';
 import { dateInZone } from './periods';
+import { GAME_RELEASE, type GameRelease } from './release';
 
 /**
  * Mapa por pasos. Se calcula, nunca se guarda: los pasos recibidos desde que se eligió el huevo mueven a la bestia
@@ -150,4 +151,86 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
     bossesBeaten,
     eggs: choice ? worlds.slice(1, opened + 1).map((w) => w.egg!) : [],
   };
+}
+
+/*
+ * Caminos. Cada zona se abre en varios caminos paralelos (carriles) que se separan y se vuelven a juntar ante su
+ * jefe: todos tienen las mismas casillas, así que elegir uno no cambia los pasos, solo lo que se descubre. La casilla
+ * `k` de un mundo tiene `lanesAt(w, k)` carriles; desde un carril se llega a los cercanos de la siguiente.
+ */
+
+/** Carriles de las casillas 1–8 de cada zona (la 0 y el jefe, uno solo). */
+const LANE_PATTERNS = [
+  [2, 2, 3, 3, 2, 2, 3, 2],
+  [1, 2, 2, 3, 3, 3, 2, 2],
+  [3, 3, 2, 2, 3, 2, 2, 1],
+  [2, 3, 3, 2, 1, 2, 3, 2],
+  [2, 2, 2, 3, 3, 2, 3, 3],
+];
+const hash = (a: number, b: number) => {
+  let h = Math.imul(a * 374761393 + b * 668265263, 1274126177);
+  h ^= h >>> 13;
+  return Math.abs(Math.imul(h, 1103515245)) >>> 0;
+};
+
+export function lanesAt(world: number, k: number): number {
+  const d = k % ZONE_NODES;
+  if (d === 0 || d === ZONE_NODES - 1) return 1;
+  return LANE_PATTERNS[hash(world, Math.floor(k / ZONE_NODES)) % LANE_PATTERNS.length][d - 1];
+}
+
+/** Posición del carril de 0 (izquierda) a 1 (derecha). */
+export const laneSpot = (lane: number, lanes: number) => (lanes === 1 ? 0.5 : lane / (lanes - 1));
+
+/** Carriles de la casilla `k + 1` a los que se llega desde el carril `lane` de la `k`. */
+export function nextLanes(world: number, k: number, lane: number): number[] {
+  const from = laneSpot(lane, lanesAt(world, k));
+  const n = lanesAt(world, k + 1);
+  return Array.from({ length: n }, (_, j) => j).filter((j) => Math.abs(laneSpot(j, n) - from) <= 0.51);
+}
+
+const ROUTE_PREFIX = (release: GameRelease) => `unlock:s${release.season}:route:`;
+
+/** Caminos elegidos (`mundo:casilla` → carril), guardados como asientos gratis; vale el último de cada casilla. */
+export function routeChoicesOf(data: HabitsData, release: GameRelease = GAME_RELEASE): Map<string, number> {
+  const prefix = ROUTE_PREFIX(release);
+  const own = data.ledger.filter((e) => e.kind === 'unlock' && !e.deletedAt && e.id.startsWith(prefix));
+  own.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const out = new Map<string, number>();
+  for (const e of own) {
+    const { world, node, lane } = e.details ?? {};
+    if (typeof world === 'number' && typeof node === 'number' && typeof lane === 'number') out.set(`${world}:${node}`, lane);
+  }
+  return out;
+}
+
+export function chooseRoute(data: HabitsData, world: number, node: number, lane: number, now: Timestamp, release: GameRelease = GAME_RELEASE): HabitsData {
+  const prefix = ROUTE_PREFIX(release);
+  const n = data.ledger.filter((e) => e.id.startsWith(prefix)).length;
+  const e: LedgerEntry = {
+    id: `${prefix}${n + 1}`,
+    kind: 'unlock',
+    points: 0,
+    gold: 0,
+    habitId: null,
+    period: null,
+    details: { world, node, lane },
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+  return { ...data, ledger: [...data.ledger, e] };
+}
+
+/** Carril por el que pasa la bestia en cada casilla de un mundo, de la 0 a la `upTo`: el elegido o, si no, el de enfrente. */
+export function routeOf(world: number, upTo: number, choices: Map<string, number>): number[] {
+  const lanes = [0];
+  for (let k = 0; k < upTo; k++) {
+    const options = nextLanes(world, k, lanes[k]);
+    const picked = choices.get(`${world}:${k + 1}`);
+    const from = laneSpot(lanes[k], lanesAt(world, k));
+    const ahead = options.reduce((a, b) => (Math.abs(laneSpot(b, lanesAt(world, k + 1)) - from) < Math.abs(laneSpot(a, lanesAt(world, k + 1)) - from) ? b : a));
+    lanes.push(picked !== undefined && options.includes(picked) ? picked : ahead);
+  }
+  return lanes;
 }

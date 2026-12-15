@@ -3,7 +3,7 @@ import type { BeastChoice } from './beast';
 import { emptyHabitsData } from './data';
 import type { Economy, RunRecord } from './economy';
 import { ensureProfile } from './habits';
-import { MAP_NODES, mapOf, nodeCost, WORLD_NODES, worldsFor, ZONE_NODES } from './map';
+import { chooseRoute, lanesAt, MAP_NODES, mapOf, nextLanes, nodeCost, routeChoicesOf, routeOf, WORLD_NODES, worldsFor, ZONE_NODES } from './map';
 
 const SINCE = '2026-12-01';
 const data = ensureProfile(emptyHabitsData(), 'UTC', SINCE);
@@ -57,5 +57,15 @@ describe('mapa por pasos', () => {
   it('el guardián de cada mundo abre el siguiente y da su huevo', () => {
     const m = mapOf(eco([[2, upTo(WORLD_NODES + 2)]]), data, choice, { steps: 0, bosses: true });
     expect([m.world, m.node, m.eggs]).toEqual([1, WORLD_NODES + 2, ['water']]);
+  });
+
+  it('los caminos se abren y se juntan ante cada jefe, y se sigue el elegido', () => {
+    for (let k = 0; k < WORLD_NODES; k += ZONE_NODES) expect([lanesAt(0, k), lanesAt(0, k + ZONE_NODES - 1)]).toEqual([1, 1]);
+    for (let k = 0; k < WORLD_NODES - 1; k++)
+      for (let l = 0; l < lanesAt(2, k); l++) expect(nextLanes(2, k, l).length, `${k}:${l}`).toBeGreaterThan(0);
+    const fork = Array.from({ length: 9 }, (_, k) => k).find((k) => nextLanes(0, k, routeOf(0, k, new Map())[k]).length > 1)!;
+    const options = nextLanes(0, fork, routeOf(0, fork, new Map())[fork]);
+    const d = chooseRoute(data, 0, fork + 1, options.at(-1)!, '2026-12-02T10:00:00.000Z');
+    expect(routeOf(0, fork + 1, routeChoicesOf(d))[fork + 1]).toBe(options.at(-1));
   });
 });

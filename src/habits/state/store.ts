@@ -20,7 +20,7 @@ import {
   type HabitPatch,
 } from '../core/habits';
 import { beastChoiceOf, setBeast, type EggKind } from '../core/beast';
-import { mapOf, type MapCheat } from '../core/map';
+import { chooseRoute, mapOf, type MapCheat } from '../core/map';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
@@ -74,6 +74,8 @@ interface HabitsState {
   setDemo(on: boolean): void;
   setDevGrowth(growth: number | null): void;
   setDevMap(cheat: MapCheat): void;
+  /** Elige por qué camino seguirá la bestia en la casilla `node` de un mundo. */
+  chooseRoute(world: number, node: number, lane: number): void;
   createHabit(input: HabitInput): string;
   updateHabit(id: string, patch: HabitPatch): void;
   archiveHabit(id: string, archived: boolean): void;
@@ -195,6 +197,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     setDevGrowth: (devGrowth) => set({ devGrowth }),
     devMap: { steps: 0, bosses: false },
     setDevMap: (devMap) => set({ devMap }),
+    chooseRoute: (world, node, lane) => commit((d) => chooseRoute(d, world, node, lane, now())),
 
     async load(s) {
       storage = s;

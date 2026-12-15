@@ -89,8 +89,13 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   2.000 + 1.000·mundo a 10.000 más (unos 35–55 días por mundo a 8.000 pasos diarios). La última casilla de cada zona
   es un jefe: los pasos se guardan hasta ganar una partida en esa zona. El guardián del final abre el mundo siguiente
   y da su huevo (criarlo, en la fase 6).
-- Mapa grande con zoom (rueda, pellizco, botones) y arrastre; niebla que solo deja ver lo recorrido, la casilla actual
-  y dos más. Los mundos recorridos se pueden volver a mirar. Modo desarrollador: pasos de más y jefes vencidos solos.
+- Mapa en un lienzo infinito (sin bordes): terreno en píxeles generado por mundo y ambientado en su poder (lava y
+  ascuas, mar e islas, pizarra con grietas y rayos, nieve y cristales, ciénagas y setas que brillan, bruma gris).
+  Los caminos serpentean en distintas direcciones y cada zona se abre en 2–3 caminos que se juntan ante el jefe;
+  en cada bifurcación se toca el camino a seguir (asientos gratis `unlock:sN:route:<n>`; si no, sigue de frente).
+  Todos los caminos tienen las mismas casillas: elegir cambia lo que se descubre, no los pasos.
+- Zoom (rueda, pellizco, botones) y arrastre; niebla densa que solo deja ver lo recorrido, la casilla actual
+  y los caminos que se abren delante. Los mundos recorridos se pueden volver a mirar. Modo desarrollador: pasos de más y jefes vencidos solos.
 - Pendiente con la fase 4: que el jefe de la partida sea el de la zona y su dificultad dependa de ella.
 
 ## Fase 6 · Resto de mascotas

@@ -262,7 +262,7 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
       case 'unlock': {
         const owned = own(e);
         // Los aspectos ya no existen (27/11/2026): sus compras antiguas no cuentan y su oro se devuelve.
-        if (owned === null || owned.startsWith('skin:') || owned.startsWith('beast:')) break;
+        if (owned === null || owned.startsWith('skin:') || owned.startsWith('beast:') || owned.startsWith('route:')) break;
         const key = unlockKey(owned, e.createdAt);
         const cost = -e.gold;
         if (eco.unlocked.has(key) || cost > eco.gold || cost < 0) reject(e);
