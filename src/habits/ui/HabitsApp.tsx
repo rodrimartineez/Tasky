@@ -6,6 +6,7 @@ import './theme.css';
 import { CatalogPage } from './CatalogPage';
 import { SpritesPage } from './SpritesPage';
 import { BeastLab } from './BeastLab';
+import { BeastPage } from './BeastPage';
 import { MapPage } from './MapPage';
 import { GAME_BUILD } from '../core/release';
 import { HabitPage } from './HabitPage';
@@ -46,7 +47,8 @@ export default function HabitsApp() {
         <Route path="records" element={<RecordsPage />} />
         <Route path="catalog" element={<CatalogPage />} />
         {GAME_BUILD.devTools && <Route path="sprites" element={<SpritesPage />} />}
-        <Route path="bestia" element={<BeastLab />} />
+        <Route path="bestia" element={<BeastPage />} />
+        <Route path="bestia-lab" element={<BeastLab />} />
         <Route path="map" element={<MapPage />} />
         <Route path="habit/:habitId" element={<HabitPage />} />
         <Route path="*" element={<Navigate to="/habits" replace />} />

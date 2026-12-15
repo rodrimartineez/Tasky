@@ -39,12 +39,13 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
 - **Criterio para seguir**: que al usuario le encante. Si no, se itera aquí antes de tocar nada más.
 
-## Fase 2 · Pantalla de la bestia, racha y evolución
-- Reto diario elegible, leña, etapas y retroceso (funciones puras sobre el historial de hábitos; sin datos nuevos
-  salvo el reto en el perfil).
-- Pantalla principal de la bestia: grande, animada, con su racha y la próxima evolución. Cinemática de evolución
-  y de retroceso.
-- Menú: Hoy · Bestia · Mapa · Jugar · Progreso.
+## Fase 2 · Pantalla de la bestia, racha y evolución ← en curso
+- Hecho: `src/habits/core/beast.ts` (con tests) deduce todo del historial, sin datos nuevos: reto diario = 60 % de los
+  hábitos diarios de ese día (los semanales no cuentan), racha, leña (1 cada 7 días, máx. 2), crecimiento con
+  peldaños (huevo 0 · cría 3 · Ascuín 7 · Dracoígneo 30 · aura 45/100/200/365) y retroceso de un peldaño al fallar
+  sin leña, con recuperación al doble de ritmo. Pestaña Bestia con la mascota real, racha, leña, reto de hoy,
+  siguiente evolución, últimos 14 días y aviso de evolución o retroceso. Laboratorio en `/habits/bestia-lab`.
+- Falta: elegir el porcentaje del reto (ahora fijo al 60 %), mascota pequeña en Hoy, animación de evolución más vistosa.
 
 ## Fase 3 · Energía, ADN y partes
 - Temporada nueva. Intentos → energía (máx. 3). ADN por hábito cumplido.
