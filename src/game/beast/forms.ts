@@ -354,19 +354,21 @@ const heart = (pc: PixelCanvas, x: number, y: number) => {
 };
 
 // ─── Rama Fuego: Ascuín (joven) → Brasador (adulto) → Dracoígneo (legendaria) ───
+// Siempre un zorro: crece, se afila y el fuego nace de su propio cuerpo (orejas, colas, collar), no se le pega encima.
 
 const FIRE: Ramp = ['#6e1406', '#b52a0a', '#e8551a', '#ff8a2a', '#ffc04a', '#fff0a8'];
 const EMBER_FUR: Ramp = ['#3e0f0a', '#7c1f12', '#b83216', '#e2541c', '#ff7d32', '#ffad62'];
-const ASH: Ramp = ['#0e0a0c', '#1f1619', '#33252a', '#4a363d', '#634b53'];
-const ASH_LIGHT: Ramp = ['#2a1d20', '#4a363d', '#6e565e', '#93787f'];
-const OBSIDIAN: Ramp = ['#0a0608', '#2a1a22', '#54344a', '#8a6a7a'];
+const BLAZE_FUR: Ramp = ['#3a0a0a', '#761612', '#b2261a', '#e0461c', '#ff7a2a', '#ffb45a'];
+const GOLD_CREAM: Ramp = ['#c98a4a', '#eab872', '#fbe0a8', '#fff6dc'];
 const GOLD_IRIS: Ramp = ['#5a2a02', '#a65a06', '#f0a020', '#ffe070'];
-const LAVA_IRIS: Ramp = ['#a33a00', '#ff8a10', '#ffd040', '#fff6b0'];
-const LAVA = '#ffb347';
+const BLAZE_IRIS: Ramp = ['#a33a00', '#ff8a10', '#ffd040', '#fff6b0'];
 
-/** Llama que sale de (x, y) hacia el ángulo `ang` (0 = arriba). */
+type Fn = (c: CanvasRenderingContext2D) => void;
+
+/** Lengua de fuego que sale de (x, y) hacia el ángulo `ang` (0 = arriba). */
 const flame =
-  (x: number, y: number, len: number, w: number, ang: number, sway: number) => (c: CanvasRenderingContext2D) => {
+  (x: number, y: number, len: number, w: number, ang: number, sway: number): Fn =>
+  (c) => {
     const [ux, uy, sx, sy] = [Math.sin(ang), -Math.cos(ang), Math.cos(ang), Math.sin(ang)];
     const [blx, bly, brx, bry] = [x - sx * w, y - sy * w, x + sx * w, y + sy * w];
     c.moveTo(blx, bly);
@@ -377,99 +379,61 @@ const flame =
   };
 
 interface FireStage {
-  /** Escala respecto a la cría (desde el suelo). */
+  /** Escala respecto a la cría (desde el suelo). Pequeña: el tamaño lo dan la silueta y las colas. */
   k: number;
   fur: Ramp;
-  face: Ramp;
   chest: Ramp;
-  tails: number;
-  wings: boolean;
-  mane: boolean;
-  horns: boolean;
-  magma: boolean;
   iris: Ramp;
+  tails: number;
+  /** Parte final de cada cola (y de cada oreja) que ya es fuego. */
+  burn: number;
+  /** Collar de pelo largo alrededor del cuello, con las puntas en brasa. */
+  ruff: boolean;
   /** 0 = ojos de cría, 1 = ojos rasgados de adulto. */
   fierce: number;
   embers: number;
+  /** Marcas de la frente y las mejillas. */
+  mark: string;
 }
 
 const STAGES: Record<'joven' | 'adulto' | 'legendaria', FireStage> = {
-  joven: {
-    k: 1.08,
-    fur: FOX,
-    face: FACE,
-    chest: CREAM,
-    tails: 1,
-    wings: false,
-    mane: false,
-    horns: false,
-    magma: false,
-    iris: GOLD_IRIS,
-    fierce: 0.4,
-    embers: 6,
-  },
-  adulto: {
-    k: 1.16,
-    fur: EMBER_FUR,
-    face: EMBER_FUR.slice(1),
-    chest: CREAM,
-    tails: 3,
-    wings: true,
-    mane: true,
-    horns: false,
-    magma: false,
-    iris: GOLD_IRIS,
-    fierce: 0.75,
-    embers: 12,
-  },
-  legendaria: {
-    k: 1.24,
-    fur: ASH,
-    face: ASH.slice(1),
-    chest: ASH_LIGHT,
-    tails: 5,
-    wings: true,
-    mane: true,
-    horns: true,
-    magma: true,
-    iris: LAVA_IRIS,
-    fierce: 1,
-    embers: 22,
-  },
+  joven: { k: 1.03, fur: FOX, chest: CREAM, iris: GOLD_IRIS, tails: 1, burn: 0.22, ruff: false, fierce: 0.35, embers: 5, mark: '#ffc04a' },
+  adulto: { k: 1.07, fur: EMBER_FUR, chest: CREAM, iris: GOLD_IRIS, tails: 3, burn: 0.32, ruff: true, fierce: 0.7, embers: 10, mark: '#ffd060' },
+  legendaria: { k: 1.1, fur: BLAZE_FUR, chest: GOLD_CREAM, iris: BLAZE_IRIS, tails: 7, burn: 0.42, ruff: true, fierce: 1, embers: 20, mark: '#ffe27a' },
 };
 
 const fireFox =
   (st: FireStage): Form =>
   (pc, t, s) => {
     const { k } = st;
+    const face = st.fur.slice(1);
     const pk = s.poke ?? Infinity;
     const happy = pk < 1.3;
-    // Al tocarlo, las llamas se avivan.
-    const flare = happy ? 1 + 0.6 * (1 - pk / 1.3) : 1;
-    // Todo se dibuja en el espacio de la cría y se escala desde el suelo.
-    const S = (f: (c: CanvasRenderingContext2D) => void) => (c: CanvasRenderingContext2D) => {
-      c.translate(48, 86);
-      c.scale(k, k);
-      c.translate(-48, -86);
-      f(c);
-    };
+    // Al tocarlo, el fuego se aviva.
+    const flare = happy ? 1 + 0.5 * (1 - pk / 1.3) : 1;
+    // Se dibuja en el espacio de la cría y se escala desde el suelo.
+    const S =
+      (f: Fn): Fn =>
+      (c) => {
+        c.translate(48, 86);
+        c.scale(k, k);
+        c.translate(-48, -86);
+        f(c);
+      };
     const X = (x: number) => 48 + (x - 48) * k;
     const Y = (y: number) => 86 - (86 - y) * k;
     const dot = (x: number, y: number, hex: string, w = 1, h = 1) => pc.dot(X(x), Y(y), hex, w * k, h * k);
-    const line = (pts: Pt[], hex: string) =>
-      pc.line(
-        pts.map(([x, y]) => [X(x), Y(y)] as const),
-        hex,
-      );
-    const flick = (ph: number) => 1 + 0.13 * Math.sin(t * 9 + ph) + 0.07 * Math.sin(t * 23 + ph * 2.3);
-    const fire = (x: number, y: number, len: number, w: number, ang: number, ph: number) => {
+    const line = (pts: Pt[], hex: string) => pc.line(pts.map(([x, y]) => [X(x), Y(y)] as const), hex);
+    const flick = (ph: number) => 1 + 0.14 * Math.sin(t * 9 + ph) + 0.08 * Math.sin(t * 23 + ph * 2.3);
+    const tongue = (x: number, y: number, len: number, w: number, ang: number, ph: number) => {
       const l = len * flick(ph) * flare;
-      pc.part(S(flame(x, y, l, w, ang, Math.sin(t * 6 + ph) * w * 0.7)), FIRE, {
-        cx: x + Math.sin(ang) * l * 0.2,
-        cy: y - Math.cos(ang) * l * 0.2,
-        r: l * 0.55,
+      pc.part(S(flame(x, y, l, w, ang + Math.sin(t * 5 + ph) * 0.12, Math.sin(t * 6 + ph) * w * 0.8)), FIRE, {
+        cx: x,
+        cy: y,
+        r: l * 0.7,
         lightX: 0,
         lightY: 0,
+        noInnerLine: true,
       });
     };
 
@@ -483,136 +447,87 @@ const fireFox =
     const sway = Math.sin(t * 1.5) * (happy ? 2 : 1);
     const lookPhase = t % 10;
     const look = lookPhase > 5 && lookPhase < 6.3 ? -1 : lookPhase > 6.3 && lookPhase < 7.6 ? 1 : 0;
-    const by = 69 + lift + breath * 0.4;
+    const by = 70 + lift + breath * 0.4;
     const hx = 48 + look * 1.2 + Math.sin(t * 0.6) * 0.6;
-    const hy = 43 + lift + breath * 0.6;
+    const hy = 45 + lift + breath * 0.6;
 
-    // colas en abanico, con la punta en llamas
+    // Colas: la de la cría para una sola; en abanico (como un kitsune) para varias. Acaban en fuego.
+    const tw = st.tails > 1 ? Math.max(0.58, 0.8 - st.tails * 0.03) : 1;
+    // Ninguna cola en el centro (asomaría por encima de la cabeza): mitad a cada lado, la sobrante a la derecha.
+    const left = Math.floor(st.tails / 2);
     for (let i = 0; i < st.tails; i++) {
-      const spread = st.tails === 1 ? 0 : (i / (st.tails - 1) - 0.5) * 2;
-      // las de la derecha suben, las de la izquierda (spread < 0) salen al otro lado
-      const mirrored = spread < -0.01;
-      const d = mirrored ? -1 : 1;
-      const lvl = Math.abs(spread);
-      const tw = st.tails > 1 ? 0.62 : 1;
+      const spread = st.tails === 1 ? 0.6 : i < left ? -(0.3 + (0.7 * (i + 1)) / left) : 0.3 + (0.7 * (i - left + 1)) / (st.tails - left);
+      const d = spread < 0 ? -1 : 1;
+      const wav = Math.sin(t * 1.6 + i * 0.9) * 2;
+      // las colas se abren en abanico alrededor del cuerpo
+      const a = spread * 1.3;
       const tl: [number, number, number, number, number, number] =
         st.tails === 1
           ? [55, 82 + lift, 86, 84 + lift, 80 + sway * 3, 46 + lift * 0.6]
-          : [
-              48 + d * 7,
-              82 + lift,
-              48 + d * 40,
-              84 + lift - lvl * 6,
-              48 + d * (24 + lvl * 12) + sway * 3,
-              44 + lvl * 6 - (1 - lvl) * 10 + lift * 0.6,
-            ];
-      pc.part(S(bushyTail(...tl, 0, 1, tw)), st.fur, {
-        cx: (tl[0] + tl[4]) / 2,
-        cy: 66,
-        r: 16,
-      });
-      if (!st.magma)
-        pc.part(S(bushyTail(...tl, 0.72, 1, tw)), FIRE, {
-          cx: tl[4],
-          cy: tl[5] + 4,
-          r: 8,
-          lightX: 0,
-          lightY: 0.3,
-          noInnerLine: true,
-        });
-      fire(tl[4], tl[5] + 3, 9, 3, (mirrored ? -0.4 : 0.4) + Math.sin(t * 3 + i) * 0.15, i * 2.1);
+          : [48 + d * 6, 82 + lift, 48 + Math.sin(a) * 20, 82 + lift - Math.cos(a) * 8, 48 + Math.sin(a) * 37 + wav, 64 - Math.cos(a) * 34 + lift * 0.6];
+      pc.part(S(bushyTail(...tl, 0, 1, tw)), st.fur, { cx: (tl[0] + tl[4]) / 2, cy: 64, r: 16 });
+      pc.part(S(bushyTail(...tl, 1 - st.burn, 1, tw)), FIRE, { cx: tl[4], cy: tl[5], r: 9 * tw + 3, lightX: 0, lightY: 0, noInnerLine: true });
+      // el fuego sigue la dirección de la punta
+      const ang = Math.atan2(tl[4] - tl[2], -(tl[5] - tl[3]));
+      tongue(tl[4], tl[5] + 1, 4 + 3 * tw, 2 * tw + 0.8, ang, i * 2.1);
+      tongue(tl[4] - Math.cos(ang) * 2, tl[5] + 4, 4.5, 1.4, ang - 0.5, i * 2.1 + 1);
+      tongue(tl[4] + Math.cos(ang) * 2, tl[5] + 4, 4.5, 1.4, ang + 0.5, i * 2.1 + 2);
     }
 
-    // alas de llamas (delante de las colas, detrás del cuerpo)
-    if (st.wings) {
-      const beat = Math.sin(t * 2.4) * 0.12;
-      for (const d of [-1, 1]) {
-        for (const [i, [ox, oy, len, w, a]] of [
-          [6, 64, 34, 5.5, 0.8],
-          [7, 69, 28, 5, 1.2],
-          [5, 60, 26, 4.5, 0.4],
-        ].entries())
-          fire(48 + d * ox, oy + lift, len, w, d * (a + beat), i * 1.7 + d);
-      }
-    }
-
-    // muslos, cuerpo, pecho
-    for (const d of [-1, 1])
-      pc.part(S(ellipse(48 + d * 11, 79 + lift, 7.5, 7)), st.fur, {
-        cx: 48 + d * 11,
-        cy: 78 + lift,
-        r: 7.5,
-      });
-    pc.part(S(ellipse(48, by, 13.5, 15 - land)), st.fur, {
-      cx: 48,
-      cy: by,
-      r: 15,
-      lightX: -0.3,
-    });
-    pc.part(S(furry(48, by + 1, 7, 11 + breath * 0.3, 0.6, Math.PI - 0.6, 3, 2.2)), st.chest, {
+    // muslos, cuerpo, pecho y patas
+    for (const d of [-1, 1]) pc.part(S(ellipse(48 + d * 11, 79 + lift, 7.5, 7)), st.fur, { cx: 48 + d * 11, cy: 78 + lift, r: 7.5 });
+    pc.part(S(ellipse(48, by, 13.5, 14.5 - land)), st.fur, { cx: 48, cy: by, r: 15, lightX: -0.3 });
+    pc.part(S(furry(48, by + 1, 7, 10.5 + breath * 0.3, 0.6, Math.PI - 0.6, 3, 2.2)), st.chest, {
       cx: 48,
       cy: by - 3,
       r: 11,
       lightX: 0,
       noInnerLine: true,
     });
-    // patas delanteras, más largas y con garras
     for (const lx of [43, 53]) {
-      pc.part(S(tube(lx, by, lx, by + 8, lx, 84 + lift * 0.9, 4, 3.2)), st.fur, {
-        cx: lx,
-        cy: by + 4,
-        r: 8,
-        noInnerLine: true,
-      });
-      pc.part(
-        S(tube(lx, 78 + lift * 0.9, lx, 82 + lift * 0.9, lx, 84.5 + lift * 0.9, 3.3, 3.5)),
-        st.magma ? OBSIDIAN : SOCK,
-        { cx: lx, cy: 80, r: 4 },
-      );
-      for (const cx of [lx - 2, lx, lx + 2]) dot(cx, 84.6 + lift * 0.9, st.magma ? LAVA : '#e8dccf', 0.8, 0.8);
+      pc.part(S(tube(lx, by, lx, by + 8, lx, 84 + lift * 0.9, 4, 3.2)), st.fur, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
+      pc.part(S(tube(lx, 78 + lift * 0.9, lx, 82 + lift * 0.9, lx, 84.5 + lift * 0.9, 3.3, 3.5)), SOCK, { cx: lx, cy: 80, r: 4 });
+      for (const cx of [lx - 1.8, lx, lx + 1.8]) dot(cx, 84.4 + lift * 0.9, '#e8dccf', 0.7, 0.7);
     }
 
-    // melena de llamas alrededor del cuello
-    if (st.mane) {
-      for (let i = 0; i < 7; i++) {
-        const a = -1.25 + (i / 6) * 2.5;
-        fire(hx + Math.sin(a) * 18.5, hy + 11 - Math.cos(a) * 2, 12 + (i % 2) * 4, 3.8, a * 1.35, i * 1.3);
+    // collar de pelo largo, con las puntas que se encienden
+    if (st.ruff) {
+      const n = 9;
+      pc.part(S(furry(hx, hy + 13, 17, 6.5, 0.05, Math.PI - 0.05, n, 4)), st.fur, { cx: hx, cy: hy + 10, r: 17, lightX: -0.3 });
+      for (let i = 0; i < n; i++) {
+        const a = 0.05 + ((Math.PI - 0.1) * (i + 0.6)) / n;
+        const fx = hx + Math.cos(a) * 17 * 1.1;
+        const fy = hy + 13 + Math.sin(a) * 6.5 * 1.1;
+        if (i % 2 === 0) tongue(fx, fy, 3.5 + st.fierce * 2, 1.3, Math.atan2(Math.cos(a), -Math.sin(a)) * 0.6, i * 1.7);
       }
     }
 
-    // orejas, más largas cuanto mayor; punta en brasa
-    const earH = 31 + st.fierce * 3;
+    // orejas: largas, y su punta ya es fuego
+    const earH = 30 + st.fierce * 2;
     for (const d of [-1, 1]) {
-      const tw = d < 0 ? twitch : 0;
-      pc.part(S(tri(hx + d * 16, hy - 5, hx + d * (18 + tw * 0.3), hy - earH + tw, hx + d * 4, hy - 12)), st.face, {
+      const tw2 = d < 0 ? twitch : 0;
+      const base1: Pt = [hx + d * 16, hy - 5];
+      const tip: Pt = [hx + d * (18 + tw2 * 0.3), hy - earH + tw2];
+      const base2: Pt = [hx + d * 4, hy - 12];
+      pc.part(S(tri(...base1, ...tip, ...base2)), face, { cx: hx + d * 12, cy: hy - 16, r: 10, lightX: d < 0 ? -0.45 : 0 });
+      pc.part(S(tri(hx + d * 14, hy - 8, tip[0], tip[1] + 5, hx + d * 8, hy - 12)), EAR_IN, {
         cx: hx + d * 12,
-        cy: hy - 16,
-        r: 10,
-        lightX: d < 0 ? -0.45 : 0,
+        cy: hy - 14,
+        r: 6,
+        noInnerLine: true,
       });
-      pc.part(
-        S(tri(hx + d * 14, hy - 8, hx + d * (16 + tw * 0.3), hy - earH + 5 + tw, hx + d * 8, hy - 12)),
-        st.magma ? FIRE : EAR_IN,
-        {
-          cx: hx + d * 12,
-          cy: hy - 14,
-          r: 6,
-          lightX: 0,
-          lightY: st.magma ? 0.6 : -0.5,
-          noInnerLine: true,
-        },
-      );
-      fire(hx + d * (18 + tw * 0.3), hy - earH + 2 + tw, 4 + st.fierce * 3, 1.6, d * 0.2, d * 3);
-    }
-
-    // cuernos (legendaria)
-    if (st.horns) {
-      for (const d of [-1, 1])
-        pc.part(S(tube(hx + d * 11, hy - 8, hx + d * 25, hy - 11, hx + d * 27, hy - 29, 3.4, 0.6)), OBSIDIAN, {
-          cx: hx + d * 20,
-          cy: hy - 20,
-          r: 8,
-        });
+      // el último tramo de la oreja, en llamas (mismo contorno que la oreja)
+      const u = 1 - st.burn;
+      const lerp = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+      pc.part(S(tri(...lerp(base1, tip), ...tip, ...lerp(base2, tip))), FIRE, {
+        cx: tip[0],
+        cy: tip[1] + 3,
+        r: 5,
+        lightX: 0,
+        lightY: 0,
+        noInnerLine: true,
+      });
+      tongue(tip[0], tip[1] + 1.5, 3 + st.fierce * 3, 1.3, d * 0.15, d * 3);
     }
 
     // cabeza: menos redonda y más afilada cuanto mayor
@@ -621,23 +536,16 @@ const fireFox =
       S((c) => {
         c.ellipse(hx, hy, hr, 15 - st.fierce * 1.5, 0, 0, Math.PI * 2);
         for (const d of [-1, 1]) {
-          const tuft: Pt[] = [
-            [hr - 3, 0],
-            [hr + 6, 4],
-            [hr + 2, 6],
-            [hr + 6, 10],
-            [hr - 6, 12],
-          ];
+          const tuft: Pt[] = [[hr - 3, 0], [hr + 6, 4], [hr + 2, 6], [hr + 6, 10], [hr - 6, 12]];
           const pts = d < 0 ? tuft.slice().reverse() : tuft;
           c.moveTo(hx + d * pts[0][0], hy + pts[0][1]);
           for (const [x, y] of pts.slice(1)) c.lineTo(hx + d * x, hy + y);
           c.closePath();
         }
       }),
-      st.face,
+      face,
       { cx: hx, cy: hy, r: 21, lightX: -0.2, lightY: -0.55 },
     );
-    // hocico algo más largo
     pc.part(
       S((c) => {
         c.ellipse(hx - 6, hy + 7, 8, 6 + st.fierce, 0.2, 0, Math.PI * 2);
@@ -647,154 +555,46 @@ const fireFox =
       st.chest,
       { cx: hx, cy: hy + 5, r: 14, lightX: 0, lightY: -0.8, noInnerLine: true },
     );
-    // marcas de brasa en la frente
-    line(
-      [
-        [hx, hy - 13],
-        [hx - 1, hy - 9],
-        [hx, hy - 6],
-      ],
-      st.magma ? LAVA : FIRE[4],
-    );
-    line(
-      [
-        [hx - 4, hy - 12],
-        [hx - 5, hy - 9],
-      ],
-      st.magma ? LAVA : FIRE[3],
-    );
-    line(
-      [
-        [hx + 4, hy - 12],
-        [hx + 5, hy - 9],
-      ],
-      st.magma ? LAVA : FIRE[3],
-    );
+    // marca de llama en la frente (crece con la etapa) y rayas en las mejillas
+    const m = 3 + st.fierce * 3;
+    line([[hx - 2, hy - 6], [hx - 1.5, hy - 6 - m * 0.6], [hx, hy - 6 - m], [hx + 1.5, hy - 6 - m * 0.6], [hx + 2, hy - 6]], st.mark);
+    if (st.fierce > 0.5)
+      for (const d of [-1, 1]) line([[hx + d * (hr - 1), hy + 1], [hx + d * (hr - 5), hy + 2.5]], st.mark);
 
-    // ojos: más rasgados con la edad, con ceja
+    // ojos: más rasgados con la edad, con ceja que baja hacia el centro
     for (const d of [-1, 1]) {
       const ex = hx + d * 8;
       const ey = hy - 1;
       if (happy) {
-        line(
-          [
-            [ex - 3.5, ey + 1],
-            [ex - 1.5, ey - 1.5],
-            [ex + 1.5, ey - 1.5],
-            [ex + 3.5, ey + 1],
-          ],
-          EYE[0],
-        );
+        line([[ex - 3.5, ey + 1], [ex - 1.5, ey - 1.5], [ex + 1.5, ey - 1.5], [ex + 3.5, ey + 1]], EYE[0]);
         continue;
       }
       if (blink) {
-        line(
-          [
-            [ex - 3.5, ey + 1],
-            [ex + 3.5, ey + 1],
-          ],
-          EYE[0],
-        );
+        line([[ex - 3.5, ey + 1], [ex + 3.5, ey + 1]], EYE[0]);
         continue;
       }
-      const ry = 5 - st.fierce * 1.6;
-      pc.part(S(ellipse(ex, ey, 4.2, ry, d * 0.25 * st.fierce)), EYE, {
-        cx: ex,
-        cy: ey,
-        r: 5,
-        flat: true,
-      });
-      pc.part(S(ellipse(ex + look, ey + 0.5, 3, ry * 0.75)), st.iris, {
-        cx: ex,
-        cy: ey + 2,
-        r: 4,
-        lightX: 0,
-        lightY: 0.8,
-        noInnerLine: true,
-      });
-      pc.part(S(ellipse(ex + look, ey + 0.5, 1 + (1 - st.fierce) * 0.8, ry * 0.55)), EYE, {
-        cx: ex,
-        cy: ey,
-        r: 2,
-        flat: true,
-        noInnerLine: true,
-      });
+      const ry = 5 - st.fierce * 1.5;
+      pc.part(S(ellipse(ex, ey, 4.2, ry, d * 0.25 * st.fierce)), EYE, { cx: ex, cy: ey, r: 5, flat: true });
+      pc.part(S(ellipse(ex + look, ey + 0.5, 3, ry * 0.75)), st.iris, { cx: ex, cy: ey + 2, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
+      pc.part(S(ellipse(ex + look, ey + 0.5, 1 + (1 - st.fierce) * 0.8, ry * 0.55)), EYE, { cx: ex, cy: ey, r: 2, flat: true, noInnerLine: true });
       dot(ex - 2, ey - ry + 1.2, '#ffffff', 1.5, 1.5);
-      // ceja: baja hacia el centro
-      line(
-        [
-          [ex - d * 3.5, ey - ry + st.fierce * 1.5],
-          [ex + d * 4.5, ey - ry - 2],
-        ],
-        st.fur[0],
-      );
+      line([[ex - d * 3.5, ey - ry + st.fierce * 1.5], [ex + d * 4.5, ey - ry - 2]], st.fur[0]);
     }
-    // nariz, boca, colmillos
-    pc.part(S(ellipse(hx, hy + 5, 2.4, 1.6)), st.magma ? OBSIDIAN : SOCK, {
-      cx: hx,
-      cy: hy + 4.5,
-      r: 2.4,
-    });
+    // nariz, boca y colmillitos
+    pc.part(S(ellipse(hx, hy + 5, 2.4, 1.6)), SOCK, { cx: hx, cy: hy + 4.5, r: 2.4 });
     dot(hx - 2, hy + 8, '#3a1a1a', 1.2, 1);
     dot(hx + 1, hy + 8, '#3a1a1a', 1.2, 1);
     if (st.fierce > 0.6) {
-      dot(hx - 2.5, hy + 9, '#fff6e6', 0.8, 1.4);
-      dot(hx + 1.8, hy + 9, '#fff6e6', 0.8, 1.4);
+      dot(hx - 2.5, hy + 9, '#fff6e6', 0.8, 1.2);
+      dot(hx + 1.8, hy + 9, '#fff6e6', 0.8, 1.2);
     }
 
-    // grietas de magma que laten (legendaria)
-    if (st.magma) {
-      const glow = Math.sin(t * 2.5) > -0.3 ? LAVA : '#ff7a1a';
-      line(
-        [
-          [40, by - 6],
-          [42, by - 2],
-          [40, by + 2],
-          [43, by + 6],
-        ],
-        glow,
-      );
-      line(
-        [
-          [57, by - 4],
-          [55, by],
-          [57, by + 4],
-        ],
-        glow,
-      );
-      line(
-        [
-          [hx - 14, hy - 4],
-          [hx - 11, hy - 2],
-          [hx - 12, hy + 1],
-        ],
-        glow,
-      );
-      line(
-        [
-          [hx + 14, hy - 4],
-          [hx + 11, hy - 2],
-          [hx + 12, hy + 1],
-        ],
-        glow,
-      );
-      for (const d of [-1, 1])
-        line(
-          [
-            [48 + d * 11, 75 + lift],
-            [48 + d * 13, 79 + lift],
-            [48 + d * 11, 83 + lift],
-          ],
-          glow,
-        );
-    }
-
-    // brasas que suben (más al tocarlo)
+    // brasas que suben (más al tocarlo); nacen de las colas y el cuerpo
     const n = st.embers * (happy ? 2 : 1);
     for (let i = 0; i < n; i++) {
       const ph = (t * (0.25 + (i % 5) * 0.04) + i * 0.137) % 1;
       const x = 48 + Math.sin(i * 12.9898) * 34 + Math.sin(t * 1.3 + i) * 2;
-      const y = 84 - ph * 78;
+      const y = 80 - ph * 74;
       pc.dot(x, y, ph < 0.4 ? '#fff0a8' : ph < 0.75 ? '#ffa030' : '#b52a0a');
     }
   };
