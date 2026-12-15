@@ -1,7 +1,11 @@
+/* Pantalla completa: el mapa ocupa todo y los controles flotan encima. */
 .page {
-  display: grid;
-  gap: 14px;
-  padding-bottom: 24px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: #07070a;
 }
 
 .empty {
@@ -13,29 +17,107 @@
   color: var(--text-muted);
 }
 
-/* Dónde está la bestia y cuánto le falta: fija arriba mientras se recorre el mapa. */
-.status {
-  position: sticky;
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.viewport:active {
+  cursor: grabbing;
+}
+
+.world {
+  position: absolute;
   top: 0;
-  z-index: 3;
+  left: 0;
+  transform-origin: 0 0;
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--tint) 14%, #0d0c10), #07070a 75%);
+}
+
+/* El escenario de cada zona, en píxeles grandes, oscurecido y teñido con la luz del mundo. */
+.zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-size: 300px auto;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--tint) 10%, rgba(6, 5, 8, 0.62));
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+
+.paths {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.road {
+  fill: none;
+  stroke: #e6d6b0;
+  stroke-width: 6;
+  stroke-dasharray: 14 12;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.node circle {
+  fill: #2a2420;
+  stroke: #7a6852;
+  stroke-width: 4;
+}
+
+.node.done circle {
+  fill: var(--hb-gold);
+  stroke: #fff3c9;
+}
+
+.node.current circle {
+  stroke: var(--hb-gold);
+  stroke-width: 6;
+  filter: drop-shadow(0 0 10px var(--tint));
+}
+
+.boss circle {
+  fill: #5a1f1a;
+  stroke: #c0503e;
+}
+
+.boss {
+  color: #ffdfd0;
+}
+
+.boss.done {
+  color: #2a2420;
+}
+
+/* La bestia, de pie sobre su casilla. */
+.beast {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  transform: translate(-50%, -88%);
+  pointer-events: none;
+}
+
+.status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 2;
   display: grid;
   gap: 6px;
-  padding: 12px 14px;
-  background: var(--hb-surface-1);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px 12px;
+  background: rgba(16, 14, 18, 0.86);
   border-radius: var(--radius-lg);
   box-shadow: var(--hb-pixel-edge);
-}
-
-.status div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.status b:first-child {
-  font-family: var(--hb-pixel-font);
-  color: var(--hb-gold);
+  backdrop-filter: blur(4px);
 }
 
 .status small {
@@ -48,13 +130,40 @@
   flex-wrap: wrap;
   gap: 4px;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+}
+
+.worlds {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.worlds > * {
+  flex: none;
+  padding: 3px 9px;
+  font-family: var(--hb-pixel-font);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 0;
+  border-radius: 999px;
+}
+
+.worlds button {
+  cursor: pointer;
+}
+
+.worlds button[aria-pressed='true'] {
+  color: #111;
+  background: var(--tint);
 }
 
 .bar {
-  height: 8px;
+  height: 7px;
   overflow: hidden;
-  background: var(--hb-surface-2, rgba(255, 255, 255, 0.08));
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 4px;
 }
 
@@ -64,141 +173,60 @@
   background: var(--hb-gold);
 }
 
-.zones {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Cada zona, sobre su escenario oscurecido y en píxeles grandes. */
-.zone {
-  position: relative;
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-lg);
-  background-size: cover;
-  background-position: center;
-  image-rendering: pixelated;
-  box-shadow: var(--hb-pixel-edge), inset 0 0 0 999px rgba(6, 5, 4, 0.7);
-}
-
-.zone h2 {
-  margin: 0;
-  font-family: var(--hb-pixel-font);
-  font-size: 1rem;
-  color: #fff;
-  text-shadow: 0 2px 0 #000;
-}
-
-.zone p,
-.reward {
-  margin: 0;
-  color: #eadfcf;
-  text-shadow: 0 1px 0 #000;
-}
-
-.fog {
-  filter: grayscale(0.8) brightness(0.55) blur(0.5px);
-}
-
-.mist {
-  min-height: 110px;
-  background: radial-gradient(circle at 50% 120%, #4b4a5a, #121118 70%);
-}
-
-/* El camino: seis casillas unidas por una línea; la última, el jefe. */
-.tiles {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 26px 0 4px;
-  padding: 0;
-  list-style: none;
-}
-
-.tiles::before {
-  content: '';
+.tools {
   position: absolute;
-  left: 12px;
-  right: 18px;
-  top: 50%;
-  height: 4px;
-  background: repeating-linear-gradient(90deg, #d8c7a0 0 8px, transparent 8px 14px);
-  opacity: 0.6;
+  right: 12px;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
 }
 
-.tile {
-  position: relative;
+.tools > button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  background: #2a2420;
-  border: 3px solid #6b5a48;
-  border-radius: 50%;
-}
-
-.done {
-  background: var(--hb-gold);
-  border-color: #fff3c9;
-}
-
-.current {
-  border-color: var(--hb-gold);
-  box-shadow: 0 0 0 4px rgba(255, 200, 120, 0.35);
-}
-
-.boss {
-  width: 38px;
-  height: 38px;
-  color: #ffdfd0;
-  background: #5a1f1a;
-  border-color: #c0503e;
-}
-
-.boss.done {
-  color: #2a2420;
-}
-
-/* La bestia, de pie sobre su casilla. */
-.beast {
-  position: absolute;
-  bottom: 70%;
-  left: 50%;
-  width: 64px;
-  height: 64px;
-  transform: translateX(-50%);
-  pointer-events: none;
-  scroll-margin: 140px;
-}
-
-.mist .beast {
-  position: static;
-  transform: none;
-  margin: 0 auto;
+  width: 40px;
+  height: 40px;
+  color: var(--text);
+  background: rgba(16, 14, 18, 0.86);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: var(--hb-pixel-edge);
+  cursor: pointer;
 }
 
 .found {
-  display: grid;
-  gap: 6px;
-  justify-items: center;
-  text-align: center;
-}
-
-.found div {
   display: flex;
-  gap: 8px;
-}
-
-.found small {
-  color: var(--text-muted);
+  gap: 2px;
+  margin-right: 6px;
 }
 
 .egg {
-  width: 48px;
-  height: 60px;
+  width: 30px;
+  height: 38px;
+}
+
+.dev {
+  position: absolute;
+  left: 12px;
+  bottom: 14px;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  background: rgba(16, 14, 18, 0.9);
+  border: 1px dashed var(--hb-gold);
+  border-radius: 10px;
+}
+
+.dev summary {
+  cursor: pointer;
+  color: var(--hb-gold);
+}
+
+.dev label {
+  display: grid;
+  gap: 2px;
 }

@@ -20,7 +20,7 @@ import {
   type HabitPatch,
 } from '../core/habits';
 import { beastChoiceOf, setBeast, type EggKind } from '../core/beast';
-import { mapOf } from '../core/map';
+import { mapOf, type MapCheat } from '../core/map';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
@@ -57,6 +57,8 @@ interface HabitsState {
   demo: boolean;
   /** Modo desarrollador: crecimiento simulado de la bestia (null = el real). Lo ven todas las pantallas. */
   devGrowth: number | null;
+  /** Modo desarrollador: pasos de más y jefes vencidos solos en el mapa. */
+  devMap: MapCheat;
 
   load(storage: HabitsStorage): Promise<void>;
   /** Comprueba si ha cambiado el día y cierra los periodos pendientes. */
@@ -71,6 +73,7 @@ interface HabitsState {
   /** Modo desarrollador: muestra hábitos de demostración con historial (los reales se guardan aparte, intactos). */
   setDemo(on: boolean): void;
   setDevGrowth(growth: number | null): void;
+  setDevMap(cheat: MapCheat): void;
   createHabit(input: HabitInput): string;
   updateHabit(id: string, patch: HabitPatch): void;
   archiveHabit(id: string, archived: boolean): void;
@@ -190,6 +193,8 @@ export const useHabits = create<HabitsState>()((set, get) => {
     demo: false,
     devGrowth: null,
     setDevGrowth: (devGrowth) => set({ devGrowth }),
+    devMap: { steps: 0, bosses: false },
+    setDevMap: (devMap) => set({ devMap }),
 
     async load(s) {
       storage = s;
@@ -276,7 +281,8 @@ export const useHabits = create<HabitsState>()((set, get) => {
     startRun(mods, testLevel = 1, arcana = []) {
       const release = releaseFor(get().testMode);
       // Se juega en la zona del mapa donde está la bestia.
-      const pick = (d: HabitsData) => mapOf(economyOf(d, todayIn(d), release), d, beastChoiceOf(d, release)).stage;
+      const pick = (d: HabitsData) =>
+        mapOf(economyOf(d, todayIn(d), release), d, beastChoiceOf(d, release), release.testMode ? get().devMap : null).stage;
       if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: pick(get().data) };
       let level = 0;
       let attempt = 0;

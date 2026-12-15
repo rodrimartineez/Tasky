@@ -81,12 +81,16 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fragmentos para mejorar partes. Fuera oro, niveles numerados y personajes; dificultad por zona. Reequilibrio con
   los estudios de `src/habits/balance/`.
 
-## Fase 5 · Mapa por pasos y huevos ✔ (hecha antes que la 4)
-- Los pasos desde que se elige el huevo mueven a la bestia (`core/map.ts`, calculado, sin guardar nada). 5 zonas
-  (los escenarios) de 6 casillas; cada casilla cuesta de 2.000 a 12.000 pasos y la bruma profunda, sin final, 500 más cada una.
-- La última casilla de cada zona es su jefe: los pasos se guardan hasta ganar una partida en esa zona. Las partidas se
-  juegan siempre en la zona de la bestia (ya no al azar). Los jefes de las 4 primeras zonas dan los otros 4 huevos
-  (se ven en el mapa; criarlos llega en la fase 6).
+## Fase 5 · Mundos por pasos y huevos ✔ (hecha antes que la 4)
+- Los pasos desde que se elige el huevo mueven a la bestia (`core/map.ts`, calculado, sin guardar nada).
+- Un mundo por huevo (decidido el 2026-12-15): el primero es el del huevo elegido; después, los de los otros cuatro;
+  al final, la bruma profunda, sin final. Tierras de Ceniza, Mar Hundido, Cumbres de Tormenta, Glaciar Blanco y Bosque Umbrío.
+- Cada mundo: 4 zonas (escenarios, cada mundo empieza uno más difícil) de 10 casillas = 40 casillas; cuestan de
+  2.000 + 1.000·mundo a 10.000 más (unos 35–55 días por mundo a 8.000 pasos diarios). La última casilla de cada zona
+  es un jefe: los pasos se guardan hasta ganar una partida en esa zona. El guardián del final abre el mundo siguiente
+  y da su huevo (criarlo, en la fase 6).
+- Mapa grande con zoom (rueda, pellizco, botones) y arrastre; niebla que solo deja ver lo recorrido, la casilla actual
+  y dos más. Los mundos recorridos se pueden volver a mirar. Modo desarrollador: pasos de más y jefes vencidos solos.
 - Pendiente con la fase 4: que el jefe de la partida sea el de la zona y su dificultad dependa de ella.
 
 ## Fase 6 · Resto de mascotas

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { STAGE_BY_ID } from '../../../game/content/stages';
-import { mapOf } from '../../core/map';
+import { useMap } from '../useMap';
 import { HeartHandshake, Lock, Play, Swords } from 'lucide-react';
 import { ARCANA, MAX_ARCANA } from '../../../game/content/arcana';
 import { CHARACTERS } from '../../../game/content/characters';
@@ -80,7 +80,7 @@ export function PlayPage() {
   const testMode = useHabits((s) => s.testMode);
   const { beast, choice } = useBeast();
   // Se juega en la zona del mapa donde está la bestia; ante su jefe, ganar lo vence.
-  const map = useMemo(() => mapOf(eco, data, choice), [eco, data, choice]);
+  const map = useMap();
   // Con el huevo sin abrir no se juega (el modo de pruebas sí puede).
   const hatched = choice !== null && beast.stage !== 'egg';
   const comeback = useMemo(() => comebackFor(data, today, eco.runs, releaseFor(testMode)), [data, today, eco.runs, testMode]);

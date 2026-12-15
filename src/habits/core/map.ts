@@ -6,33 +6,74 @@ import type { HabitsData } from './model';
 import { dateInZone } from './periods';
 
 /**
- * Mapa por pasos (fase 5). Se calcula, nunca se guarda: los pasos recibidos desde que se eligió el huevo mueven a la
- * bestia casilla a casilla. Cada zona (un escenario) tiene ZONE_TILES casillas y la última es su jefe: se le vence
- * ganando una partida allí (las partidas se juegan en la zona donde está la bestia). Hasta entonces los pasos se
- * guardan y, al vencerlo, se gastan de golpe. Los jefes de las cuatro primeras zonas dan los huevos de las demás
- * bestias; tras la última empieza la bruma, sin final ni jefes.
+ * Mapa por pasos. Se calcula, nunca se guarda: los pasos recibidos desde que se eligió el huevo mueven a la bestia
+ * casilla a casilla por un camino que cruza varios mundos, uno por huevo y uno extra sin final (la bruma).
+ *
+ * - El primer mundo es el del huevo elegido; los siguientes, los de los otros cuatro huevos, en su orden.
+ * - Cada mundo tiene WORLD_ZONES zonas de ZONE_NODES casillas; la última de cada zona es un jefe: se le vence
+ *   ganando una partida allí (las partidas se juegan en la zona donde está la bestia). Hasta entonces los pasos se
+ *   guardan y, al vencerlo, se gastan de golpe.
+ * - El guardián de un mundo (su último jefe) abre el siguiente y da su huevo. El de los cinco abre la bruma.
  */
 
-export const ZONE_TILES = 6;
-const ZONE_COUNT = STAGES.length;
-/** Casillas con jefe y sus zonas: 0 … ZONE_COUNT * ZONE_TILES - 1. Después, la bruma. */
-export const MAP_TILES = ZONE_COUNT * ZONE_TILES;
+export const ZONE_NODES = 10;
+export const WORLD_ZONES = 4;
+export const WORLD_NODES = ZONE_NODES * WORLD_ZONES;
+/** Mundos con final (uno por huevo); después, la bruma. */
+export const EGG_WORLDS = EGG_KINDS.length;
+export const MAP_NODES = EGG_WORLDS * WORLD_NODES;
 
-/** Pasos para llegar a la casilla `i` desde la anterior: de 2.000 a 12.000 en las zonas, y 500 más por casilla en la bruma. */
-export function tileCost(i: number): number {
-  if (i >= MAP_TILES) return 12_000 + 500 * (i - MAP_TILES + 1);
-  return Math.round((2_000 + (10_000 * i) / (MAP_TILES - 1)) / 100) * 100;
+export interface WorldDef {
+  /** null = la bruma, el mundo extra. */
+  egg: EggKind | null;
+  name: string;
+  /** Color de su luz y su niebla. */
+  tint: string;
+  /** Escenario de cada zona (en la bruma, una sola zona sin final). */
+  stages: string[];
 }
 
-export const isBossTile = (i: number) => i < MAP_TILES && i % ZONE_TILES === ZONE_TILES - 1;
-export const zoneOfTile = (i: number) => Math.min(ZONE_COUNT, Math.floor(i / ZONE_TILES));
+const WORLD_INFO: Record<EggKind, { name: string; tint: string }> = {
+  fire: { name: 'Tierras de Ceniza', tint: '#ff7a3d' },
+  water: { name: 'Mar Hundido', tint: '#3d9bff' },
+  electric: { name: 'Cumbres de Tormenta', tint: '#ffd23d' },
+  light: { name: 'Glaciar Blanco', tint: '#dfe9ff' },
+  shadow: { name: 'Bosque Umbrío', tint: '#a06bff' },
+};
+
+/** Los mundos en el orden en que se recorren. Sus zonas se endurecen: cada mundo empieza un escenario más allá. */
+export function worldsFor(chosen: EggKind): WorldDef[] {
+  const eggs = [chosen, ...EGG_KINDS.filter((k) => k !== chosen)];
+  const worlds: WorldDef[] = eggs.map((egg, w) => ({
+    egg,
+    ...WORLD_INFO[egg],
+    stages: Array.from({ length: WORLD_ZONES }, (_, z) => STAGES[Math.min(STAGES.length - 1, w + z)].id),
+  }));
+  worlds.push({ egg: null, name: 'Bruma profunda', tint: '#8f8ca8', stages: [STAGES[STAGES.length - 1].id] });
+  return worlds;
+}
+
+/** Pasos para llegar a la casilla `i` desde la anterior: cada mundo va de 2.000 + 1.000·mundo a 10.000 más; en la bruma, 500 más cada una. */
+export function nodeCost(i: number): number {
+  if (i >= MAP_NODES) return 16_000 + 500 * (i - MAP_NODES + 1);
+  const w = Math.floor(i / WORLD_NODES);
+  const k = i % WORLD_NODES;
+  return Math.round((2_000 + 1_000 * w + (10_000 * k) / (WORLD_NODES - 1)) / 100) * 100;
+}
+
+export const isBossNode = (i: number) => i < MAP_NODES && i % ZONE_NODES === ZONE_NODES - 1;
+/** Número de jefe de la casilla (0, 1, 2…), contando todos los mundos. */
+const bossOf = (i: number) => Math.floor(i / ZONE_NODES);
+export const worldOf = (i: number) => Math.min(EGG_WORLDS, Math.floor(i / WORLD_NODES));
+export const zoneOf = (i: number) => (i >= MAP_NODES ? 0 : Math.floor((i % WORLD_NODES) / ZONE_NODES));
 
 export interface MapState {
-  /** Casilla en la que está la bestia (0 = la primera del Bosque Marchito). */
-  tile: number;
-  /** Zona (índice de STAGES; ZONE_COUNT = la bruma). */
+  worlds: WorldDef[];
+  /** Casilla en la que está la bestia, contando todos los mundos (0 = la primera del primero). */
+  node: number;
+  world: number;
   zone: number;
-  /** Escenario de sus partidas: el de su zona (en la bruma, el último). */
+  /** Escenario de sus partidas: el de su zona. */
   stage: string;
   /** Pasos recibidos desde que se eligió el huevo. */
   walked: number;
@@ -42,56 +83,71 @@ export interface MapState {
   /** Está ante un jefe sin vencer: los pasos se acumulan hasta ganarle. */
   atBoss: boolean;
   bossesBeaten: number;
-  /** Huevos de otras bestias encontrados al vencer a los jefes, en orden. */
+  /** Huevos de otras bestias encontrados al abrir sus mundos, en orden. */
   eggs: EggKind[];
 }
 
-/** Huevos que guardan los jefes de las cuatro primeras zonas: los que no se eligieron, en su orden. */
-export const bossEggs = (chosen: EggKind) => EGG_KINDS.filter((k) => k !== chosen);
+/** Ayudas del modo desarrollador: pasos de más y jefes que se vencen solos. */
+export interface MapCheat {
+  steps: number;
+  bosses: boolean;
+}
 
-/** Dónde está la bestia en el mapa. Sin huevo elegido, en la primera casilla. */
-export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null): MapState {
+/** Dónde está la bestia en el mapa. Sin huevo elegido, en la primera casilla del mundo de fuego. */
+export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null, cheat: MapCheat | null = null): MapState {
   const since = choice?.since ?? null;
-  const zoneTz = data.profile?.timeZone ?? 'UTC';
+  const worlds = worldsFor(choice?.egg ?? 'fire');
+  const stageAt = (i: number) => worlds[worldOf(i)].stages[zoneOf(i)];
+  const tz = data.profile?.timeZone ?? 'UTC';
   // Por día: pasos recibidos y, después, partidas ganadas en cada escenario.
   const days = new Map<LocalDate, { steps: number; wins: string[] }>();
   const at = (day: LocalDate) => days.get(day) ?? days.set(day, { steps: 0, wins: [] }).get(day)!;
   if (since !== null) {
     for (const [day, steps] of eco.steps) if (day >= since) at(day).steps += steps;
     for (const r of eco.runs) {
-      const day = dateInZone(new Date(r.startedAt), zoneTz);
+      const day = dateInZone(new Date(r.startedAt), tz);
       if (r.result?.won && day >= since) at(day).wins.push(r.stage);
     }
+    if (cheat?.steps) at('9999-12-31').steps += cheat.steps;
   }
-  let tile = 0;
+  let node = 0;
   let toward = 0;
   let walked = 0;
   let bossesBeaten = 0;
-  const blocked = () => isBossTile(tile) && bossesBeaten <= zoneOfTile(tile);
+  const blocked = () => isBossNode(node) && bossesBeaten <= bossOf(node);
   const walk = () => {
-    while (!blocked() && toward >= tileCost(tile + 1)) toward -= tileCost(++tile);
+    for (;;) {
+      if (blocked()) {
+        if (!cheat?.bosses) return;
+        bossesBeaten++;
+      }
+      if (toward < nodeCost(node + 1)) return;
+      toward -= nodeCost(++node);
+    }
   };
   for (const day of [...days.keys()].sort()) {
     const { steps, wins } = days.get(day)!;
     walked += steps;
     toward += steps;
     walk();
-    if (blocked() && wins.includes(STAGES[zoneOfTile(tile)].id)) {
+    if (blocked() && wins.includes(stageAt(node))) {
       bossesBeaten++;
       walk();
     }
   }
-  const zone = zoneOfTile(tile);
-  const eggs = choice ? bossEggs(choice.egg).slice(0, bossesBeaten) : [];
+  const world = worldOf(node);
+  const opened = Math.min(EGG_WORLDS - 1, Math.floor(bossesBeaten / WORLD_ZONES));
   return {
-    tile,
-    zone,
-    stage: STAGES[Math.min(zone, ZONE_COUNT - 1)].id,
+    worlds,
+    node,
+    world,
+    zone: zoneOf(node),
+    stage: stageAt(node),
     walked,
     toward,
-    cost: tileCost(tile + 1),
+    cost: nodeCost(node + 1),
     atBoss: blocked(),
     bossesBeaten,
-    eggs,
+    eggs: choice ? worlds.slice(1, opened + 1).map((w) => w.egg!) : [],
   };
 }
