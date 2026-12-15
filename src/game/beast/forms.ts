@@ -27,17 +27,64 @@ const CRACK = '#2a120c';
 const INSIDE: Ramp = ['#160806'];
 
 type Pt = readonly [number, number];
-/** Grietas en coordenadas relativas al centro del huevo, en el orden en que aparecen. */
-const CRACKS: { from: number; pts: Pt[] }[] = [
-  { from: 0.15, pts: [[-17, 0], [-13, -2], [-11, 2], [-7, 0], [-5, 3]] },
-  { from: 0.3, pts: [[17, 6], [13, 4], [11, 8], [7, 6]] },
-  { from: 0.42, pts: [[-16, 10], [-12, 11], [-10, 15], [-6, 14]] },
-  { from: 0.52, pts: [[16, -8], [12, -6], [10, -10], [6, -8], [4, -4]] },
-  { from: 0.62, pts: [[-11, 2], [-9, 6], [-11, 9]] },
-  { from: 0.68, pts: [[11, 8], [9, 12], [11, 16]] },
-];
-/** Línea por donde se abre la tapa al final (zigzag alrededor del huevo). */
-const RING: Pt[] = Array.from({ length: 13 }, (_, i) => [-19 + i * 3.2, -4 + (i % 2 ? -2.6 : 1.4)] as const);
+/** Aleatorio con semilla: las grietas salen siempre iguales. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+
+/** Línea por donde se abre la tapa al final: quebrada e irregular, más alta por la izquierda. */
+const RING: Pt[] = (() => {
+  const rnd = seeded(7);
+  const pts: Pt[] = [];
+  for (let x = -20; x < 21; x += 1.4 + rnd() * 2.4) pts.push([x, -7 + x * 0.08 + (rnd() - 0.5) * 4.5]);
+  pts.push([21, -5.5]);
+  return pts;
+})();
+const ringY = (x: number) => {
+  const i = RING.findIndex((q) => q[0] >= x);
+  if (i <= 0) return RING[Math.max(0, i)][1];
+  const [a, b] = [RING[i - 1], RING[i]];
+  return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+};
+
+/** Grieta que avanza a trompicones desde (x, y) en la dirección `ang`, sin cruzar nunca la línea de la tapa. */
+const walk = (x: number, y: number, ang: number, len: number, rnd: () => number): Pt[] => {
+  const pts: Pt[] = [[x, y]];
+  let a = ang;
+  for (let d = 0; d < len; ) {
+    const step = 0.9 + rnd() * 1.6;
+    a += (rnd() - 0.5) * 1.3 + (ang - a) * 0.35;
+    const nx = x + Math.cos(a) * step;
+    const ny = y + Math.sin(a) * step;
+    if (ny < ringY(nx) + 2) break;
+    x = nx;
+    y = ny;
+    d += step;
+    pts.push([x, y]);
+  }
+  return pts;
+};
+
+/** Grietas en el orden en que aparecen: nacen en los laterales y se ramifican hacia el centro y abajo. */
+const CRACKS: { from: number; pts: Pt[] }[] = (() => {
+  const rnd = seeded(31);
+  const list: { from: number; pts: Pt[] }[] = [];
+  const add = (from: number, x: number, y: number, ang: number, len: number, branches: number) => {
+    const pts = walk(x, y, ang, len, rnd);
+    list.push({ from, pts });
+    for (let b = 0; b < branches && pts.length > 3; b++) {
+      const at = pts[1 + Math.floor(rnd() * (pts.length - 2))];
+      const side = rnd() > 0.5 ? 1 : -1;
+      list.push({ from: from + 0.1 + b * 0.05, pts: walk(at[0], at[1], ang + side * (0.7 + rnd() * 0.5), len * 0.45, rnd) });
+    }
+  };
+  add(0.15, -16.8, 3, 0.15, 13, 2);
+  add(0.3, 16.6, 8, Math.PI - 0.2, 12, 2);
+  add(0.45, -13.5, 14, -0.25, 9, 1);
+  add(0.55, 13.8, 0, Math.PI + 0.1, 8, 1);
+  return list;
+})();
 
 export const egg: Form = (pc, t, s) => {
   const p = s.progress ?? 0;
@@ -98,22 +145,22 @@ export const egg: Form = (pc, t, s) => {
     [-12, 2, 2, 1.6, 0],
   ];
   for (const [dx, dy, a, bb, r] of spots) {
-    const up = open > 0 && dy < -3 ? lid : 0;
+    const up = open > 0 && dy < ringY(dx) ? lid : 0;
     const [x, y] = rot([dx, dy - up]);
     pc.part(ellipse(x, y, a, bb, wob + r), SPOT, { cx: x, cy: y, r: a, noInnerLine: true });
   }
   // Grietas que crecen con el progreso; cerca de abrirse, brillan por los bordes.
   // Solo se pintan los puntos que caen dentro de la cáscara (las grietas nunca sobresalen).
   const inside = ([x, y]: Pt) => (x / (rx - 1.5)) ** 2 + (y / (ry - 1.5)) ** 2 < 1;
-  const crack = (pts: readonly Pt[], frac: number, hex: string, dx = 0, lift = 0) => {
+  const crack = (pts: readonly Pt[], frac: number, hex: string, dx = 0, dy = 0, lift = 0) => {
     const segs = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
     let left = segs.reduce((a, v) => a + v, 0) * frac;
     for (let i = 0; i < segs.length && left > 0; i++) {
       for (let d = 0; d <= Math.min(segs[i], left); d += 0.5) {
         const u = d / segs[i];
-        const q: Pt = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u + dx, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u];
+        const q: Pt = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u + dx, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u + dy];
         if (!inside(q)) continue;
-        const [x, y] = rot([q[0], q[1] - (q[1] < -3 ? lift : 0)]);
+        const [x, y] = rot([q[0], q[1] - (q[1] < ringY(q[0]) ? lift : 0)]);
         pc.dot(x, y, hex);
       }
       left -= segs[i];
@@ -122,10 +169,17 @@ export const egg: Form = (pc, t, s) => {
   for (const c of CRACKS) {
     if (p <= c.from) continue;
     const frac = Math.min(1, (p - c.from) / 0.2);
-    if (p > 0.7) crack(c.pts, frac, '#ffcf7a', 0.7, lid);
-    crack(c.pts, frac, CRACK, 0, lid);
+    // Borde claro debajo (la cáscara levantada) y, cerca de abrirse, un brillo cálido por encima.
+    crack(c.pts, frac, SHELL[2], 0, 0.75, lid);
+    if (p > 0.85) crack(c.pts, frac, '#ffb35c', 0, -0.75, lid);
+    crack(c.pts, frac, CRACK, 0, 0, lid);
   }
-  if (p > 0.75 && open === 0) crack(RING, Math.min(1, (p - 0.75) / 0.1), CRACK);
+  if (p > 0.75 && open === 0) {
+    const frac = Math.min(1, (p - 0.75) / 0.1);
+    crack(RING, frac, SHELL[2], 0, 0.75);
+    crack(RING, frac, '#ffb35c', 0, -0.75);
+    crack(RING, frac, CRACK);
+  }
   const [hx, hy] = rot([-8, -13 - lid]);
   pc.dot(hx, hy, '#ffffff', 2, 1);
   pc.dot(hx - 1, hy + 1, '#ffffff', 1, 2);
@@ -234,12 +288,12 @@ export const cria: Form = (pc, t, s) => {
     (c) => {
       c.ellipse(hx, hy, 19, 15.5, 0, 0, Math.PI * 2);
       // mechones de las mejillas
+      // Mismo sentido de giro en los dos lados: si uno va al revés que la cabeza, abre un agujero (la sombra negra).
       for (const d of [-1, 1]) {
-        c.moveTo(hx + d * 16, hy);
-        c.lineTo(hx + d * 24, hy + 5);
-        c.lineTo(hx + d * 20, hy + 7);
-        c.lineTo(hx + d * 23, hy + 11);
-        c.lineTo(hx + d * 12, hy + 12);
+        const tuft: Pt[] = [[16, 0], [24, 5], [20, 7], [23, 11], [12, 12]];
+        const pts = d < 0 ? tuft.slice().reverse() : tuft;
+        c.moveTo(hx + d * pts[0][0], hy + pts[0][1]);
+        for (const [x, y] of pts.slice(1)) c.lineTo(hx + d * x, hy + y);
         c.closePath();
       }
     },
