@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { BookOpen, ChartColumn, ListChecks, Medal, Sparkles, Swords, TriangleAlert } from 'lucide-react';
+import { ChartColumn, Egg, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
 import { TopBar } from '../../ui/app/TopBar';
 import { toast, Toaster } from '../../ui/components/Toaster';
 import { UPGRADES } from '../../game/content/upgrades';
@@ -10,13 +10,13 @@ import { useHabitsSync } from '../state/sync';
 import { PointsBadge } from './PointsBadge';
 import styles from './HabitsLayout.module.css';
 
+/** Pestañas de La Bestia (docs/ROADMAP_JUEGO.md). Mejoras, Logros y Catálogo siguen en sus rutas hasta que se retiren. */
 const TABS = [
-  { to: '/habits', label: 'Hábitos', icon: <ListChecks />, end: true },
+  { to: '/habits', label: 'Hoy', icon: <ListChecks />, end: true },
+  { to: '/habits/bestia', label: 'Bestia', icon: <Egg />, end: false },
+  { to: '/habits/map', label: 'Mapa', icon: <Map />, end: false },
   { to: '/habits/play', label: 'Jugar', icon: <Swords />, end: false },
-  { to: '/habits/upgrades', label: 'Mejoras', icon: <Sparkles />, end: false },
   { to: '/habits/progress', label: 'Progreso', icon: <ChartColumn />, end: false },
-  { to: '/habits/records', label: 'Logros', icon: <Medal />, end: false },
-  { to: '/habits/catalog', label: 'Catálogo', icon: <BookOpen />, end: false },
 ];
 
 const SEEN_KEY = 'tasky-habits-seen-points';

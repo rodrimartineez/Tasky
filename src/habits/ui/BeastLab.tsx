@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { FORMS, type FormId } from '../../game/beast/forms';
+import { PixelCanvas } from '../../game/beast/pixel';
+
+const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría' };
+const W = 480;
+
+/** Pestaña Bestia (fase 1: laboratorio para revisar formas y animaciones mientras se diseñan). */
+export function BeastLab() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [form, setForm] = useState<FormId>('cria');
+  const [res, setRes] = useState(128);
+  const [progress, setProgress] = useState(0.2);
+  const state = useRef({ form, res, progress });
+  useEffect(() => {
+    state.current = { form, res, progress };
+  }, [form, res, progress]);
+
+  useEffect(() => {
+    const ctx = ref.current!.getContext('2d')!;
+    const pcs = new Map<number, PixelCanvas>();
+    const motes = Array.from({ length: 26 }, (_, i) => ({ x: (i * 97) % W, y: (i * 53) % W, s: 0.2 + ((i * 7) % 10) / 25 }));
+    let raf = 0;
+    const draw = (ms: number) => {
+      const t = ms / 1000;
+      const { form, res, progress } = state.current;
+      const bg = ctx.createRadialGradient(W / 2, W * 0.55, 20, W / 2, W * 0.55, W * 0.75);
+      bg.addColorStop(0, '#2a2140');
+      bg.addColorStop(1, '#0b0912');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, W);
+      for (const m of motes) {
+        m.y -= m.s;
+        if (m.y < 0) m.y = W;
+        ctx.fillStyle = `rgba(200,180,255,${0.25 + 0.25 * Math.sin(t * 2 + m.x)})`;
+        ctx.fillRect(m.x, m.y, 2, 2);
+      }
+      const scale = Math.floor(384 / res);
+      const size = res * scale;
+      const ox = (W - size) / 2;
+      const oy = W - size - 30;
+      const groundY = oy + (86 / 96) * size;
+      if (form === 'egg') {
+        const glow = ctx.createRadialGradient(W / 2, oy + size * 0.62, 10, W / 2, oy + size * 0.62, size * 0.45);
+        glow.addColorStop(0, `rgba(255,210,120,${0.12 + progress * 0.3})`);
+        glow.addColorStop(1, 'rgba(255,210,120,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, W);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(W / 2, groundY, size * 0.22, size * 0.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+      let pc = pcs.get(res);
+      if (!pc) pcs.set(res, (pc = new PixelCanvas(res)));
+      pc.clear();
+      FORMS[form](pc, t, { progress });
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pc.finish(), ox, oy, size, size);
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <div style={{ display: 'grid', gap: 12, justifyItems: 'center', padding: 16 }}>
+      <canvas ref={ref} width={W} height={W} style={{ width: '100%', maxWidth: W, borderRadius: 16 }} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {(Object.keys(FORMS) as FormId[]).map((f) => (
+          <button key={f} type="button" onClick={() => setForm(f)} aria-pressed={form === f}>
+            {NAMES[f]}
+          </button>
+        ))}
+        {[128, 48].map((r) => (
+          <button key={r} type="button" onClick={() => setRes(r)} aria-pressed={res === r}>
+            {r} px
+          </button>
+        ))}
+      </div>
+      {form === 'egg' && (
+        <label>
+          Cerca de eclosionar{' '}
+          <input type="range" min={0} max={1} step={0.05} value={progress} onChange={(e) => setProgress(+e.target.value)} />
+        </label>
+      )}
+    </div>
+  );
+}
