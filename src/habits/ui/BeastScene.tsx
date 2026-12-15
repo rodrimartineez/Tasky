@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AURA_GLOW, FORMS, type FormId } from '../../game/beast/forms';
+import { AURA_GLOW, FORMS, type EggColor, type FormId } from '../../game/beast/forms';
 import { PixelCanvas } from '../../game/beast/pixel';
 
 export const FORM_NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría', joven: 'Ascuín', adulto: 'Dracoígneo' };
@@ -25,6 +25,8 @@ export interface Evolution {
 
 interface Props {
   form: FormId;
+  /** Color del huevo (qué bestia es). */
+  egg?: EggColor;
   /** Píxeles que ocupa la bestia (128 en su pantalla, 48 en la partida). */
   res?: number;
   /** Huevo: lo cerca que está de eclosionar (0–1). */
@@ -43,13 +45,13 @@ interface Props {
  * Escena animada de la mascota que llena su contenedor: fondo cálido, motas, sombra, resplandor, reacción al tocarla
  * y animación de evolución.
  */
-export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62, ground = 0.6, evolution = null, className }: Props) {
+export function BeastScene({ form, egg = 'fire', res = 128, progress = 0, aura = 0, fit = 0.62, ground = 0.6, evolution = null, className }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const state = useRef({ form, res, progress, aura, fit, ground, evolution });
+  const state = useRef({ form, egg, res, progress, aura, fit, ground, evolution });
   const pokedAt = useRef(-Infinity);
   useEffect(() => {
-    state.current = { form, res, progress, aura, fit, ground, evolution };
-  }, [form, res, progress, aura, fit, ground, evolution]);
+    state.current = { form, egg, res, progress, aura, fit, ground, evolution };
+  }, [form, egg, res, progress, aura, fit, ground, evolution]);
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -85,7 +87,7 @@ export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62
       const t = ms / 1000;
       const W = canvas.width;
       const H = canvas.height;
-      const { form, res, progress, aura, fit, ground, evolution } = state.current;
+      const { form, egg, res, progress, aura, fit, ground, evolution } = state.current;
       const e = evolution ? t - evolution.start : Infinity;
       const evolving = e >= 0 && e < EVOLVE_SECONDS;
 
@@ -102,9 +104,16 @@ export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62
         ctx.fillRect(Math.round(m.x * W), Math.round(m.y * H), 2, 2);
       }
 
-      let pc = pcs.get(res);
-      if (!pc) pcs.set(res, (pc = new PixelCanvas(res, undefined, MARGIN)));
-      const scale = Math.max(1, Math.floor(Math.min(W * 0.92, H * fit) / pc.size));
+      // En cuadros pequeños baja la resolución hasta que la bestia cabe entera (nunca se recorta).
+      const room = Math.min(W * 0.92, H * fit);
+      const canvasFor = (r: number) => {
+        let c = pcs.get(r);
+        if (!c) pcs.set(r, (c = new PixelCanvas(r, undefined, MARGIN)));
+        return c;
+      };
+      let pc = canvasFor(res);
+      for (let r = res - 16; pc.size > room && r >= 32; r -= 16) pc = canvasFor(r);
+      const scale = Math.max(1, Math.floor(room / pc.size));
       const size = pc.size * scale;
       const unit = size / SPAN;
       // El suelo de la bestia (y = 86 de diseño) queda a la altura `ground`.
@@ -144,7 +153,7 @@ export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62
       ctx.fill();
 
       pc.clear();
-      FORMS[shown](pc, t, { progress, aura: shownAura, poke: t - pokedAt.current });
+      FORMS[shown](pc, t, { progress, aura: shownAura, egg, poke: t - pokedAt.current });
       const img = pc.finish();
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, ox, oy, size, size);

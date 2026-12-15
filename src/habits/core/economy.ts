@@ -4,6 +4,7 @@ import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import type { RunMods } from '../../game/sim/types';
+import { beastChoiceOf } from './beast';
 import { amountIn, amountsOf, isMet, targetFor } from './habits';
 import { addDays, periodEnd, periodKey } from './periods';
 import { achieved, recordsOf } from './records';
@@ -186,7 +187,8 @@ const order = (a: LedgerEntry, b: LedgerEntry) => a.createdAt.localeCompare(b.cr
 
 export function economyOf(data: HabitsData, today: LocalDate, release: GameRelease = GAME_RELEASE): Economy {
   const firstDay =
-    data.profile && release.startsOn && release.startsOn > data.profile.startedOn ? release.startsOn : data.profile?.startedOn;
+    beastChoiceOf(data, release)?.since ??
+    (data.profile && release.startsOn && release.startsOn > data.profile.startedOn ? release.startsOn : data.profile?.startedOn);
   const eco: Economy = {
     points: 0,
     steps: new Map(),
@@ -260,7 +262,7 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
       case 'unlock': {
         const owned = own(e);
         // Los aspectos ya no existen (27/11/2026): sus compras antiguas no cuentan y su oro se devuelve.
-        if (owned === null || owned.startsWith('skin:')) break;
+        if (owned === null || owned.startsWith('skin:') || owned.startsWith('beast:')) break;
         const key = unlockKey(owned, e.createdAt);
         const cost = -e.gold;
         if (eco.unlocked.has(key) || cost > eco.gold || cost < 0) reject(e);

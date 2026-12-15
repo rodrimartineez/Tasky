@@ -16,13 +16,26 @@ Diseño de referencia: artefacto «Ciclo del juego: la Bestia». Resumen del cic
   Los hábitos, además de energía, dan **fuerza** a la bestia (más poder en la partida), no solo aspecto.
   Primera mascota hecha: zorro de fuego (cría → Ascuín → Dracoígneo).
 - **Mascotas por huevos** (decidido el 2026-12-15, sustituye a las ramas y los núcleos): cada mascota es una criatura
-  distinta con su cría, su joven y su forma final (zorro de fuego, Musgón, Umbrío, Cuarcín, Chispa…).
+  distinta con su cría, su joven y su forma final. Son cinco (decidido el 2026-12-15): fuego (el zorro), agua,
+  electricidad (amarillo), blanco y negro (umbrío). Musgón y Cuarcín quedan descartados.
   Al empezar eliges un huevo; los demás se encuentran en el mapa (zonas y jefes). La racha es una sola para todas,
   pero cada mascota cuenta sus días desde que eclosiona: una recién encontrada empieza como huevo aunque lleves
   100 días. Una mascota activa te acompaña en la pantalla y en las partidas.
 
 Se conserva: hábitos, historial, rachas, todo el motor de partidas. Desaparece: 30 personajes, niveles numerados,
 oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`release.ts`).
+
+**Huevo inicial y nombre** (decidido el 2026-12-15):
+- La primera vez que se entra en Bestia se elige un huevo entre los cinco, solo por su color: no se ve qué sale.
+- Se empieza de cero: se conservan los hábitos, pero no la racha ni los días anteriores. Todo cuenta desde el día en
+  que se elige el huevo.
+- El huevo eclosiona tras 3 días seguidos cumpliendo el reto (un día de racha = un día con el reto cumplido). Fallar
+  un día con el huevo vuelve a empezar la cuenta. Mientras sea huevo no se puede jugar.
+- Tras eclosionar ya nunca se vuelve al huevo: lo más bajo es la cría.
+- Cada bestia tiene un nombre inicial (el zorro, «Foxy») que se puede cambiar pulsándolo en Bestia; la forma (cría,
+  Ascuín…) sale debajo del nombre.
+- El huevo, el nombre y el reto se guardan en el historial del juego (asientos `unlock:sN:beast:…`), así se
+  sincronizan sin tocar el esquema de Supabase.
 
 **La bestia es la pieza clave**: tiene que verse increíble y animarse bien. Es la fase a la que más tiempo se dedica.
 
@@ -72,7 +85,8 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fuera las mejoras permanentes por pasos.
 
 ## Fase 6 · Resto de mascotas
-- Musgón (bosque), Umbrío (sombra), Cuarcín (cristal) y Chispa (tormenta): cría, joven y forma final con su aura.
+- Agua, electricidad, blanco y negro: cría, joven y forma final con su aura. Hasta entonces, todos los huevos
+  eclosionan en el zorro.
 - Sus huevos repartidos por las zonas del mapa; pantalla para cambiar de mascota activa.
 
 ## Fase 7 · Pulido

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import styles from './PointsBadge.module.css';
+import { DnaIcon, EnergyIcon } from './PixelIcons';
 
 /** Gema de píxeles: icono original de los puntos de habilidad. */
 export function GemIcon({ size = 16 }: { size?: number }) {
@@ -21,28 +22,6 @@ export function CoinIcon({ size = 16 }: { size?: number }) {
       <path fill="#f6c945" d="M2 1h4v1h1v4H6v1H2V6H1V2h1z" />
       <path fill="#fff1a8" d="M2 2h1v3H2zM3 1h2v1H3z" />
       <path fill="#c9901f" d="M4 3h1v2H4z" />
-    </svg>
-  );
-}
-
-/** Rayo de píxeles: la energía para jugar (la dan los hábitos). */
-export function EnergyIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
-      <path fill="#9a3412" d="M4 0h3v1H6v1H5v1h2v1H6v1H5v1H4v1H3v1H2V6h1V5H1V4h1V3h1V2h1z" />
-      <path fill="#fb923c" d="M4 1h2v1H5v1H4v1h2v1H5v1H4V5H2V4h1V3h1z" />
-      <path fill="#fde68a" d="M4 1h1v1H4zM3 3h1v1H3z" />
-    </svg>
-  );
-}
-
-/** Hélice de píxeles: el ADN (lo dan los hábitos y hace más fuerte a la bestia). */
-export function DnaIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
-      <path fill="#2dd4bf" d="M1 0h1v1h1v1h1v1H3V2H2V1H1zM5 4h1v1h1v1h1v1H7V6H6V5H5zM4 3h1v1H4z" />
-      <path fill="#f472b6" d="M6 0h1v1H6v1H5v1H4V2h1V1h1zM3 4h1v1H3v1H2v1H1V6h1V5h1z" />
-      <path fill="#e7e5e4" d="M2 1h4v1H2zM2 6h4v1H2z" />
     </svg>
   );
 }

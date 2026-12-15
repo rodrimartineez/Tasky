@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, FlaskConical, Settings2 } from 'lucide-react';
+import { FlaskConical, Pencil, Settings2 } from 'lucide-react';
 import { AURA_LEVELS } from '../../game/beast/forms';
-import { auraOf, beastOf, LADDER, ladderOf, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark } from '../core/beast';
+import { Button } from '../../ui/components/Button';
+import { auraOf, EGG_INFO, EGG_KINDS, LADDER, ladderOf, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark, type EggKind } from '../core/beast';
 import { addDays, mondayOf } from '../core/periods';
 import { GAME_BUILD } from '../core/release';
 import { useHabits } from '../state/store';
 import { BeastScene, FORM_NAMES, type Evolution } from './BeastScene';
-import { GOAL_SHARES, useGoalShare } from './goalShare';
+import { FlameIcon, WoodIcon } from './PixelIcons';
+import { GOAL_SHARES, useBeast } from './useBeast';
 import styles from './BeastPage.module.css';
 
 const SEEN_KEY = 'tasky-beast-seen-growth';
@@ -17,7 +19,14 @@ const RUNG_NAMES = [FORM_NAMES.egg, FORM_NAMES.cria, FORM_NAMES.joven, FORM_NAME
 const WEEKDAY = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 
 type WeekMark = DayMark | 'future';
-const MARK_ICON: Record<WeekMark, string> = { met: '🔥', saved: '🪵', missed: '✕', none: '·', pending: '○', future: '' };
+const MARK_ICON: Record<WeekMark, ReactNode> = {
+  met: <FlameIcon size={22} />,
+  saved: <WoodIcon size={22} />,
+  missed: '✕',
+  none: '·',
+  pending: '○',
+  future: '',
+};
 const MARK_TEXT: Record<WeekMark, string> = {
   met: 'Reto cumplido',
   saved: 'Fallado, pero lo salvó la leña',
@@ -72,17 +81,72 @@ function saveSeen(growth: number) {
 export function BeastPage() {
   // Hasta que cargan los datos no se calcula nada: si no, la etapa "vista" se guardaría como huevo.
   const ready = useHabits((s) => s.status === 'ready');
-  return ready ? <BeastView /> : null;
+  const chosen = useBeast().choice !== null;
+  // Modo desarrollador: volver a ver la elección de huevo sin cambiar nada.
+  const [previewPicker, setPreviewPicker] = useState(false);
+  if (!ready) return null;
+  if (!chosen || previewPicker) return <EggPicker onPreviewDone={chosen ? () => setPreviewPicker(false) : undefined} />;
+  return <BeastView onPreviewPicker={() => setPreviewPicker(true)} />;
 }
 
-function BeastView() {
-  const data = useHabits((s) => s.data);
+/** Primera visita: elegir un huevo solo por su color (no se ve qué bestia sale). */
+function EggPicker({ onPreviewDone }: { onPreviewDone?: () => void }) {
+  const setBeast = useHabits((s) => s.setBeast);
+  const [egg, setEgg] = useState<EggKind>('fire');
+  return (
+    <div className={styles.picker}>
+      <h1>Elige tu huevo</h1>
+      <p>
+        Cada huevo guarda una bestia distinta, y no sabrás cuál hasta que eclosione. Cumple tu reto de hábitos{' '}
+        <b>3 días seguidos</b> para que se abra.
+      </p>
+      <div className={styles.eggs} role="radiogroup" aria-label="Huevos">
+        {EGG_KINDS.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={egg === k} onClick={() => setEgg(k)}>
+            <BeastScene form="egg" egg={k} fit={0.62} ground={0.8} />
+            <span>{EGG_INFO[k].label}</span>
+          </button>
+        ))}
+      </div>
+      <Button variant="primary" onClick={() => (onPreviewDone ? onPreviewDone() : setBeast({ egg }))}>
+        {onPreviewDone ? 'Volver (vista previa)' : 'Elegir este huevo'}
+      </Button>
+    </div>
+  );
+}
+
+/** Nombre de la bestia: se cambia pulsándolo. */
+function BeastName({ name }: { name: string }) {
+  const setBeast = useHabits((s) => s.setBeast);
+  const [editing, setEditing] = useState(false);
+  if (editing)
+    return (
+      <form
+        className={styles.rename}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = new FormData(e.currentTarget).get('name');
+          if (typeof v === 'string' && v.trim() && v.trim() !== name) setBeast({ name: v });
+          setEditing(false);
+        }}
+      >
+        <input name="name" defaultValue={name} maxLength={24} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} aria-label="Nombre de tu bestia" />
+      </form>
+    );
+  return (
+    <button type="button" className={styles.name} onClick={() => setEditing(true)} title="Cambiar el nombre">
+      {name} <Pencil aria-hidden />
+    </button>
+  );
+}
+
+function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
   const today = useHabits((s) => s.today);
   const dev = useHabits((s) => GAME_BUILD.devTools && s.testMode);
-  const [share, setShare] = useGoalShare();
+  const setBeast = useHabits((s) => s.setBeast);
+  const { beast: real, choice, share } = useBeast();
   const [tuning, setTuning] = useState(false);
   const demo = useHabits((s) => s.demo);
-  const real = useMemo(() => beastOf(data, today, share), [data, today, share]);
   // Modo desarrollador: crecimiento simulado (null = el real).
   const [sim, setSim] = useState<number | null>(null);
   const b = dev && sim !== null ? { ...real, ...ladderOf(sim) } : real;
@@ -102,7 +166,8 @@ function BeastView() {
   };
 
   const rung = rungOf(b.growth);
-  const name = b.stage === 'adulto' && b.aura > 0 ? `${FORM_NAMES.adulto} · ${AURA_LEVELS[b.aura]}` : FORM_NAMES[b.stage];
+  const formName = b.stage === 'adulto' && b.aura > 0 ? `${FORM_NAMES.adulto} · ${AURA_LEVELS[b.aura]}` : FORM_NAMES[b.stage];
+  const toHatch = b.stage === 'egg' ? LADDER[1] - b.growth : 0;
   const toNext = b.nextAt === null ? 0 : b.nextAt - b.growth;
   const week = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(mondayOf(today), i);
@@ -112,8 +177,10 @@ function BeastView() {
 
   return (
     <div className={styles.page}>
+      <div className={styles.stage}>
       <BeastScene
         className={styles.scene}
+        egg={choice?.egg}
         form={b.stage}
         aura={b.aura}
         progress={b.stage === 'egg' ? b.progress : 0}
@@ -124,15 +191,18 @@ function BeastView() {
 
       <header className={styles.top}>
         <div className={styles.streak} title={`Mejor racha: ${b.best}`}>
-          <Flame aria-hidden />
+          <FlameIcon size={30} />
           <b>{b.streak}</b>
           <span>{b.streak === 1 ? 'día' : 'días'}</span>
         </div>
-        <h1 className={styles.name}>{name}</h1>
+        <div className={styles.title}>
+          <BeastName name={choice?.name ?? ''} />
+          <small>{formName}</small>
+        </div>
         <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
           {Array.from({ length: WOOD_MAX }, (_, i) => (
             <span key={i} data-on={i < b.wood} aria-hidden>
-              🪵
+              <WoodIcon size={28} />
             </span>
           ))}
           <small>
@@ -140,6 +210,7 @@ function BeastView() {
           </small>
         </div>
       </header>
+      </div>
 
       {change && (
         <button key={change.evolution?.start ?? 'down'} type="button" className={styles.change} data-kind={change.kind} onClick={dismiss}>
@@ -153,8 +224,8 @@ function BeastView() {
         </button>
       )}
 
-      <footer className={styles.bottom}>
-        <section className={styles.panel}>
+      <footer className={styles.info}>
+        <section className={styles.block}>
           <div className={styles.panelHead}>
             <span>Reto de hoy</span>
             <button type="button" className={styles.gear} onClick={() => setTuning((v) => !v)} aria-expanded={tuning} aria-label="Cambiar la exigencia del reto">
@@ -169,7 +240,9 @@ function BeastView() {
             <>
               <div className={styles.flames} aria-label={`${b.today.done} de ${b.today.needed} hábitos`}>
                 {Array.from({ length: b.today.needed }, (_, i) => (
-                  <Flame key={i} data-on={i < b.today.done} aria-hidden />
+                  <i key={i} data-on={i < b.today.done}>
+                    <FlameIcon size={26} />
+                  </i>
                 ))}
               </div>
               <p className={styles.hint}>
@@ -182,7 +255,7 @@ function BeastView() {
           {tuning && (
             <div className={styles.levels} role="radiogroup" aria-label="Exigencia del reto">
               {GOAL_SHARES.map((s) => (
-                <button key={s} type="button" role="radio" aria-checked={share === s} onClick={() => (setShare(s), setTuning(false))}>
+                <button key={s} type="button" role="radio" aria-checked={share === s} onClick={() => (setBeast({ share: s }), setTuning(false))}>
                   <b>{SHARE_NAMES[s].name}</b>
                   <small>{SHARE_NAMES[s].text}</small>
                 </button>
@@ -191,22 +264,24 @@ function BeastView() {
           )}
         </section>
 
-        <section className={styles.panel}>
+        <section className={styles.block}>
           <div className={styles.panelHead}>
-            <span>Evolución</span>
+            <span>{b.stage === 'egg' ? 'Eclosión' : 'Evolución'}</span>
             {b.nextAt !== null && <small>{RUNG_NAMES[rung + 1]}</small>}
           </div>
           <div className={styles.bar}>
             <i style={{ width: `${b.progress * 100}%` }} />
           </div>
           <p className={styles.hint}>
-            {b.nextAt === null
-              ? 'Ha llegado a lo más alto. ¡Mantén la racha!'
-              : `${toNext} ${toNext === 1 ? 'día más' : 'días más'} cumpliendo el reto y evolucionará.`}
+            {b.stage === 'egg'
+              ? `Cumple el reto ${toHatch} ${toHatch === 1 ? 'día más' : 'días seguidos más'} y el huevo se abrirá. Hasta entonces no puedes jugar.`
+              : b.nextAt === null
+                ? 'Ha llegado a lo más alto. ¡Mantén la racha!'
+                : `${toNext} ${toNext === 1 ? 'día más' : 'días más'} cumpliendo el reto y evolucionará.`}
           </p>
         </section>
 
-        <section className={styles.panel}>
+        <section className={`${styles.block} ${styles.weekBlock}`}>
           <div className={styles.panelHead}>
             <span>Esta semana</span>
             <small>Mejor racha: {b.best}</small>
@@ -251,6 +326,9 @@ function BeastView() {
               Datos reales
             </button>
           </div>
+          <button type="button" onClick={onPreviewPicker}>
+            Ver la elección de huevo
+          </button>
           <Link to="/habits/bestia-lab">Laboratorio de formas</Link>
         </details>
       )}

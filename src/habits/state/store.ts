@@ -19,6 +19,7 @@ import {
   type HabitInput,
   type HabitPatch,
 } from '../core/habits';
+import { setBeast, type EggKind } from '../core/beast';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
@@ -80,6 +81,8 @@ interface HabitsState {
   // Juego (lanzan EconomyError con un mensaje para el usuario si no se puede).
   buyUpgrade(id: string): void;
   unlock(key: string): void;
+  /** Elige el huevo de la bestia (la primera vez) o cambia su nombre o su reto. */
+  setBeast(patch: { egg?: EggKind; name?: string; share?: number }): void;
   setLoadout(character: string, stage: string): void;
   /**
    * Gasta un intento y devuelve el número de intento, el nivel (0 si no se pudo) y la ayuda de vuelta.
@@ -262,6 +265,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
       }
       commit((d) => buyUpgrade(d, id, todayIn(d), now(), releaseFor(false)));
     },
+    setBeast: (patch) => commit((d) => setBeast(d, patch, now())),
     unlock: (key) => commit((d) => unlock(d, key, todayIn(d), now(), releaseFor(get().testMode))),
     setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
     startRun(mods, testLevel = 1, arcana = []) {

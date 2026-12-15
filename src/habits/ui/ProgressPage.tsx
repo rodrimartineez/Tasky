@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Footprints, Trophy } from 'lucide-react';
-import { beastOf } from '../core/beast';
 import type { PeriodResult } from '../core/habits';
 import { addDays, mondayOf, periodStart } from '../core/periods';
 import { useEconomy, useHabits } from '../state/store';
 import { FlameIcon, ShieldIcon, SwordIcon } from './icons';
-import { useGoalShare } from './goalShare';
-import { DnaIcon } from './PointsBadge';
+import { useBeast } from './useBeast';
+import { DnaIcon } from './PixelIcons';
 import { useHabitViews, type HabitView } from './view';
 import styles from './ProgressPage.module.css';
 
@@ -55,12 +54,10 @@ export function ProgressPage() {
 }
 
 function Summary() {
-  const data = useHabits((s) => s.data);
   const today = useHabits((s) => s.today);
   const views = useHabitViews();
   const eco = useEconomy();
-  const [share] = useGoalShare();
-  const beast = useMemo(() => beastOf(data, today, share), [data, today, share]);
+  const { beast } = useBeast();
 
   // ADN ganado esta semana y este mes (1 por hábito cumplido).
   const totals = useMemo(() => {

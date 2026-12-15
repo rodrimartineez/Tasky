@@ -3,7 +3,7 @@ import { spriteDataUrl } from '../../game/sprites/atlas';
 import { toast } from '../../ui/components/Toaster';
 import { EconomyError } from '../core/economy';
 import { useEconomy, useHabits } from '../state/store';
-import { DnaIcon } from './PointsBadge';
+import { DnaIcon } from './PixelIcons';
 import styles from './BeastPower.module.css';
 
 /** Fuerza de la bestia: mejoras para las partidas que se pagan con ADN (1 por hábito cumplido). */

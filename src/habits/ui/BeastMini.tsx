@@ -1,25 +1,20 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Flame } from 'lucide-react';
-import { beastOf } from '../core/beast';
-import { useHabits } from '../state/store';
 import { BeastScene, FORM_NAMES } from './BeastScene';
-import { useGoalShare } from './goalShare';
+import { useBeast } from './useBeast';
 import styles from './BeastMini.module.css';
 
 /** Mascota pequeña en Hoy: cómo va la racha y el reto del día, con enlace a su pantalla. */
 export function BeastMini() {
-  const data = useHabits((s) => s.data);
-  const today = useHabits((s) => s.today);
-  const [share] = useGoalShare();
-  const b = useMemo(() => beastOf(data, today, share), [data, today, share]);
+  const { beast: b, choice } = useBeast();
   return (
     <Link to="/habits/bestia" className={styles.card}>
       <div className={styles.scene}>
-        <BeastScene form={b.stage} aura={b.aura} progress={b.stage === 'egg' ? b.progress : 0} fit={0.95} ground={0.86} />
+        <BeastScene egg={choice?.egg} form={b.stage} aura={b.aura} progress={b.stage === 'egg' ? b.progress : 0} fit={0.92} ground={0.9} />
       </div>
       <div className={styles.text}>
-        <b>{FORM_NAMES[b.stage]}</b>
+        <b>{choice?.name ?? 'Elige tu huevo'}</b>
+        <small>{FORM_NAMES[b.stage]}</small>
         <span>
           <Flame aria-hidden /> {b.streak} {b.streak === 1 ? 'día' : 'días'} de racha
         </span>

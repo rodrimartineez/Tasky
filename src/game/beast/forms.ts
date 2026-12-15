@@ -13,6 +13,8 @@ export interface FormState {
   poke?: number;
   /** Nivel de aura de la forma final (0–5), que sube con la racha. */
   aura?: number;
+  /** Color del huevo (qué bestia saldrá). */
+  egg?: EggColor;
 }
 
 export type Form = (pc: PixelCanvas, t: number, s: FormState) => void;
@@ -23,8 +25,30 @@ const beat = (t: number) => {
   return Math.max(0, 1 - Math.abs(p - 0.1) * 14) + 0.6 * Math.max(0, 1 - Math.abs(p - 0.32) * 14);
 };
 
-const SHELL: Ramp = ['#3e2420', '#7a4a3a', '#b88268', '#e2bd98', '#f6e3c8', '#fff7ea'];
-const SPOT: Ramp = ['#5a1e0e', '#9c3a18', '#d65e24', '#f58a3e'];
+/** Cáscara y manchas de cada huevo: fuego, agua, electricidad, blanco y negro. */
+export const EGG_COLORS = {
+  fire: {
+    shell: ['#3e2420', '#7a4a3a', '#b88268', '#e2bd98', '#f6e3c8', '#fff7ea'],
+    spot: ['#5a1e0e', '#9c3a18', '#d65e24', '#f58a3e'],
+  },
+  water: {
+    shell: ['#1a2a40', '#36557a', '#6a92b8', '#a6c8e2', '#d8ecf6', '#f4fbff'],
+    spot: ['#0a2a5a', '#1450a0', '#2a84d8', '#5cb8f4'],
+  },
+  electric: {
+    shell: ['#3a3016', '#7a6630', '#b89e58', '#e2cc8c', '#f6eac0', '#fffbe8'],
+    spot: ['#5a3e02', '#a87806', '#f0b818', '#ffe45a'],
+  },
+  light: {
+    shell: ['#4a4a58', '#8a8a9c', '#bcbccc', '#e0e0ea', '#f4f4fa', '#ffffff'],
+    spot: ['#8a7a5a', '#b8a882', '#ddd0aa', '#f4ecd0'],
+  },
+  shadow: {
+    shell: ['#0c0a12', '#1e1a28', '#34304a', '#4e4868', '#6c6688', '#8e88aa'],
+    spot: ['#1a0a2a', '#3a1458', '#6a2aa0', '#a05ae0'],
+  },
+} satisfies Record<string, { shell: Ramp; spot: Ramp }>;
+export type EggColor = keyof typeof EGG_COLORS;
 const CRACK = '#2a120c';
 const INSIDE: Ramp = ['#160806'];
 
@@ -89,6 +113,7 @@ const CRACKS: { from: number; pts: Pt[] }[] = (() => {
 })();
 
 export const egg: Form = (pc, t, s) => {
+  const { shell: SHELL, spot: SPOT } = EGG_COLORS[s.egg ?? 'fire'];
   const p = s.progress ?? 0;
   const b = beat(t);
   const shake = p > 0.5 && Math.sin(t * 0.9) > 0.55 ? Math.sin(t * 11) * 0.05 * p : 0;

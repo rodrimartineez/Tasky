@@ -3,19 +3,15 @@ import { HeartHandshake, Lock, Play, Swords } from 'lucide-react';
 import { ARCANA, MAX_ARCANA } from '../../../game/content/arcana';
 import { CHARACTERS } from '../../../game/content/characters';
 import { buildRunConfig } from '../../../game/content/run';
-import { STAGES } from '../../../game/content/stages';
 import { EVOLUTIONS } from '../../../game/content/evolutions';
-import { WEAPON_BY_ID, WEAPONS } from '../../../game/content/weapons';
+import { WEAPONS } from '../../../game/content/weapons';
 import { CYCLE_BOSS_BY_ID, CYCLE_LENGTH, cycleBossFor } from '../../../game/content/bosses';
 import { RUN_SECONDS, type RunConfig, type RunMods, type RunResult, type World } from '../../../game/sim/types';
 import { runResult } from '../../../game/sim/world';
-import { spriteDataUrl } from '../../../game/sprites/atlas';
-import { stagePreviewUrl } from '../../../game/sprites/preview';
 import { Button } from '../../../ui/components/Button';
 import { ConfirmDialog } from '../../../ui/components/ConfirmDialog';
 import { toast } from '../../../ui/components/Toaster';
-import { beastOf } from '../../core/beast';
-import { EconomyError, ENERGY_MAX, isUnlocked, MILESTONES, priceOf } from '../../core/economy';
+import { EconomyError, ENERGY_MAX, isUnlocked, MILESTONES } from '../../core/economy';
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
 import { comebackFor } from '../../core/comeback';
@@ -23,11 +19,11 @@ import { ACHIEVEMENTS, achieved, recordsOf } from '../../core/records';
 import { releaseFor } from '../../core/release';
 import { BeastPower } from '../BeastPower';
 import { BeastScene, FORM_NAMES } from '../BeastScene';
-import { useGoalShare } from '../goalShare';
+import { useBeast } from '../useBeast';
 import { SoundSettings } from './SoundControls';
 import { CardPickerDialog } from './CardPickerDialog';
 import { StartingWeaponsDialog } from './StartingWeaponsDialog';
-import { CoinIcon, EnergyIcon } from '../PointsBadge';
+import { EnergyIcon } from '../PixelIcons';
 import styles from './PlayPage.module.css';
 
 /** El motor del juego (PixiJS) se descarga al pulsar «Jugar», no al abrir Hábitos. */
@@ -74,27 +70,23 @@ function attempt(action: () => void) {
   }
 }
 
-type Kind = 'character' | 'stage';
-
-/** Jugar: tu bestia, su energía y su fuerza, el nivel siguiente, personaje y escenario. */
+/** Jugar: tu bestia, su energía y su fuerza, y el nivel siguiente. */
 export function PlayPage() {
   const eco = useEconomy();
   const data = useHabits((s) => s.data);
   const today = useHabits((s) => s.today);
   const profile = data.profile;
   const testMode = useHabits((s) => s.testMode);
-  const [share] = useGoalShare();
-  const beast = useMemo(() => beastOf(data, today, share), [data, today, share]);
+  const { beast, choice } = useBeast();
+  // Con el huevo sin abrir no se juega (el modo de pruebas sí puede).
+  const hatched = choice !== null && beast.stage !== 'egg';
   const comeback = useMemo(() => comebackFor(data, today, eco.runs, releaseFor(testMode)), [data, today, eco.runs, testMode]);
   const startRun = useHabits((s) => s.startRun);
   const finishRun = useHabits((s) => s.finishRun);
-  const unlock = useHabits((s) => s.unlock);
-  const setLoadout = useHabits((s) => s.setLoadout);
   const [session, setSession] = useState<Session | null>(null);
   // Copia leída y de qué modo es: al cambiar de modo, la del otro no se muestra mientras se lee la nueva.
   const [loaded, setLoaded] = useState<{ test: boolean; snapshot: RunSnapshot | null } | null>(null);
   const snapshot = loaded && loaded.test === testMode ? loaded.snapshot : undefined;
-  const [buying, setBuying] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [chosen, setChosen] = useState<RunMods>({ infinite: false, mirror: false });
   // Modo de pruebas: nivel que se quiere probar.
@@ -148,11 +140,6 @@ export function PlayPage() {
 
   // Lo elegido en el modo de pruebas puede estar bloqueado en producción: entonces se usa lo inicial.
   const character = profile && isUnlocked(eco, `character:${profile.character}`) ? profile.character : 'wanderer';
-  // El escenario de cada partida sale al azar entre los desbloqueados (store.startRun); aquí solo se ven.
-  const stage = profile?.stage ?? 'withered_woods';
-  const ownedStages = STAGES.filter((s) => isUnlocked(eco, `stage:${s.id}`));
-  const [viewing, setViewing] = useState<string | null>(null);
-  const stageDef = STAGES.find((s) => s.id === viewing) ?? ownedStages[0] ?? STAGES[0];
   // Cartas de arcana y arcana oscura: cada una se desbloquea con su logro de hábitos (no se compran).
   const cardOwned = (def: (typeof ARCANA)[number]) => eco.testMode || earned.has(def.achievement);
   const cardsOwned = ARCANA.filter(cardOwned).length;
@@ -216,50 +203,16 @@ export function PlayPage() {
     void saveRunSnapshot(null, test);
   };
 
-  const select = (kind: Kind, id: string | null) => {
-    if (id) attempt(() => setLoadout(kind === 'character' ? id : character, kind === 'stage' ? id : stage));
-  };
-  /** Personaje tocado: se muestran las armas con las que empieza (esté comprado o no). */
-  const [inspected, setInspected] = useState<string | null>(null);
-  const pickText = (pick: NonNullable<(typeof CHARACTERS)[number]['pickStart']>) =>
-    pick.from === 'evolutions' ? `${pick.count} evolución a tu elección` : `${pick.count} ${pick.count === 1 ? 'arma' : 'armas'} a tu elección`;
-  const startingWeapons = (c: (typeof CHARACTERS)[number]) =>
-    [c.weapon, ...(c.bonusWeapons ?? [])].map((id) => WEAPON_BY_ID.get(id)).filter((w) => w !== undefined);
-
-  const choose = (kind: Kind, id: string) => {
-    const key = `${kind}:${id}`;
-    if (!isUnlocked(eco, key)) return setBuying(key);
-    if (kind === 'stage') return setViewing(id);
-    select(kind, id);
-  };
-
-  const confirmBuy = () => {
-    if (!buying) return;
-    const [kind, id] = buying.split(':') as [Kind, string];
-    attempt(() => {
-      unlock(buying);
-      if (kind === 'stage') setViewing(id);
-      else select(kind, id);
-      toast('¡Desbloqueado!');
-    });
-    setBuying(null);
-  };
-  const buyingName =
-    buying &&
-    (CHARACTERS.find((c) => `character:${c.id}` === buying)?.name ??
-      STAGES.find((s) => `stage:${s.id}` === buying)?.name);
-  const buyingCharacter = buying ? CHARACTERS.find((c) => `character:${c.id}` === buying) : undefined;
-  const buyingPrice = buying ? priceOf(buying) : 0;
-
   return (
     <div className={styles.page}>
       <section className={styles.card}>
         <div className={styles.hero}>
           <div className={styles.heroBeast}>
-            <BeastScene form={beast.stage} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} fit={0.92} ground={0.86} />
+            <BeastScene egg={choice?.egg} form={beast.stage} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} fit={0.92} ground={0.9} />
           </div>
           <div className={styles.heroText}>
-            <b>{FORM_NAMES[beast.stage]}</b>
+            <b>{choice?.name ?? 'Sin bestia'}</b>
+            <small className={styles.form}>{FORM_NAMES[beast.stage]}</small>
             <span className={styles.energy} aria-label={`Energía: ${eco.testMode ? 'infinita' : `${eco.energy} de ${ENERGY_MAX}`}`}>
               {Array.from({ length: ENERGY_MAX }, (_, i) => (
                 <i key={i} data-on={eco.testMode || i < eco.energy}>
@@ -268,7 +221,11 @@ export function PlayPage() {
               ))}
             </span>
             <small>
-              {eco.testMode
+              {!hatched && !eco.testMode
+                ? choice === null
+                  ? 'Elige tu huevo en la pestaña Bestia para empezar.'
+                  : 'Tu huevo aún no se ha abierto: cumple el reto 3 días seguidos para poder jugar.'
+                : eco.testMode
                 ? 'Modo desarrollador: energía infinita.'
                 : eco.energy > 0
                   ? `Cada partida gasta 1 de energía. Cada hábito cumplido recarga 1 (máx. ${ENERGY_MAX}).`
@@ -367,7 +324,7 @@ export function PlayPage() {
                 Continuar la partida
               </Button>
             )}
-            <Button variant="primary" icon={<Swords />} className={styles.play} onClick={play} disabled={eco.available <= 0 || !!session}>
+            <Button variant="primary" icon={<Swords />} className={styles.play} onClick={play} disabled={eco.available <= 0 || !!session || (!hatched && !eco.testMode)}>
               {session ? 'Cargando…' : eco.testMode ? 'Jugar' : `Jugar · gasta 1`}
             </Button>
           </>
@@ -400,88 +357,6 @@ export function PlayPage() {
       <section className={styles.section}>
         <h2 className={styles.heading}>Fuerza de la bestia</h2>
         <BeastPower />
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.heading}>
-          Personaje{' '}
-          <span className={styles.goldBalance}>
-            <CoinIcon size={14} /> {gold(eco.gold)}
-          </span>
-        </h2>
-        <p className={styles.stageNote}>De momento juegas con un personaje; pronto será tu bestia quien entre en la partida.</p>
-        <div className={styles.grid}>
-          {CHARACTERS.map((c) => {
-            const unlocked = isUnlocked(eco, `character:${c.id}`);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                className={`${styles.option} ${c.id === character ? styles.selected : ''} ${unlocked ? '' : styles.locked} ${c.legendary ? styles.legendary : ''}`}
-                onClick={() => {
-                  setInspected(c.id);
-                  if (!open) choose('character', c.id);
-                }}
-                aria-pressed={c.id === character}
-              >
-                <img className={styles.sprite} src={spriteDataUrl(`${c.sprite}_0`)} alt="" draggable={false} />
-                <span className={styles.optionName}>{c.name}</span>
-                {c.legendary && <span className={styles.legendaryTag}>Legendario</span>}
-                <span className={styles.optionText}>{c.trait}</span>
-                {c.id === (inspected ?? character) && (
-                  <span className={styles.startsWith}>
-                    Empieza con:
-                    {c.pickStart && <span className={styles.startWeapon}>{pickText(c.pickStart)}</span>}
-                    {startingWeapons(c).filter(() => !c.pickStart).map((w) => (
-                      <span key={w.id} className={styles.startWeapon}>
-                        <img src={spriteDataUrl(w.icon)} alt="" draggable={false} /> {w.name}
-                      </span>
-                    ))}
-                  </span>
-                )}
-                {!unlocked && (
-                  <span className={styles.price}>
-                    <Lock /> <CoinIcon size={12} /> {gold(c.price)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.heading}>Escenarios</h2>
-        <p className={styles.stageNote}>
-          Cada partida se juega en uno de tus escenarios desbloqueados, elegido al azar
-          {ownedStages.length > 1 ? ` (${ownedStages.length} posibles)` : ''}. Toca uno para verlo.
-        </p>
-        <figure className={styles.preview}>
-          <img src={stagePreviewUrl(stageDef)} alt={`Vista previa de ${stageDef.name}`} draggable={false} />
-          <figcaption>{stageDef.name}</figcaption>
-        </figure>
-        <div className={styles.grid}>
-          {STAGES.map((s) => {
-            const unlocked = isUnlocked(eco, `stage:${s.id}`);
-            return (
-              <button
-                key={s.id}
-                type="button"
-                className={`${styles.option} ${s.id === stageDef.id ? styles.viewing : ''} ${unlocked ? '' : styles.locked}`}
-                onClick={() => choose('stage', s.id)}
-                aria-label={unlocked ? `Ver ${s.name}` : `Desbloquear ${s.name}`}
-              >
-                <img className={styles.thumb} src={stagePreviewUrl(s)} alt="" draggable={false} />
-                <span className={styles.optionName}>{s.name}</span>
-                {!unlocked && (
-                  <span className={styles.price}>
-                    <Lock /> <CoinIcon size={12} /> {gold(s.price)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       <section className={styles.section}>
@@ -528,18 +403,6 @@ export function PlayPage() {
         }}
       />
 
-      <ConfirmDialog
-        open={!!buying}
-        title={`Desbloquear ${buyingName ?? ''}`}
-        description={`${
-          buyingPrice > eco.gold
-            ? `Cuesta ${gold(buyingPrice)} de oro y tienes ${gold(eco.gold)}. Sigue jugando para conseguir el resto.`
-            : `Cuesta ${gold(buyingPrice)} de oro (tienes ${gold(eco.gold)}).`
-        }${buyingCharacter ? ` Empieza con: ${buyingCharacter.pickStart ? pickText(buyingCharacter.pickStart) : startingWeapons(buyingCharacter).map((w) => w.name).join(' y ')}.` : ''}`}
-        confirmLabel="Desbloquear"
-        onConfirm={confirmBuy}
-        onClose={() => setBuying(null)}
-      />
       <ConfirmDialog
         open={closing}
         title="Cerrar la partida"
