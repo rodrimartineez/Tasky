@@ -4,7 +4,8 @@ import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import type { RunMods } from '../../game/sim/types';
-import { periodStart } from './periods';
+import { amountIn, amountsOf, isMet, targetFor } from './habits';
+import { addDays, periodEnd, periodKey } from './periods';
 import { achieved, recordsOf } from './records';
 import type { HabitsData, LedgerEntry } from './model';
 import { dateInZone } from './periods';
@@ -13,8 +14,9 @@ import { GAME_RELEASE, type GameRelease } from './release';
 /**
  * Economía del juego: todo se calcula reproduciendo el ledger. Nunca se guarda un saldo.
  *
- * - Puntos de habilidad: 1 por cada paso registrado (asientos `steps`) y se gastan en mejoras permanentes. Los
- *   asientos de hábitos anteriores a los pasos traían puntos y se siguen contando.
+ * - Puntos de habilidad: 1 por cada paso registrado (asientos `steps`). Servirán para avanzar por el mapa (fase 5).
+ * - La Bestia (fase 3): cada hábito cumplido da 1 de energía (máx. ENERGY_MAX; cada partida gasta 1) y 1 de ADN, que
+ *   se gasta en la fuerza de la bestia (las mejoras de `UPGRADES`, por temporada: `upgrade:s0:might:3`).
  * - Oro: lo dan las partidas y se gasta en personajes y escenarios.
  * - Intentos: se ganan cumpliendo hábitos (+1 por cada diario cumplido, +1 por cada porción de un
  *   semanal) y no caducan. Cada partida gasta uno. El nivel solo sube al superar el actual (llegar al minuto 15 en modo normal).
@@ -44,15 +46,20 @@ export interface Economy {
   /** Pasos registrados por día (el mayor total enviado de cada día). */
   steps: Map<LocalDate, number>;
   gold: number;
-  /** Nivel comprado de cada mejora permanente. */
+  /** Nivel comprado de cada mejora de fuerza (con ADN, en esta temporada). */
   upgrades: Record<string, number>;
+  /** Energía para jugar (0–ENERGY_MAX) y ADN disponible y ganado en la temporada. */
+  energy: number;
+  dna: number;
+  dnaEarned: number;
+  /** Hábitos cumplidos por día (lo que da energía y ADN). */
+  gains: Map<LocalDate, number>;
   /** Contenido desbloqueado con oro (`character:<id>`, `stage:<id>`). */
   unlocked: Set<string>;
   runs: RunRecord[];
   /** Partida empezada y sin terminar (como mucho una). */
   openRun: RunRecord | null;
-  /** Intentos ganados con los hábitos (desde el inicio de la temporada) y gastados. */
-  attemptsEarned: number;
+  /** Partidas empezadas en la temporada. */
   attemptsUsed: number;
   /** Intentos disponibles para jugar ahora. */
   available: number;
@@ -72,10 +79,10 @@ export interface Economy {
   legacy: number;
 }
 
-const upgradeId = (upgrade: string, level: number) => `upgrade:${upgrade}:${level}`;
 /** Los ids del juego llevan la temporada: `run:s1:5`, `result:s1:5`, `unlock:s1:character:warden`. */
 const seasonTag = (release: GameRelease) => `s${release.season}`;
 const unlockId = (key: string, release: GameRelease) => `unlock:${seasonTag(release)}:${key}`;
+const upgradeId = (upgrade: string, level: number, release: GameRelease) => `upgrade:${seasonTag(release)}:${upgrade}:${level}`;
 const runId = (attempt: number, release: GameRelease) => `run:${seasonTag(release)}:${attempt}`;
 const resultId = (attempt: number, release: GameRelease) => `result:${seasonTag(release)}:${attempt}`;
 
@@ -83,6 +90,43 @@ const resultId = (attempt: number, release: GameRelease) => `result:${seasonTag(
 export const ATTEMPTS = { daily: 1, weeklyPart: 1 };
 /** Niveles que hay que superar para cada hito. */
 export const MILESTONES = { infinite: 30, mirror: 60 };
+/** Energía máxima acumulada (y con la que se empieza la temporada). */
+export const ENERGY_MAX = 3;
+
+/**
+ * Hábitos cumplidos por día desde `firstDay`: cada uno da 1 de energía y 1 de ADN.
+ * - Diario de construir: el mismo día en que se cumple (hoy incluido; si se deshace, deja de contar).
+ * - Diario de reducir: al cerrarse el día, si no se pasó del límite.
+ * - Semanal de construir: cada porción, el día en que se registra.
+ * - Semanal de reducir: el día siguiente al cierre de la semana, si se cumplió.
+ */
+export function habitGainsByDay(data: HabitsData, today: LocalDate, firstDay: LocalDate | null): Map<LocalDate, number> {
+  const gains = new Map<LocalDate, number>();
+  if (!data.profile || !firstDay) return gains;
+  const { timeZone } = data.profile;
+  const add = (day: LocalDate, n: number) => {
+    if (n > 0 && day >= firstDay && day <= today) gains.set(day, (gains.get(day) ?? 0) + n);
+  };
+  const amounts = amountsOf(data);
+  for (const h of data.habits) {
+    if (h.deletedAt) continue;
+    const from = dateInZone(new Date(h.createdAt), timeZone);
+    const until = h.archivedAt ? dateInZone(new Date(h.archivedAt), timeZone) : null;
+    if (h.period === 'daily') {
+      for (let day = from < firstDay ? firstDay : from; day <= today && (!until || day < until); day = addDays(day, 1)) {
+        if (h.kind === 'reduce' && day >= today) break;
+        if (isMet(h.kind, amountIn(amounts, h.id, day), targetFor(h, day))) add(day, 1);
+      }
+    } else if (h.kind === 'reduce') {
+      for (let week = periodKey('weekly', from); periodEnd(week) < today; week = periodKey('weekly', addDays(periodEnd(week), 1))) {
+        if (until && periodEnd(week) >= until) break;
+        if (isMet(h.kind, amountIn(amounts, h.id, week), targetFor(h, week))) add(addDays(periodEnd(week), 1), 1);
+      }
+    }
+  }
+  for (const { day, parts } of weeklyPartsByDay(data)) add(day, parts);
+  return gains;
+}
 
 /**
  * Porciones netas añadidas a los hábitos semanales de construir, por día local en que se registraron. Deshacer una
@@ -102,29 +146,6 @@ export function weeklyPartsByDay(data: HabitsData): { day: LocalDate; parts: num
     net.set(key, cur);
   }
   return [...net.values()].map(({ day, amount, step }) => ({ day, parts: Math.max(0, Math.floor(amount / step + 1e-6)) }));
-}
-
-/**
- * Intentos ganados con los hábitos desde `firstDay`:
- * - Un intento por cada porción neta añadida a un hábito semanal de construir cuyo día ya ha terminado.
- * - Un intento por cada periodo diario cumplido ya cerrado (su recompensa está en el ledger).
- *   Los semanales de reducir también se cuentan al cerrarse, si se cumplieron.
- * Los hábitos diarios de construir se cuentan por su recompensa, así que también esperan al cierre del día.
- * No se cuenta ninguna actividad del día actual: el intento aparece al empezar el día siguiente.
- */
-function attemptsEarned(data: HabitsData, today: LocalDate, firstDay: LocalDate | null): number {
-  if (!firstDay) return 0;
-  let total = 0;
-  for (const e of data.ledger) {
-    if (e.kind !== 'habit_reward' || !e.period || e.deletedAt) continue;
-    if (periodStart(e.period) < firstDay) continue;
-    if (!e.period.startsWith('W')) total += ATTEMPTS.daily;
-    else if (e.habitId && data.habits.find((h) => h.id === e.habitId)?.kind === 'reduce') total += ATTEMPTS.daily;
-  }
-  for (const { day, parts } of weeklyPartsByDay(data)) {
-    if (day >= firstDay && day < today) total += parts * ATTEMPTS.weeklyPart;
-  }
-  return total;
 }
 
 /** Resto del id tras `<tipo>:<temporada>:`, o null si es de otra temporada (o anterior a las temporadas). */
@@ -171,10 +192,13 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
     steps: new Map(),
     gold: 0,
     upgrades: {},
+    energy: 0,
+    dna: 0,
+    dnaEarned: 0,
+    gains: habitGainsByDay(data, today, firstDay ?? null),
     unlocked: new Set(),
     runs: [],
     openRun: null,
-    attemptsEarned: attemptsEarned(data, today, firstDay ?? null),
     attemptsUsed: 0,
     available: 0,
     nextLevel: 1,
@@ -187,6 +211,8 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
     testMode: release.testMode,
     legacy: 0,
   };
+  for (const n of eco.gains.values()) eco.dnaEarned += n;
+  eco.dna = eco.dnaEarned;
   const byAttempt = new Map<number, RunRecord>();
   const reject = (e: LedgerEntry) => eco.rejected.add(e.id);
   /** Id dentro de la temporada (sin el prefijo), o null si el asiento es de otra y se ignora. */
@@ -216,13 +242,16 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
       }
 
       case 'upgrade': {
-        const [, upgrade, levelText] = e.id.split(':');
+        // Las mejoras por pasos de antes de la Bestia no llevan temporada: se ignoran (y sus puntos no se devuelven).
+        const owned = own(e);
+        if (owned === null) break;
+        const [upgrade, levelText] = owned.split(':');
         const level = Number(levelText);
         const cost = -e.points;
         const max = UPGRADE_BY_ID.get(upgrade)?.maxLevel ?? Infinity;
-        if ((eco.upgrades[upgrade] ?? 0) !== level - 1 || level > max || cost > eco.points || cost <= 0) reject(e);
+        if ((eco.upgrades[upgrade] ?? 0) !== level - 1 || level > max || cost > eco.dna || cost <= 0) reject(e);
         else {
-          eco.points -= cost;
+          eco.dna -= cost;
           eco.upgrades[upgrade] = level;
         }
         break;
@@ -292,7 +321,8 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
 
   eco.openRun = eco.runs.find((r) => r.result === null) ?? null;
   eco.attemptsUsed = eco.runs.length;
-  eco.available = Math.max(0, eco.attemptsEarned - eco.attemptsUsed);
+  eco.energy = energyOf(eco.gains, eco.runs, firstDay ?? null, today, data.profile?.timeZone ?? 'UTC');
+  eco.available = eco.energy;
   eco.nextLevel = eco.passedLevel + 1;
   eco.unlocks = {
     infinite: eco.passedLevel >= MILESTONES.infinite,
@@ -304,6 +334,25 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
     eco.unlocks = { infinite: true, mirror: true };
   }
   return eco;
+}
+
+/**
+ * Energía de hoy: se reproduce día a día desde el inicio de la temporada. Cada hábito cumplido suma 1 sin pasar de
+ * ENERGY_MAX y cada partida empezada gasta 1. Lo que sobra de un día se puede gastar ese mismo día antes de perderse.
+ */
+function energyOf(gains: Map<LocalDate, number>, runs: RunRecord[], firstDay: LocalDate | null, today: LocalDate, timeZone: string): number {
+  if (!firstDay) return 0;
+  const spent = new Map<LocalDate, number>();
+  for (const r of runs) {
+    const day = dateInZone(new Date(r.startedAt), timeZone);
+    spent.set(day, (spent.get(day) ?? 0) + 1);
+  }
+  let energy = ENERGY_MAX;
+  for (let day = firstDay; day <= today; day = addDays(day, 1)) {
+    const used = spent.get(day) ?? 0;
+    energy = Math.max(0, Math.min(ENERGY_MAX, Math.min(ENERGY_MAX + used, energy + (gains.get(day) ?? 0)) - used));
+  }
+  return energy;
 }
 
 export const isUnlocked = (eco: Economy, key: string) => eco.testMode || isFree(key) || eco.unlocked.has(key);
@@ -326,16 +375,16 @@ const append = (data: HabitsData, e: LedgerEntry): HabitsData => ({ ...data, led
 
 export class EconomyError extends Error {}
 
-/** Compra el siguiente nivel de una mejora permanente con puntos de habilidad (pasos). */
-export function buyUpgrade(data: HabitsData, upgrade: string, today: LocalDate, now: Timestamp): HabitsData {
+/** Compra con ADN el siguiente nivel de una mejora de fuerza de la bestia. */
+export function buyUpgrade(data: HabitsData, upgrade: string, today: LocalDate, now: Timestamp, release: GameRelease = GAME_RELEASE): HabitsData {
   const def = UPGRADE_BY_ID.get(upgrade);
   if (!def) throw new EconomyError('Mejora desconocida.');
-  const eco = economyOf(data, today);
+  const eco = economyOf(data, today, release);
   const level = (eco.upgrades[upgrade] ?? 0) + 1;
   if (level > (def.maxLevel ?? Infinity)) throw new EconomyError('Esta mejora ya está al máximo.');
   const cost = def.cost(level);
-  if (cost > eco.points) throw new EconomyError('No tienes puntos suficientes.');
-  return append(data, entry(upgradeId(upgrade, level), 'upgrade', now, { points: -cost }));
+  if (cost > eco.dna) throw new EconomyError('No tienes ADN suficiente: cumple hábitos para conseguir más.');
+  return append(data, entry(upgradeId(upgrade, level, release), 'upgrade', now, { points: -cost }));
 }
 
 /** Desbloquea con oro un personaje o un escenario (ver `priceOf`). */
@@ -379,7 +428,7 @@ export function startRun(
   if (release.testMode) throw new EconomyError('En el modo de pruebas las partidas no se registran.');
   const eco = economyOf(data, today, release);
   if (eco.openRun) throw new EconomyError('Ya hay una partida en curso.');
-  if (eco.available <= 0) throw new EconomyError('No te quedan intentos: cumple hábitos para conseguir más.');
+  if (eco.available <= 0) throw new EconomyError('No te queda energía: cumple hábitos para conseguir más.');
   if (!modsUnlocked(eco, mods)) throw new EconomyError('Ese modificador aún está bloqueado.');
   if (!isUnlocked(eco, `character:${character}`) || !isUnlocked(eco, `stage:${stage}`))
     throw new EconomyError('Ese contenido aún está bloqueado.');

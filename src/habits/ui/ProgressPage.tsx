@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Trophy } from 'lucide-react';
-import { ATTEMPTS, weeklyPartsByDay } from '../core/economy';
+import { ChevronRight, Footprints, Trophy } from 'lucide-react';
+import { beastOf } from '../core/beast';
 import type { PeriodResult } from '../core/habits';
-import { addDays, mondayOf, periodEnd, periodOfKey, periodStart } from '../core/periods';
+import { addDays, mondayOf, periodStart } from '../core/periods';
 import { useEconomy, useHabits } from '../state/store';
 import { FlameIcon, ShieldIcon, SwordIcon } from './icons';
-import { GemIcon } from './PointsBadge';
+import { useGoalShare } from './goalShare';
+import { DnaIcon } from './PointsBadge';
 import { useHabitViews, type HabitView } from './view';
 import styles from './ProgressPage.module.css';
 
@@ -23,7 +24,7 @@ const STRIP = { daily: 14, weekly: 8 };
 /**
  * Progreso (antes «Recompensas»): cómo van los hábitos. El resumen da lo ganado esta semana y este mes, el
  * cumplimiento de los últimos 30 días y cada hábito con su racha y sus últimos periodos (tocarlo abre su ficha con el
- * calendario y la evolución). «Movimientos» conserva el historial de puntos, día a día.
+ * calendario y la evolución). «Pasos» guarda los pasos recibidos, día a día (moverán por el mapa).
  */
 export function ProgressPage() {
   const [tab, setTab] = useState<Tab>('summary');
@@ -33,7 +34,7 @@ export function ProgressPage() {
         {(
           [
             ['summary', 'Resumen'],
-            ['history', 'Movimientos'],
+            ['history', 'Pasos'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -57,30 +58,21 @@ function Summary() {
   const data = useHabits((s) => s.data);
   const today = useHabits((s) => s.today);
   const views = useHabitViews();
-  const stepsByDay = useEconomy().steps;
+  const eco = useEconomy();
+  const [share] = useGoalShare();
+  const beast = useMemo(() => beastOf(data, today, share), [data, today, share]);
 
+  // ADN ganado esta semana y este mes (1 por hábito cumplido).
   const totals = useMemo(() => {
     const weekFrom = mondayOf(today);
     const monthFrom = `${today.slice(0, 7)}-01`;
-    const t = { weekPoints: 0, weekAttempts: 0, monthPoints: 0, monthAttempts: 0 };
-    for (const e of data.ledger) {
-      if (e.kind !== 'habit_reward' || !e.period || e.deletedAt) continue;
-      const end = periodEnd(e.period);
-      const habit = e.habitId ? data.habits.find((h) => h.id === e.habitId) : undefined;
-      const attempts = periodOfKey(e.period) === 'weekly' ? (habit?.kind === 'reduce' ? ATTEMPTS.daily : 0) : ATTEMPTS.daily;
-      if (end >= weekFrom) t.weekAttempts += attempts;
-      if (end >= monthFrom) t.monthAttempts += attempts;
-    }
-    for (const [day, steps] of stepsByDay) {
-      if (day >= weekFrom) t.weekPoints += steps;
-      if (day >= monthFrom) t.monthPoints += steps;
-    }
-    for (const { day, parts } of weeklyPartsByDay(data)) {
-      if (day >= weekFrom && day < today) t.weekAttempts += parts * ATTEMPTS.weeklyPart;
-      if (day >= monthFrom && day < today) t.monthAttempts += parts * ATTEMPTS.weeklyPart;
+    const t = { week: 0, month: 0 };
+    for (const [day, n] of eco.gains) {
+      if (day >= weekFrom) t.week += n;
+      if (day >= monthFrom) t.month += n;
     }
     return t;
-  }, [data, today, stepsByDay]);
+  }, [eco.gains, today]);
 
   const active = views.filter((v) => v.habit.archivedAt === null);
   // Cumplimiento de los últimos 30 días cerrados (solo diarios: los semanales se ven en su tira).
@@ -94,14 +86,18 @@ function Summary() {
     <>
       <section className={styles.summary} aria-label="Resumen">
         <div>
-          <b>+{totals.weekPoints.toLocaleString('es-ES')}</b>
-          <span>puntos (pasos) esta semana</span>
-          <small>+{totals.weekAttempts} intentos</small>
+          <b>{beast.streak}</b>
+          <span>días de racha de tu bestia</span>
+          <small>mejor: {beast.best}</small>
         </div>
         <div>
-          <b>+{totals.monthPoints.toLocaleString('es-ES')}</b>
-          <span>puntos (pasos) este mes</span>
-          <small>+{totals.monthAttempts} intentos</small>
+          <b>
+            +{totals.week} <DnaIcon size={18} />
+          </b>
+          <span>ADN esta semana</span>
+          <small>
+            +{totals.month} este mes · {eco.dnaEarned} en total
+          </small>
         </div>
         <div>
           <b>{percent(met30, last30.length)}</b>
@@ -169,18 +165,19 @@ function HabitRow({ view, since }: { view: HabitView; since: string }) {
   );
 }
 
-/** Historial de puntos de habilidad: los pasos recibidos de cada día (1 punto por paso). */
+/** Pasos recibidos de cada día (del Atajo de iOS). Servirán para avanzar por el mapa. */
 function Movements() {
   const eco = useEconomy();
   const days = useMemo(() => [...eco.steps.entries()].sort((a, b) => b[0].localeCompare(a[0])), [eco.steps]);
+  const totalSteps = days.reduce((sum, [, steps]) => sum + steps, 0);
 
   return (
     <>
       <div className={styles.balance}>
-        <GemIcon size={40} />
+        <Footprints size={40} />
         <div>
-          <p className={styles.balanceValue}>{eco.points.toLocaleString('es-ES')}</p>
-          <p className={styles.balanceLabel}>puntos de habilidad disponibles</p>
+          <p className={styles.balanceValue}>{totalSteps.toLocaleString('es-ES')}</p>
+          <p className={styles.balanceLabel}>pasos registrados · pronto te moverán por el mapa</p>
         </div>
       </div>
 
@@ -196,9 +193,6 @@ function Movements() {
               <li key={day} className={styles.item}>
                 <span className={styles.itemName}>{dayFormat.format(asDate(day))}</span>
                 <span className={styles.itemDetail}>{steps.toLocaleString('es-ES')} pasos</span>
-                <span className={styles.itemPoints}>
-                  +{steps.toLocaleString('es-ES')} <GemIcon size={12} />
-                </span>
               </li>
             ))}
           </ul>

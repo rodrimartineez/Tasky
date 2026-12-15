@@ -100,15 +100,6 @@
   color: var(--text-faint);
   font-size: var(--fs-xs);
 }
-.itemPoints {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--hb-pixel-font);
-  font-weight: 700;
-  color: #fde2c8;
-}
-
 /* Pestañas Resumen / Movimientos (mismo estilo que el Catálogo). */
 .tabs {
   display: flex;

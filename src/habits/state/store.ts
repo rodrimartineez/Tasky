@@ -5,6 +5,7 @@ import { newId } from '../../core/ids';
 import type { LocalDate } from '../../core/model';
 import type { RunMods } from '../../game/sim/types';
 import { emptyHabitsData, HabitsDataError, parseHabitsData } from '../core/data';
+import { demoHabitsData } from '../core/demo';
 import {
   archiveHabit,
   reorderHabits,
@@ -51,6 +52,8 @@ interface HabitsState {
   testMode: boolean;
   /** Mejoras compradas en el modo de pruebas (con cristales infinitos). Solo en este dispositivo; se borran al salir. */
   testUpgrades: Record<string, number>;
+  /** Modo desarrollador: hábitos de demostración en memoria en lugar de los reales (nunca se guardan ni sincronizan). */
+  demo: boolean;
 
   load(storage: HabitsStorage): Promise<void>;
   /** Comprueba si ha cambiado el día y cierra los periodos pendientes. */
@@ -62,6 +65,8 @@ interface HabitsState {
    * al desactivarlo, las mejoras y los cristales de prueba vuelven a 0.
    */
   setTestMode(on: boolean): void;
+  /** Modo desarrollador: muestra hábitos de demostración con historial (los reales se guardan aparte, intactos). */
+  setDemo(on: boolean): void;
   createHabit(input: HabitInput): string;
   updateHabit(id: string, patch: HabitPatch): void;
   archiveHabit(id: string, archived: boolean): void;
@@ -126,9 +131,12 @@ const todayIn = (data: HabitsData) => dateInZone(new Date(), zoneOf(data));
 let storage: HabitsStorage | null = null;
 let saving: Promise<void> | null = null;
 let queued: HabitsData | null = null;
+/** Datos reales apartados mientras se ven los de demostración. */
+let realData: HabitsData | null = null;
 
 /** Guardado inmediato y serializado, como en Proyectos (state/store.ts). */
 function persist(data: HabitsData) {
+  if (useHabits.getState().demo) return;
   queued = data;
   if (saving || !storage) return;
   const target = storage;
@@ -173,6 +181,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     today: todayIn(emptyHabitsData()),
     testMode: readTestMode(),
     testUpgrades: readTestMode() ? readTestUpgrades() : {},
+    demo: false,
 
     async load(s) {
       storage = s;
@@ -190,6 +199,11 @@ export const useHabits = create<HabitsState>()((set, get) => {
     tick: () => commit((d) => d),
 
     applyRemote(records) {
+      // Con la demostración a la vista, lo que llega del servidor va a los datos reales apartados.
+      if (get().demo) {
+        if (realData && countHabitsRecords(records) > 0) realData = mergeHabitsRemote(realData, records);
+        return;
+      }
       if (countHabitsRecords(records) > 0) commit((d) => mergeHabitsRemote(d, records));
     },
 
@@ -205,8 +219,19 @@ export const useHabits = create<HabitsState>()((set, get) => {
       set({ testMode: on, testUpgrades: {} });
     },
 
+    setDemo(on) {
+      if (!GAME_BUILD.devTools || get().status !== 'ready' || on === get().demo) return;
+      if (on) {
+        realData = get().data;
+        set({ demo: true, data: demoHabitsData(get().today) });
+      } else {
+        set({ demo: false, data: realData ?? get().data });
+        realData = null;
+      }
+    },
+
     clearLocalData() {
-      if (get().status !== 'ready') return;
+      if (get().status !== 'ready' || get().demo) return;
       const data = ensureProfile(emptyHabitsData(), deviceTimeZone(), todayIn(emptyHabitsData()));
       set({ data });
       persist(data);
@@ -226,7 +251,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
 
     buyUpgrade: (id) => {
       if (get().testMode) {
-        // Modo de pruebas: cristales infinitos y nada se guarda en los datos reales.
+        // Modo de pruebas: ADN infinito y nada se guarda en los datos reales.
         const def = UPGRADE_BY_ID.get(id);
         if (!def) throw new EconomyError('Mejora desconocida.');
         if ((get().testUpgrades[id] ?? 0) >= (def.maxLevel ?? Infinity)) throw new EconomyError('Esta mejora ya está al máximo.');
@@ -235,7 +260,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
         set({ testUpgrades });
         return;
       }
-      commit((d) => buyUpgrade(d, id, todayIn(d), now()));
+      commit((d) => buyUpgrade(d, id, todayIn(d), now(), releaseFor(false)));
     },
     unlock: (key) => commit((d) => unlock(d, key, todayIn(d), now(), releaseFor(get().testMode))),
     setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
@@ -270,8 +295,8 @@ export function useEconomy(): Economy {
   const testUpgrades = useHabits((s) => s.testUpgrades);
   return useMemo(() => {
     const eco = economyOf(data, today, releaseFor(testMode));
-    // Modo de pruebas: cristales infinitos y sus propias mejoras (las reales no se tocan).
-    return testMode ? { ...eco, points: Infinity, upgrades: testUpgrades } : eco;
+    // Modo de pruebas: ADN infinito y sus propias mejoras (las reales no se tocan).
+    return testMode ? { ...eco, dna: Infinity, upgrades: testUpgrades } : eco;
   }, [data, today, testMode, testUpgrades]);
 }
 

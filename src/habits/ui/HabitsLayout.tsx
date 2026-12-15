@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ChartColumn, Egg, FlaskConical, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
+import { ChartColumn, Egg, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
 import { TopBar } from '../../ui/app/TopBar';
 import { toast, Toaster } from '../../ui/components/Toaster';
 import { UPGRADES } from '../../game/content/upgrades';
 import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
 import { useHabitsSync } from '../state/sync';
+import { DevMenu } from './DevMenu';
 import { PointsBadge } from './PointsBadge';
 import styles from './HabitsLayout.module.css';
 
@@ -20,13 +21,13 @@ const TABS = [
   { to: '/habits/progress', label: 'Progreso', icon: <ChartColumn />, end: false },
 ];
 
-const SEEN_KEY = 'tasky-habits-seen-points';
+const SEEN_KEY = 'tasky-habits-seen-dna';
 
 /**
- * Aviso de puntos nuevos (M1): al cerrar el día, o al volver a la app tras cerrarse uno o varios, dice cuántos
- * puntos se han ganado y si ya alcanzan para una mejora. Lo ya avisado se recuerda en este dispositivo.
+ * Aviso de ADN nuevo: al volver a la app (o al cumplir hábitos) dice cuánto ADN se ha ganado y si ya alcanza para
+ * hacer más fuerte a la bestia. Lo ya avisado se recuerda en este dispositivo.
  */
-function usePointsNotice(ready: boolean, earned: number, points: number, upgrades: Record<string, number>) {
+function useDnaNotice(ready: boolean, earned: number, dna: number, upgrades: Record<string, number>) {
   useEffect(() => {
     if (!ready) return;
     let seen: number | null;
@@ -39,13 +40,13 @@ function usePointsNotice(ready: boolean, earned: number, points: number, upgrade
     }
     // La primera vez solo se toma la referencia; si el saldo baja (otro perfil, datos borrados) también.
     if (seen === null || !Number.isFinite(seen) || earned <= seen) return;
-    const affordable = UPGRADES.filter((u) => u.cost((upgrades[u.id] ?? 0) + 1) <= points).map((u) => u.name);
+    const affordable = UPGRADES.filter((u) => u.cost((upgrades[u.id] ?? 0) + 1) <= dna).map((u) => u.name);
     const gained = earned - seen;
     toast(
-      `+${gained} ${gained === 1 ? 'punto' : 'puntos'} por tus hábitos.` +
+      `+${gained} de ADN por tus hábitos.` +
         (affordable.length > 0 ? ` Ya puedes mejorar ${affordable.slice(0, 2).join(' o ')}.` : ''),
     );
-  }, [ready, earned, points, upgrades]);
+  }, [ready, earned, dna, upgrades]);
 }
 
 export function HabitsLayout() {
@@ -56,10 +57,10 @@ export function HabitsLayout() {
   const saveError = useHabits((s) => s.saveError);
   const economy = useEconomy();
   const syncError = useHabitsSync((s) => s.error);
-  const setTestMode = useHabits((s) => s.setTestMode);
   // La Bestia se ve a pantalla completa, sin márgenes.
   const immersive = location.pathname === '/habits/bestia';
-  usePointsNotice(status === 'ready', economy.totalPointsEarned, economy.points, economy.upgrades);
+  const demo = useHabits((s) => s.demo);
+  useDnaNotice(status === 'ready' && !demo && !economy.testMode, economy.dnaEarned, economy.dna, economy.upgrades);
   // Hábitos vive fuera de AppLayout (sin useScrollMemory): cada pantalla nueva empieza arriba del todo.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -71,24 +72,9 @@ export function HabitsLayout() {
         <TopBar
           extra={
             <>
-              <PointsBadge value={economy.points} />
-              <PointsBadge value={economy.gold} currency="gold" />
-              {GAME_BUILD.devTools && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={economy.testMode}
-                  className={`${styles.dev} ${economy.testMode ? styles.devOn : ''}`}
-                  onClick={() => setTestMode(!economy.testMode)}
-                  title={
-                    economy.testMode
-                      ? 'Modo desarrollador: todo desbloqueado y sin requisitos. Las partidas no cuentan. Toca para desactivarlo.'
-                      : 'Modo desarrollador desactivado: progresión real. Toca para activarlo.'
-                  }
-                >
-                  <FlaskConical /> Dev
-                </button>
-              )}
+              <PointsBadge value={economy.energy} currency="energy" />
+              <PointsBadge value={economy.dna} currency="dna" />
+              {GAME_BUILD.devTools && <DevMenu />}
             </>
           }
         />

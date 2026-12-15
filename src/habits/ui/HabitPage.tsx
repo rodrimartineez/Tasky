@@ -67,7 +67,7 @@ export function HabitPage() {
           {build ? 'objetivo' : 'límite'} {withUnit(target, habit.unit)}
         </span>
         <h1 className={styles.title}>{habit.name}</h1>
-        {archived && <p className={styles.archived}>Archivado: no se registra ni da intentos hasta que lo restaures.</p>}
+        {archived && <p className={styles.archived}>Archivado: no se registra ni da energía hasta que lo restaures.</p>}
       </header>
 
       <HabitCard view={view} />

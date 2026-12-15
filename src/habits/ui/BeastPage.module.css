@@ -79,36 +79,110 @@
   right: 0;
   bottom: 0;
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  padding: 40px max(16px, calc(50% - 420px)) calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(6, 5, 4, 0.8) 45%);
+}
+
+.panel {
+  display: grid;
+  align-content: start;
   gap: 8px;
-  padding: 48px max(20px, calc(50% - 300px)) calc(16px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, rgba(6, 5, 4, 0.85) 40%);
+  padding: 10px 12px;
+  background: rgba(20, 16, 12, 0.72);
+  border: 1px solid rgba(251, 146, 60, 0.18);
+  border-radius: 10px;
+  backdrop-filter: blur(4px);
 }
 
-.bottom p {
-  margin: 0;
-}
-
-.row {
+.panelHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  font-family: var(--hb-pixel-font);
+  color: var(--hb-gold);
 }
 
-.share {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.panelHead small {
+  font-family: inherit;
+  color: var(--text-muted);
+}
+
+.hint {
+  margin: 0;
   font-size: 13px;
   color: var(--text-muted);
 }
 
-.share select {
-  background: var(--hb-surface-2);
+.gear {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.gear:hover,
+.gear[aria-expanded='true'] {
+  color: var(--hb-gold);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gear svg {
+  width: 16px;
+  height: 16px;
+}
+
+.flames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.flames svg {
+  width: 24px;
+  height: 24px;
+  color: #4d4036;
+  transition: color 0.3s;
+}
+
+.flames svg[data-on='true'] {
+  color: var(--hb-gold);
+  filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.6));
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.levels button {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  text-align: left;
   color: var(--text);
-  border: 1px solid var(--hb-border);
-  border-radius: 4px;
-  padding: 2px 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.levels button[aria-checked='true'] {
+  border-color: var(--hb-gold);
+}
+
+.levels small {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .bar {
@@ -125,47 +199,54 @@
   transition: width 0.4s;
 }
 
-.bar[data-met='true'] i {
-  background: var(--hb-gold);
-}
-
-.days {
+.week {
   display: grid;
-  grid-template-columns: repeat(14, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 4px;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.days li {
+.week li {
   display: grid;
-  place-items: center;
-  height: 22px;
-  border-radius: 3px;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.week small {
   font-size: 11px;
-  background: rgba(255, 255, 255, 0.06);
   color: var(--text-faint);
 }
 
-.days li[data-mark='met'] {
-  background: var(--hb-gold);
-  color: var(--hb-ink);
+.week span {
+  height: 18px;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--text-faint);
 }
 
-.days li[data-mark='saved'] {
-  background: #8a5a2b;
-  color: var(--text);
+.week li[data-mark='met'] {
+  background: rgba(251, 146, 60, 0.18);
 }
 
-.days li[data-mark='missed'] {
-  background: #5a1d1d;
-  color: var(--text);
+.week li[data-mark='missed'] span {
+  color: #ef4444;
 }
 
-.days li[data-mark='pending'] {
-  outline: 2px dashed var(--hb-gold);
-  outline-offset: -2px;
+.week li[data-mark='pending'] {
+  outline: 1px dashed var(--hb-gold);
+}
+
+.week li[data-mark='pending'] span {
+  color: var(--hb-gold);
+}
+
+.week li[data-mark='future'] {
+  opacity: 0.4;
 }
 
 .change {
@@ -185,7 +266,7 @@
 
 /* Al evolucionar, el aviso espera a que termine la animación (EVOLVE_SECONDS en BeastScene). */
 .change[data-kind='up'] {
-  animation-delay: 3.4s;
+  animation-delay: 4.2s;
 }
 
 .change[data-kind='down'] {

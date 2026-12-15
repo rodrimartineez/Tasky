@@ -44,12 +44,12 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
               title={
                 build
                   ? met
-                    ? `Asegurado: +${reward} intento al cerrar el periodo`
-                    : `Cumplirlo da +${reward} intento`
-                  : `+${reward} intento al cerrar el periodo si no pasas del límite`
+                    ? `Cumplido: +${reward} de energía y de ADN`
+                    : `Cumplirlo da +${reward} de energía y de ADN`
+                  : `+${reward} de energía y de ADN al cerrar el periodo si no pasas del límite`
               }
             >
-              +{reward} {reward === 1 ? 'intento' : 'intentos'}
+              +{reward} ⚡
             </span>
           )}
         </div>

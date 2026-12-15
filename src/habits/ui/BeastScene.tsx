@@ -7,8 +7,14 @@ export const FORM_NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría',
 /** Unidades de diseño libres alrededor de la bestia para que el aura y las llamas no se corten. */
 const MARGIN = 12;
 const SPAN = 96 + 2 * MARGIN;
-/** Duración de la evolución (s): parpadeo entre la forma vieja y la nueva, destello y la nueva forma. */
-export const EVOLVE_SECONDS = 3.4;
+/**
+ * Evolución (s): la forma actual se va llenando de luz poco a poco (GLOW), un destello la tapa (FLASH) y la nueva
+ * aparece suavemente mientras la luz se apaga (hasta EVOLVE_SECONDS).
+ */
+const GLOW = 2.6;
+const FLASH = 0.35;
+export const EVOLVE_SECONDS = 4.2;
+const ease = (x: number) => x * x * (3 - 2 * x);
 
 export interface Evolution {
   from: FormId;
@@ -106,24 +112,31 @@ export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62
       const ox = Math.round((W - size) / 2);
       const sy = (y: number) => oy + (y + MARGIN) * unit;
 
-      // Durante la evolución alterna entre la forma vieja y la nueva, cada vez más rápido, en silueta blanca.
+      // Evolución: la forma vieja se llena de luz despacio; tras el destello, la nueva aparece y la luz se apaga.
       let shown = form;
       let shownAura = aura;
       let white = 0;
+      let flash = 0;
+      let charge = 0;
       if (evolving && evolution) {
-        const k = Math.min(1, e / 2.4);
-        const flick = Math.sin(e * (4 + 34 * k * k)) > 0;
-        if (e < 2.4) {
-          shown = flick ? evolution.from : form;
-          shownAura = flick ? evolution.fromAura : aura;
-          white = e < 0.4 ? e / 0.4 : 1;
-        } else white = 1 - (e - 2.4) / (EVOLVE_SECONDS - 2.4);
+        if (e < GLOW) {
+          shown = evolution.from;
+          shownAura = evolution.fromAura;
+          charge = ease(e / GLOW);
+          white = charge * 0.95 + 0.05 * Math.sin(e * 9) * charge;
+        } else {
+          const k = (e - GLOW) / (EVOLVE_SECONDS - GLOW);
+          white = 1 - ease(Math.min(1, k * 1.4));
+          charge = 1 - k;
+        }
+        const f = Math.abs(e - GLOW);
+        flash = f < FLASH ? 1 - f / FLASH : 0;
       }
 
       if (shown === 'egg') glowAt(W / 2, sy(60), unit * 43, '255,210,120', 0.12 + progress * 0.3);
       if (shown === 'adulto' && shownAura > 0)
         glowAt(W / 2, sy(58), unit * (31 + shownAura * 5) * (1 + 0.04 * Math.sin(t * 3)), AURA_GLOW[shownAura], 0.18 + shownAura * 0.06);
-      if (evolving) glowAt(W / 2, sy(55), unit * (40 + 30 * Math.min(1, e / 2.4)), '255,236,200', 0.25 + 0.45 * Math.min(1, e / 2.4));
+      if (evolving) glowAt(W / 2, sy(55), unit * (30 + 40 * charge), '255,236,200', 0.15 + 0.5 * charge);
 
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath();
@@ -147,9 +160,9 @@ export function BeastScene({ form, res = 128, progress = 0, aura = 0, fit = 0.62
         ctx.drawImage(tint, ox, oy, size, size);
         ctx.globalAlpha = 1;
       }
-      // Destello final que llena la pantalla.
-      if (evolving && e >= 2.4) {
-        ctx.fillStyle = `rgba(255,246,232,${0.85 * (1 - (e - 2.4) / (EVOLVE_SECONDS - 2.4))})`;
+      // ¡Pum!: destello que llena la pantalla en el cambio de forma.
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,246,232,${0.9 * flash})`;
         ctx.fillRect(0, 0, W, H);
       }
       raf = requestAnimationFrame(draw);

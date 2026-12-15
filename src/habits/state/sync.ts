@@ -34,6 +34,8 @@ async function cycle(b: HabitsSyncBackend) {
   useHabits.getState().applyRemote(incoming);
   rememberHabitsVersions(versions, incoming);
   cursor = pulled.cursor;
+  // Con la demostración del modo desarrollador a la vista no se envía nada.
+  if (useHabits.getState().demo) return;
 
   const pending = pendingHabitsChanges(useHabits.getState().data, versions);
   if (countHabitsRecords(pending) === 0) return;

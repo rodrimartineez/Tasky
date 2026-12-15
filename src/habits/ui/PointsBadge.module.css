@@ -23,3 +23,11 @@
 .gold .value {
   color: var(--hb-gold);
 }
+
+.energy .value {
+  color: #fb923c;
+}
+
+.dna .value {
+  color: #5eead4;
+}

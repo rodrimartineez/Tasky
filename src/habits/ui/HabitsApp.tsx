@@ -15,7 +15,6 @@ import { HabitsLayout } from './HabitsLayout';
 import { PlayPage } from './play/PlayPage';
 import { RecordsPage } from './RecordsPage';
 import { ProgressPage } from './ProgressPage';
-import { UpgradesPage } from './UpgradesPage';
 
 /** Fondo de la cabecera (igual que --hb-header-bg en theme.css). */
 const HABITS_HEADER_BG = '#0d0b1a';
@@ -40,7 +39,6 @@ export default function HabitsApp() {
       <Route element={<HabitsLayout />}>
         <Route index element={<HabitsHome />} />
         <Route path="play" element={<PlayPage />} />
-        <Route path="upgrades" element={<UpgradesPage />} />
         <Route path="progress" element={<ProgressPage />} />
         {/* Antes «Recompensas»: los enlaces antiguos llevan a Progreso. */}
         <Route path="rewards" element={<Navigate to="/habits/progress" replace />} />

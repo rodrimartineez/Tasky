@@ -49,14 +49,17 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Pendiente: guardar la exigencia del reto en el perfil (ahora se recuerda por dispositivo) cuando se añada la columna.
 
 ## Modo desarrollador
-- `GAME_BUILD.devTools` (release.ts) está a `true` en la rama la-bestia: botón «Dev» en la cabecera de Hábitos.
-  Activado: todo desbloqueado y sin requisitos, y cada pantalla trae sus controles para simular la progresión (en
+- `GAME_BUILD.devTools` (release.ts) está a `true` en la rama la-bestia: menú «Dev» en la cabecera de Hábitos con
+  «Todo desbloqueado» y «Hábitos de demostración» (40 días de hábitos de ejemplo solo en memoria: no se guardan ni se
+  sincronizan, y al apagarlo vuelven los datos reales). Todo desbloqueado y sin requisitos, y cada pantalla trae sus controles para simular la progresión (en
   Bestia, crecimiento, evolucionar, retroceder y repetir la evolución). Cada fase nueva (mapa, energía…) debe añadir
   los suyos. **Ponerlo a `false` antes de publicar.**
 
-## Fase 3 · Energía, ADN y partes
-- Temporada nueva. Intentos → energía (máx. 3). ADN por hábito cumplido.
-- Comprar partes con ADN y hacerlas crecer (3 tamaños); huecos por etapa (1/2/3/4).
+## Fase 3 · Energía y ADN ✔
+- Intentos → energía (máx. 3, cada partida gasta 1). Cada hábito cumplido da 1 de energía y 1 de ADN al momento.
+- La fuerza de la bestia (las mejoras de siempre) se paga con ADN y es por temporada; las compras antiguas con puntos
+  ya no cuentan. Jugar y Progreso rehechos con la bestia, la energía, el ADN y los pasos.
+- Pendiente: las partes (3 tamaños, huecos por etapa) pasan a la fase 4, cuando la bestia entre en las partidas.
 
 ## Fase 4 · Partidas con la bestia
 - La bestia sustituye a los personajes (sprite de 48 px generado por el motor de la fase 1).

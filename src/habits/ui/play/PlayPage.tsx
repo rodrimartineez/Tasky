@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { FlaskConical, HeartHandshake, Lock, Play, Swords } from 'lucide-react';
+import { HeartHandshake, Lock, Play, Swords } from 'lucide-react';
 import { ARCANA, MAX_ARCANA } from '../../../game/content/arcana';
 import { CHARACTERS } from '../../../game/content/characters';
 import { buildRunConfig } from '../../../game/content/run';
@@ -14,16 +14,20 @@ import { stagePreviewUrl } from '../../../game/sprites/preview';
 import { Button } from '../../../ui/components/Button';
 import { ConfirmDialog } from '../../../ui/components/ConfirmDialog';
 import { toast } from '../../../ui/components/Toaster';
-import { EconomyError, isUnlocked, MILESTONES, priceOf } from '../../core/economy';
+import { beastOf } from '../../core/beast';
+import { EconomyError, ENERGY_MAX, isUnlocked, MILESTONES, priceOf } from '../../core/economy';
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
 import { comebackFor } from '../../core/comeback';
 import { ACHIEVEMENTS, achieved, recordsOf } from '../../core/records';
-import { GAME_BUILD, releaseFor } from '../../core/release';
+import { releaseFor } from '../../core/release';
+import { BeastPower } from '../BeastPower';
+import { BeastScene, FORM_NAMES } from '../BeastScene';
+import { useGoalShare } from '../goalShare';
 import { SoundSettings } from './SoundControls';
 import { CardPickerDialog } from './CardPickerDialog';
 import { StartingWeaponsDialog } from './StartingWeaponsDialog';
-import { CoinIcon } from '../PointsBadge';
+import { CoinIcon, EnergyIcon } from '../PointsBadge';
 import styles from './PlayPage.module.css';
 
 /** El motor del juego (PixiJS) se descarga al pulsar «Jugar», no al abrir Hábitos. */
@@ -72,14 +76,15 @@ function attempt(action: () => void) {
 
 type Kind = 'character' | 'stage';
 
-/** Campamento: partidas disponibles, nivel siguiente, personaje y escenario. */
+/** Jugar: tu bestia, su energía y su fuerza, el nivel siguiente, personaje y escenario. */
 export function PlayPage() {
   const eco = useEconomy();
   const data = useHabits((s) => s.data);
   const today = useHabits((s) => s.today);
   const profile = data.profile;
   const testMode = useHabits((s) => s.testMode);
-  const setTestMode = useHabits((s) => s.setTestMode);
+  const [share] = useGoalShare();
+  const beast = useMemo(() => beastOf(data, today, share), [data, today, share]);
   const comeback = useMemo(() => comebackFor(data, today, eco.runs, releaseFor(testMode)), [data, today, eco.runs, testMode]);
   const startRun = useHabits((s) => s.startRun);
   const finishRun = useHabits((s) => s.finishRun);
@@ -239,22 +244,6 @@ export function PlayPage() {
     });
     setBuying(null);
   };
-  // Objetivo de oro: el contenido bloqueado más barato, con una estimación de cuántas partidas faltan.
-  const goal = useMemo(() => {
-    if (eco.testMode) return null;
-    const locked = [
-      ...CHARACTERS.map((c) => ({ key: `character:${c.id}`, name: c.name, price: c.price })),
-      ...STAGES.map((s) => ({ key: `stage:${s.id}`, name: s.name, price: s.price })),
-    ]
-      .filter((x) => !isUnlocked(eco, x.key))
-      .sort((a, b) => a.price - b.price)[0];
-    if (!locked) return null;
-    const recent = eco.runs.filter((r) => r.result).slice(-7);
-    const average = recent.reduce((sum, r) => sum + (r.result?.gold ?? 0), 0) / Math.max(1, recent.length);
-    const runs = average > 0 ? Math.ceil((locked.price - eco.gold) / average) : null;
-    return { ...locked, runs };
-  }, [eco]);
-
   const buyingName =
     buying &&
     (CHARACTERS.find((c) => `character:${c.id}` === buying)?.name ??
@@ -264,28 +253,29 @@ export function PlayPage() {
 
   return (
     <div className={styles.page}>
-      {GAME_BUILD.devTools && (
-        <div className={`${styles.devBar} ${eco.testMode ? styles.devBarOn : ''}`} role="group" aria-label="Herramienta de desarrollo">
-          <FlaskConical />
-          <span className={styles.devText}>
-            <b>Desarrollo · Modo de pruebas {eco.testMode ? 'activado' : 'desactivado'}</b>
-            {eco.testMode
-              ? 'Nada de lo que juegues ahora cuenta para la progresión real.'
-              : 'Progresión real: partidas, niveles, oro y compras cuentan.'}
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={eco.testMode}
-            className={styles.devSwitch}
-            onClick={() => setTestMode(!eco.testMode)}
-            disabled={!!session}
-          >
-            {eco.testMode ? 'Desactivar' : 'Activar'}
-          </button>
-        </div>
-      )}
       <section className={styles.card}>
+        <div className={styles.hero}>
+          <div className={styles.heroBeast}>
+            <BeastScene form={beast.stage} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} fit={0.92} ground={0.86} />
+          </div>
+          <div className={styles.heroText}>
+            <b>{FORM_NAMES[beast.stage]}</b>
+            <span className={styles.energy} aria-label={`Energía: ${eco.testMode ? 'infinita' : `${eco.energy} de ${ENERGY_MAX}`}`}>
+              {Array.from({ length: ENERGY_MAX }, (_, i) => (
+                <i key={i} data-on={eco.testMode || i < eco.energy}>
+                  <EnergyIcon size={22} />
+                </i>
+              ))}
+            </span>
+            <small>
+              {eco.testMode
+                ? 'Modo desarrollador: energía infinita.'
+                : eco.energy > 0
+                  ? `Cada partida gasta 1 de energía. Cada hábito cumplido recarga 1 (máx. ${ENERGY_MAX}).`
+                  : 'Sin energía: cumple un hábito para recargar.'}
+            </small>
+          </div>
+        </div>
         {open && !eco.testMode ? (
           <>
             <p className={styles.stage}>Partida en curso</p>
@@ -343,11 +333,7 @@ export function PlayPage() {
                   Próximo jefe
                 </button>
               </div>
-            ) : (
-              <p className={styles.attempts}>
-                <Swords /> {eco.available === 1 ? '1 intento' : `${gold(eco.available)} intentos`}
-              </p>
-            )}
+            ) : null}
             <div className={styles.modes} role="group" aria-label="Modificadores">
               {MODS.map((m) => {
                 const unlocked = eco.unlocks[m.id];
@@ -382,7 +368,7 @@ export function PlayPage() {
               </Button>
             )}
             <Button variant="primary" icon={<Swords />} className={styles.play} onClick={play} disabled={eco.available <= 0 || !!session}>
-              {session ? 'Cargando…' : 'Jugar'}
+              {session ? 'Cargando…' : eco.testMode ? 'Jugar' : `Jugar · gasta 1`}
             </Button>
           </>
         )}
@@ -393,35 +379,12 @@ export function PlayPage() {
               <dd>{clock(eco.bestTime)}</dd>
             </div>
             <div>
-              <dt>Oro ganado</dt>
-              <dd>{gold(eco.totalGoldEarned)}</dd>
+              <dt>Partidas</dt>
+              <dd>{gold(eco.runs.length)}</dd>
             </div>
           </dl>
         )}
       </section>
-
-      {goal && (
-        <div className={styles.goal}>
-          <div className={styles.goalHead}>
-            <span>
-              Próximo objetivo: <b>{goal.name}</b>
-            </span>
-            <span className={styles.goalPrice}>
-              <CoinIcon size={12} /> {gold(eco.gold)} / {gold(goal.price)}
-            </span>
-          </div>
-          <div className={styles.goalBar} aria-hidden="true">
-            <span style={{ width: `${Math.min(100, (eco.gold / goal.price) * 100)}%` }} />
-          </div>
-          <p className={styles.goalText}>
-            {eco.gold >= goal.price
-              ? '¡Ya puedes desbloquearlo!'
-              : goal.runs !== null
-                ? `Al ritmo de tus últimas partidas, te faltan unos ${goal.runs.toLocaleString('es-ES')} ${goal.runs === 1 ? 'intento' : 'intentos'}.`
-                : 'Cada intento te acerca un poco más.'}
-          </p>
-        </div>
-      )}
 
       {comeback && !open && (
         <div className={styles.comeback} role="status">
@@ -435,7 +398,18 @@ export function PlayPage() {
       )}
 
       <section className={styles.section}>
-        <h2 className={styles.heading}>Personaje</h2>
+        <h2 className={styles.heading}>Fuerza de la bestia</h2>
+        <BeastPower />
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.heading}>
+          Personaje{' '}
+          <span className={styles.goldBalance}>
+            <CoinIcon size={14} /> {gold(eco.gold)}
+          </span>
+        </h2>
+        <p className={styles.stageNote}>De momento juegas con un personaje; pronto será tu bestia quien entre en la partida.</p>
         <div className={styles.grid}>
           {CHARACTERS.map((c) => {
             const unlocked = isUnlocked(eco, `character:${c.id}`);

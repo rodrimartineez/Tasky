@@ -120,15 +120,15 @@ function HabitForm({ habit, currentTarget, onDone }: { habit?: Habit; currentTar
           : `Es lo máximo que puedes hacerlo ${period === 'daily' ? 'al día' : 'a la semana'}: empiezas con ${validTarget ? formatAmount(targetValue) : '…'} disponibles y cada registro resta. Se cumple si no te pasas del límite.`}{' '}
         {!build && period === 'daily' ? (
           <>
-            Si al cerrar el día (00:00) no te has pasado, recibes <strong>1 punto y 1 intento</strong>; si te pasas, nada.
+            Si al cerrar el día (00:00) no te has pasado, recibes <strong>1 de energía y 1 de ADN</strong>; si te pasas, nada.
           </>
         ) : period === 'daily' ? (
           <>
-            Cumplirlo da <strong>1 punto y 1 intento</strong> al cerrar el día (00:00), y más puntos cuanto más larga sea la racha (2 a los 3 días, 3 a los 7…).
+            Cumplirlo da <strong>1 de energía y 1 de ADN</strong> en el momento, y cuenta para el reto diario de tu bestia.
           </>
         ) : (
           <>
-            Cada porción da <strong>1 intento al cerrar el día</strong>.
+            Cada porción da <strong>1 de energía y 1 de ADN</strong>.
           </>
         )}
         {habit && ' Un objetivo nuevo vale desde el periodo actual.'}

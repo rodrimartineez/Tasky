@@ -3,11 +3,11 @@ import { spriteDataUrl } from '../../game/sprites/atlas';
 import { toast } from '../../ui/components/Toaster';
 import { EconomyError } from '../core/economy';
 import { useEconomy, useHabits } from '../state/store';
-import { GemIcon } from './PointsBadge';
-import styles from './UpgradesPage.module.css';
+import { DnaIcon } from './PointsBadge';
+import styles from './BeastPower.module.css';
 
-/** Tienda de mejoras permanentes: se pagan con puntos de habilidad (1 por paso). Hasta el nivel 999. */
-export function UpgradesPage() {
+/** Fuerza de la bestia: mejoras para las partidas que se pagan con ADN (1 por hábito cumplido). */
+export function BeastPower() {
   const eco = useEconomy();
   const buy = useHabits((s) => s.buyUpgrade);
 
@@ -23,10 +23,10 @@ export function UpgradesPage() {
   return (
     <div className={styles.page}>
       <div className={styles.balance}>
-        <GemIcon size={40} />
+        <DnaIcon size={40} />
         <div>
-          <p className={styles.balanceValue}>{eco.points.toLocaleString('es-ES')}</p>
-          <p className={styles.balanceLabel}>puntos de habilidad (1 por paso)</p>
+          <p className={styles.balanceValue}>{Number.isFinite(eco.dna) ? eco.dna.toLocaleString('es-ES') : '∞'}</p>
+          <p className={styles.balanceLabel}>de ADN: cada hábito cumplido da 1. Gástalo en hacer más fuerte a tu bestia.</p>
         </div>
       </div>
       <ul className={styles.grid}>
@@ -34,7 +34,7 @@ export function UpgradesPage() {
           const level = eco.upgrades[u.id] ?? 0;
           const maxed = level >= u.maxLevel;
           const cost = u.cost(level + 1);
-          const affordable = !maxed && cost <= eco.points;
+          const affordable = !maxed && cost <= eco.dna;
           return (
             <li key={u.id} className={styles.item}>
               <img className={styles.icon} src={spriteDataUrl(u.icon)} alt="" draggable={false} />
@@ -50,13 +50,13 @@ export function UpgradesPage() {
                 className={styles.buy}
                 disabled={!affordable}
                 onClick={() => purchase(u.id)}
-                aria-label={maxed ? `${u.name} al máximo` : `Mejorar ${u.name} por ${cost} puntos`}
+                aria-label={maxed ? `${u.name} al máximo` : `Mejorar ${u.name} por ${cost} de ADN`}
               >
                 {maxed ? (
                   'Máx.'
                 ) : (
                   <>
-                    <GemIcon size={12} /> {cost.toLocaleString('es-ES')}
+                    <DnaIcon size={12} /> {cost.toLocaleString('es-ES')}
                   </>
                 )}
               </button>
