@@ -17,6 +17,7 @@ import { useHabits } from '../state/store';
 import { Button } from '../../ui/components/Button';
 import { Fab } from '../../ui/components/Fab';
 import { useMediaQuery } from '../../ui/components/useMediaQuery';
+import { BeastMini } from './BeastMini';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
 import { SwordIcon } from './icons';
@@ -50,6 +51,8 @@ export function HabitsHome() {
           </Button>
         )}
       </div>
+
+      <BeastMini />
 
       {activeViews.length === 0 ? (
         <div className={styles.empty}>

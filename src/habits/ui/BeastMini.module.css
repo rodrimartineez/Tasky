@@ -1,0 +1,53 @@
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: var(--space-5);
+  padding: 8px 16px 8px 8px;
+  background: var(--hb-surface-1);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--hb-pixel-edge);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card:hover {
+  box-shadow:
+    var(--hb-pixel-edge),
+    0 0 0 2px var(--hb-gold);
+}
+
+.scene {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+}
+
+.text b {
+  font-family: var(--hb-pixel-font);
+  font-size: 18px;
+  color: var(--hb-gold);
+}
+
+.text span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text span svg {
+  width: 16px;
+  height: 16px;
+  color: var(--hb-gold);
+}
+
+.text small {
+  color: var(--text-muted);
+}

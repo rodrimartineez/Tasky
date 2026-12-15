@@ -31,8 +31,8 @@ export interface GameRelease {
  * publicar se pasa a la 1, que empieza de cero.
  */
 export const GAME_BUILD = {
-  // Activado para probar los efectos nuevos. La temporada sigue en 0 (cambiarla empezaría la progresión de cero).
-  devTools: false,
+  // Rama la-bestia: modo desarrollador activado (todo visible y sin requisitos). Poner false antes de publicar.
+  devTools: true,
   season: 0,
   startsOn: null as LocalDate | null,
 } as const;

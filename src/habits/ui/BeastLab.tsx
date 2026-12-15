@@ -10,7 +10,9 @@ export function BeastLab() {
   const [aura, setAura] = useState(0);
   return (
     <div style={{ display: 'grid', gap: 12, justifyItems: 'center', padding: 16 }}>
-      <BeastScene form={form} res={res} progress={progress} aura={aura} />
+      <div style={{ width: '100%', maxWidth: 560, aspectRatio: '1', borderRadius: 16, overflow: 'hidden' }}>
+        <BeastScene form={form} res={res} progress={progress} aura={aura} fit={0.9} ground={0.84} />
+      </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {(Object.keys(FORMS) as FormId[]).map((f) => (
           <button key={f} type="button" onClick={() => setForm(f)} aria-pressed={form === f}>

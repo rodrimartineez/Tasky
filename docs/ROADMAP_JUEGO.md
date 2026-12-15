@@ -39,13 +39,20 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
 - **Criterio para seguir**: que al usuario le encante. Si no, se itera aquí antes de tocar nada más.
 
-## Fase 2 · Pantalla de la bestia, racha y evolución ← en curso
-- Hecho: `src/habits/core/beast.ts` (con tests) deduce todo del historial, sin datos nuevos: reto diario = 60 % de los
-  hábitos diarios de ese día (los semanales no cuentan), racha, leña (1 cada 7 días, máx. 2), crecimiento con
-  peldaños (huevo 0 · cría 3 · Ascuín 7 · Dracoígneo 30 · aura 45/100/200/365) y retroceso de un peldaño al fallar
-  sin leña, con recuperación al doble de ritmo. Pestaña Bestia con la mascota real, racha, leña, reto de hoy,
-  siguiente evolución, últimos 14 días y aviso de evolución o retroceso. Laboratorio en `/habits/bestia-lab`.
-- Falta: elegir el porcentaje del reto (ahora fijo al 60 %), mascota pequeña en Hoy, animación de evolución más vistosa.
+## Fase 2 · Pantalla de la bestia, racha y evolución ✔
+- `src/habits/core/beast.ts` (con tests) deduce todo del historial, sin datos nuevos: reto diario (parte elegible de
+  los hábitos diarios de ese día, 60 % por defecto; los semanales no cuentan), racha, leña (1 cada 7 días, máx. 2),
+  crecimiento con peldaños (huevo 0 · cría 3 · Ascuín 7 · Dracoígneo 30 · aura 45/100/200/365) y retroceso de un
+  peldaño al fallar sin leña, con recuperación al doble de ritmo.
+- Pestaña Bestia a pantalla completa, con la información flotando encima, animación de evolución (parpadeo entre
+  formas y destello) y aviso de retroceso. Mascota pequeña en Hoy. Laboratorio en `/habits/bestia-lab`.
+- Pendiente: guardar la exigencia del reto en el perfil (ahora se recuerda por dispositivo) cuando se añada la columna.
+
+## Modo desarrollador
+- `GAME_BUILD.devTools` (release.ts) está a `true` en la rama la-bestia: botón «Dev» en la cabecera de Hábitos.
+  Activado: todo desbloqueado y sin requisitos, y cada pantalla trae sus controles para simular la progresión (en
+  Bestia, crecimiento, evolucionar, retroceder y repetir la evolución). Cada fase nueva (mapa, energía…) debe añadir
+  los suyos. **Ponerlo a `false` antes de publicar.**
 
 ## Fase 3 · Energía, ADN y partes
 - Temporada nueva. Intentos → energía (máx. 3). ADN por hábito cumplido.

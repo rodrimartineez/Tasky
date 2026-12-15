@@ -5,7 +5,8 @@ import { addDays, dateInZone, deviceTimeZone } from './periods';
 
 /**
  * La mascota (docs/ROADMAP_JUEGO.md, fase 2). Todo se deduce del historial de hábitos, sin datos propios:
- * - Un día cuenta si se cumple el reto: al menos el 60 % de los hábitos diarios que existían ese día.
+ * - Un día cuenta si se cumple el reto: al menos una parte (60 % por defecto, elegible) de los hábitos diarios que
+ *   existían ese día.
  *   Los semanales no cuentan. Un día sin hábitos diarios es neutro (ni suma ni rompe).
  * - Racha: días seguidos cumpliendo el reto. Cada 7 días cumplidos se gana 1 leña (máx. 2); un día fallado con leña
  *   la gasta y la racha sigue.
@@ -60,7 +61,20 @@ export function stageOf(growth: number): BeastStage {
 
 export const auraOf = (growth: number) => Math.max(0, rungOf(growth) - 3);
 
-function dayOf(habits: Habit[], amounts: Amounts, timeZone: string, day: LocalDate): Omit<BeastDay, 'mark'> {
+/** Etapa, aura y avance hacia el siguiente peldaño para un crecimiento dado. */
+export function ladderOf(growth: number): Pick<BeastState, 'growth' | 'stage' | 'aura' | 'nextAt' | 'progress'> {
+  const r = rungOf(growth);
+  const nextAt = r < LADDER.length - 1 ? LADDER[r + 1] : null;
+  return {
+    growth,
+    stage: stageOf(growth),
+    aura: auraOf(growth),
+    nextAt,
+    progress: nextAt === null ? 1 : (growth - LADDER[r]) / (nextAt - LADDER[r]),
+  };
+}
+
+function dayOf(habits: Habit[], amounts: Amounts, timeZone: string, day: LocalDate, share: number): Omit<BeastDay, 'mark'> {
   let active = 0;
   let done = 0;
   for (const h of habits) {
@@ -69,10 +83,11 @@ function dayOf(habits: Habit[], amounts: Amounts, timeZone: string, day: LocalDa
     active++;
     if (isMet(h.kind, amountIn(amounts, h.id, day), targetFor(h, day))) done++;
   }
-  return { day, done, needed: active ? Math.max(1, Math.ceil(active * GOAL_SHARE)) : 0 };
+  return { day, done, needed: active ? Math.max(1, Math.ceil(active * share)) : 0 };
 }
 
-export function beastOf(data: HabitsData, today: LocalDate): BeastState {
+/** `share`: parte de los hábitos diarios que pide el reto (0–1). */
+export function beastOf(data: HabitsData, today: LocalDate, share = GOAL_SHARE): BeastState {
   const timeZone = data.profile?.timeZone ?? deviceTimeZone();
   const habits = data.habits.filter((h) => h.period === 'daily' && h.deletedAt === null);
   const amounts = amountsOf(data);
@@ -100,7 +115,7 @@ export function beastOf(data: HabitsData, today: LocalDate): BeastState {
     return min === null || d < min ? d : min;
   }, null);
   for (let day = start ?? today; day < today; day = addDays(day, 1)) {
-    const r = dayOf(habits, amounts, timeZone, day);
+    const r = dayOf(habits, amounts, timeZone, day, share);
     let mark: DayMark = 'none';
     if (r.needed > 0) {
       if (r.done >= r.needed) {
@@ -120,23 +135,17 @@ export function beastOf(data: HabitsData, today: LocalDate): BeastState {
   }
 
   // Hoy aún no ha terminado: si ya se cumple el reto cuenta; si no, queda pendiente (no rompe nada).
-  const t = dayOf(habits, amounts, timeZone, today);
+  const t = dayOf(habits, amounts, timeZone, today, share);
   const todayMet = t.needed > 0 && t.done >= t.needed;
   if (todayMet) meet();
   const todayDay: BeastDay = { ...t, mark: todayMet ? 'met' : t.needed > 0 ? 'pending' : 'none' };
 
-  const r = rungOf(growth);
-  const nextAt = r < LADDER.length - 1 ? LADDER[r + 1] : null;
   return {
     streak,
     best,
     wood,
     woodCharge,
-    growth,
-    stage: stageOf(growth),
-    aura: auraOf(growth),
-    nextAt,
-    progress: nextAt === null ? 1 : (growth - LADDER[r]) / (nextAt - LADDER[r]),
+    ...ladderOf(growth),
     today: todayDay,
     days: Array.from({ length: 14 }, (_, i) => {
       const day = addDays(today, i - 13);

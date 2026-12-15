@@ -1,92 +1,51 @@
+/* Pantalla completa: la escena llena todo el espacio bajo las pestañas y la información flota encima. */
 .page {
-  display: grid;
-  gap: 14px;
-  justify-items: center;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 16px;
-}
-
-.stage {
   position: relative;
-  width: 100%;
-  display: grid;
-  justify-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text);
 }
 
-.change {
+.scene {
   position: absolute;
   inset: 0;
+}
+
+.top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   display: grid;
-  place-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 16px;
-  background: radial-gradient(circle, rgba(251, 146, 60, 0.35), rgba(6, 5, 4, 0.82) 70%);
-  color: var(--text);
-  text-align: center;
-  cursor: pointer;
-  animation: reveal 0.6s ease-out;
-}
-
-.change[data-kind='down'] {
-  background: radial-gradient(circle, rgba(120, 120, 140, 0.3), rgba(6, 5, 4, 0.85) 70%);
-}
-
-.change strong {
-  font-family: var(--hb-pixel-font);
-  font-size: 30px;
-  color: var(--hb-gold);
-  text-shadow: 0 3px 0 var(--hb-ink);
-}
-
-.change small {
-  color: var(--text-faint);
-}
-
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: scale(1.08);
-  }
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  pointer-events: none;
 }
 
 .name {
   margin: 0;
   font-family: var(--hb-pixel-font);
-  font-size: 28px;
+  font-size: 26px;
   color: var(--hb-gold);
+  text-align: center;
   text-shadow: 0 3px 0 var(--hb-ink);
-}
-
-.stats,
-.goal,
-.next {
-  width: 100%;
-  background: var(--hb-surface-1);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--hb-pixel-edge);
-  padding: 12px 14px;
-}
-
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .streak {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--hb-gold);
+  pointer-events: auto;
 }
 
 .streak b {
   font-family: var(--hb-pixel-font);
-  font-size: 32px;
+  font-size: 30px;
+  text-shadow: 0 3px 0 var(--hb-ink);
 }
 
 .streak span {
@@ -96,7 +55,9 @@
 .wood {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px;
+  pointer-events: auto;
 }
 
 .wood span {
@@ -112,20 +73,47 @@
   color: var(--text-muted);
 }
 
-.goal p,
-.next p {
-  margin: 0 0 8px;
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  padding: 48px max(20px, calc(50% - 300px)) calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(6, 5, 4, 0.85) 40%);
 }
 
-.goal[data-met='true'] {
-  box-shadow:
-    var(--hb-pixel-edge),
-    0 0 0 2px var(--hb-gold);
+.bottom p {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.share select {
+  background: var(--hb-surface-2);
+  color: var(--text);
+  border: 1px solid var(--hb-border);
+  border-radius: 4px;
+  padding: 2px 4px;
 }
 
 .bar {
-  height: 10px;
-  background: var(--hb-surface-3);
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -137,12 +125,15 @@
   transition: width 0.4s;
 }
 
+.bar[data-met='true'] i {
+  background: var(--hb-gold);
+}
+
 .days {
   display: grid;
   grid-template-columns: repeat(14, 1fr);
   gap: 4px;
-  width: 100%;
-  margin: 0;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -150,10 +141,10 @@
 .days li {
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
+  height: 22px;
   border-radius: 3px;
   font-size: 11px;
-  background: var(--hb-surface-2);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text-faint);
 }
 
@@ -177,9 +168,98 @@
   outline-offset: -2px;
 }
 
-.legend {
-  margin: 0;
+.change {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: start center;
+  padding-top: 12vh;
+  gap: 6px;
+  border: 0;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.25), rgba(6, 5, 4, 0.7) 70%);
+  color: var(--text);
   text-align: center;
+  cursor: pointer;
+  animation: reveal 0.6s ease-out both;
+}
+
+/* Al evolucionar, el aviso espera a que termine la animación (EVOLVE_SECONDS en BeastScene). */
+.change[data-kind='up'] {
+  animation-delay: 3.4s;
+}
+
+.change[data-kind='down'] {
+  background: radial-gradient(circle, rgba(120, 120, 140, 0.3), rgba(6, 5, 4, 0.85) 70%);
+}
+
+.change strong {
+  font-family: var(--hb-pixel-font);
+  font-size: 34px;
+  color: var(--hb-gold);
+  text-shadow: 0 3px 0 var(--hb-ink);
+}
+
+.change small {
+  color: var(--text-faint);
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+.dev {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  display: grid;
+  gap: 8px;
+  max-width: 260px;
+  padding: 8px 10px;
   font-size: 13px;
-  color: var(--text-muted);
+  background: rgba(20, 18, 16, 0.85);
+  border: 1px dashed var(--hb-gold);
+  border-radius: 8px;
+}
+
+.dev summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hb-gold);
+  cursor: pointer;
+}
+
+.dev summary svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dev label {
+  display: grid;
+  gap: 4px;
+}
+
+.dev div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dev a {
+  color: var(--hb-gold);
+}
+
+@media (max-width: 520px) {
+  .top {
+    padding: 12px;
+  }
+  .name {
+    font-size: 20px;
+  }
+  .streak b {
+    font-size: 24px;
+  }
 }

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ChartColumn, Egg, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
+import { ChartColumn, Egg, FlaskConical, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
 import { TopBar } from '../../ui/app/TopBar';
 import { toast, Toaster } from '../../ui/components/Toaster';
 import { UPGRADES } from '../../game/content/upgrades';
+import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
 import { useHabitsSync } from '../state/sync';
 import { PointsBadge } from './PointsBadge';
@@ -55,6 +56,9 @@ export function HabitsLayout() {
   const saveError = useHabits((s) => s.saveError);
   const economy = useEconomy();
   const syncError = useHabitsSync((s) => s.error);
+  const setTestMode = useHabits((s) => s.setTestMode);
+  // La Bestia se ve a pantalla completa, sin márgenes.
+  const immersive = location.pathname === '/habits/bestia';
   usePointsNotice(status === 'ready', economy.totalPointsEarned, economy.points, economy.upgrades);
   // Hábitos vive fuera de AppLayout (sin useScrollMemory): cada pantalla nueva empieza arriba del todo.
   useLayoutEffect(() => {
@@ -62,13 +66,29 @@ export function HabitsLayout() {
   }, [location.pathname]);
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${immersive ? styles.immersive : ''}`}>
       <header className={styles.header}>
         <TopBar
           extra={
             <>
               <PointsBadge value={economy.points} />
               <PointsBadge value={economy.gold} currency="gold" />
+              {GAME_BUILD.devTools && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={economy.testMode}
+                  className={`${styles.dev} ${economy.testMode ? styles.devOn : ''}`}
+                  onClick={() => setTestMode(!economy.testMode)}
+                  title={
+                    economy.testMode
+                      ? 'Modo desarrollador: todo desbloqueado y sin requisitos. Las partidas no cuentan. Toca para desactivarlo.'
+                      : 'Modo desarrollador desactivado: progresión real. Toca para activarlo.'
+                  }
+                >
+                  <FlaskConical /> Dev
+                </button>
+              )}
             </>
           }
         />
@@ -104,6 +124,7 @@ export function HabitsLayout() {
           status === 'ready' && (
             <motion.div
               key={location.pathname}
+              className={styles.view}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}

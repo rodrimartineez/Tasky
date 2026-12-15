@@ -122,3 +122,44 @@
     font-size: 10px;
   }
 }
+
+/* Modo desarrollador (solo con GAME_BUILD.devTools). */
+.dev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-faint);
+  background: transparent;
+  border: 1px dashed var(--hb-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dev svg {
+  width: 14px;
+  height: 14px;
+}
+.devOn {
+  color: var(--hb-ink);
+  background: var(--hb-gold);
+  border-color: var(--hb-gold);
+}
+
+/* Pestaña Bestia: la escena llena todo el espacio bajo las pestañas. */
+.immersive {
+  height: 100dvh;
+}
+.immersive .main {
+  display: flex;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+}
+.immersive .view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
