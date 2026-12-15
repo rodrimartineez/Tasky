@@ -355,7 +355,7 @@ const heart = (pc: PixelCanvas, x: number, y: number) => {
   pc.dot(x + 0.5, y + 0.5, '#ffc2cf');
 };
 
-// ─── Rama Fuego: cría → Ascuín (7 días) → Brasador (30 días). Después, la racha solo hace crecer el aura. ───
+// ─── Rama Fuego: cría → Ascuín (7 días) → Dracoígneo (30 días). Después, la racha solo hace crecer el aura. ───
 // Siempre un zorro con una sola cola: el fuego nace de su cuerpo (orejas, cola, collar), no se le pega encima.
 
 const FIRE: Ramp = ['#6e1406', '#b52a0a', '#e8551a', '#ff8a2a', '#ffc04a', '#fff0a8'];
@@ -481,10 +481,10 @@ const fireFox =
 
     // aura: una gran llama detrás del zorro, del color de su nivel
     if (aura > 0) {
-      // tres lenguas que se funden en una sola silueta: dos laterales inclinadas y una central más alta
-      fire(31, 84, 15, 50, -0.3, 2.1, fireRamp, 0.5);
-      fire(65, 84, 15, 54, 0.3, 4.3, fireRamp, 0.5);
-      fire(48, 84, 20, 74, 0, 0.7, fireRamp, 0.5);
+      // tres lenguas que nacen detrás del cuerpo (su base queda tapada por el zorro) y se funden en una silueta
+      fire(42, 70, 12, 50, -0.5, 2.1, fireRamp, 0.55);
+      fire(54, 70, 12, 52, 0.5, 4.3, fireRamp, 0.55);
+      fire(48, 64, 15, 64, 0, 0.7, fireRamp, 0.55);
     }
 
     // cola: una sola; de pie, más alta y enroscada hacia arriba. Acaba en fuego.

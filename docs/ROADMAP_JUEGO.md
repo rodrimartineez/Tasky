@@ -10,11 +10,16 @@ Diseño de referencia: artefacto «Ciclo del juego: la Bestia». Resumen del cic
   retrocede una etapa (recuperarla cuesta la mitad de días).
 - **Pasos** → avanzan por un mapa; casillas más caras cuanto más lejos (2.000 → 12.000+ pasos). Zonas = escenarios actuales.
 - **Partidas** → el juego de supervivencia de siempre (armas, evoluciones, enemigos, jefes intactos) jugado con la
-  bestia. Sus partes son habilidades innatas. Dan **fragmentos** (mejoran partes) y **núcleos** de jefe (abren ramas).
+  bestia. Sus partes son habilidades innatas. Dan **fragmentos** (mejoran partes) y **huevos** de mascotas nuevas en los jefes de zona.
 - **Árbol** (decidido el 2026-12-15, más simple): huevo → cría (3) → joven (7) → forma final (30) y luego solo aura.
   Pocas evoluciones pero cada una se nota; la forma final cambia de postura y gana llamas, no colas ni alas.
   Los hábitos, además de energía, dan **fuerza** a la bestia (más poder en la partida), no solo aspecto.
-  Ramas: de momento solo Fuego (zorro: cría → Ascuín → Brasador).
+  Primera mascota hecha: zorro de fuego (cría → Ascuín → Dracoígneo).
+- **Mascotas por huevos** (decidido el 2026-12-15, sustituye a las ramas y los núcleos): cada mascota es una criatura
+  distinta con su cría, su joven y su forma final (zorro de fuego, Musgón, Umbrío, Cuarcín, Chispa…).
+  Al empezar eliges un huevo; los demás se encuentran en el mapa (zonas y jefes). La racha es una sola para todas,
+  pero cada mascota cuenta sus días desde que eclosiona: una recién encontrada empieza como huevo aunque lleves
+  100 días. Una mascota activa te acompaña en la pantalla y en las partidas.
 
 Se conserva: hábitos, historial, rachas, todo el motor de partidas. Desaparece: 30 personajes, niveles numerados,
 oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`release.ts`).
@@ -28,7 +33,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   (sombreado por rampas de color con luz fija, tramado, contorno selectivo). Permite animar por partes
   (respirar, parpadear, mover la cola, saltar) sin dibujar cada fotograma a mano.
 - Tamaños: 128 px en la pantalla de la bestia, 48 px en la partida (mismo dibujo, otra resolución).
-- Hecho: huevo, cría, Ascuín, Brasador y sus 4 colores de aura. Falta: las 7 partes en 3 tamaños →
+- Hecho: huevo, cría, Ascuín, Dracoígneo y sus 4 colores de aura. Falta: las 7 partes en 3 tamaños →
   animaciones de andar, atacar y evolucionar.
 - Se revisa en la pestaña Bestia (de momento, laboratorio). Interfaz ya con Hoy · Bestia · Mapa · Jugar · Progreso
   (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
@@ -51,12 +56,13 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fragmentos para mejorar partes. Fuera oro, niveles numerados y personajes; dificultad por zona. Reequilibrio con
   los estudios de `src/habits/balance/`.
 
-## Fase 5 · Mapa por pasos y núcleos
-- Mapa con coste por distancia, zonas = escenarios, jefes → núcleos, bruma profunda sin final.
+## Fase 5 · Mapa por pasos y huevos
+- Mapa con coste por distancia, zonas = escenarios, jefes → huevos de mascotas, bruma profunda sin final.
 - Fuera las mejoras permanentes por pasos.
 
-## Fase 6 · Resto de ramas
-- Bosque, Sombra, Cristal y Tormenta (joven y forma final, con su propia aura), si se mantienen las ramas.
+## Fase 6 · Resto de mascotas
+- Musgón (bosque), Umbrío (sombra), Cuarcín (cristal) y Chispa (tormenta): cría, joven y forma final con su aura.
+- Sus huevos repartidos por las zonas del mapa; pantalla para cambiar de mascota activa.
 
 ## Fase 7 · Pulido
 - Aviso nocturno (racha en peligro), logros, sonidos de evolución, ajustes finales.
