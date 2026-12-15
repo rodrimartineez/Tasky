@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Check } from 'lucide-react';
-import { ARCANA } from '../../game/content/arcana';
 import { achievementsOf, recordsOf, type GroupStats } from '../core/records';
 import { useEconomy, useHabits } from '../state/store';
 import styles from './RecordsPage.module.css';
@@ -88,7 +87,6 @@ export function RecordsPage() {
             {achievements
               .filter((a) => a.def.group === g.id)
               .map((a) => {
-                const card = ARCANA.find((c) => c.achievement === a.def.id);
                 return (
                   <li key={a.def.id} className={`${styles.achievement} ${a.done ? styles.done : ''}`}>
                     <span className={styles.badge} aria-hidden>
@@ -97,11 +95,6 @@ export function RecordsPage() {
                     <span className={styles.body}>
                       <b>{a.def.name}</b>
                       <small>{a.def.text}</small>
-                      {card && (
-                        <small className={styles.reward}>
-                          Recompensa: {card.dark ? 'arcana oscura' : 'arcana'} {card.name}
-                        </small>
-                      )}
                       {!a.done && (
                         <span className={styles.bar} aria-label={`${n(a.value)} de ${n(a.def.goal)}`}>
                           <span style={{ width: `${(a.value / a.def.goal) * 100}%` }} />

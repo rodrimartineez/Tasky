@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { FlaskConical, Pencil, Settings2 } from 'lucide-react';
 import { AURA_LEVELS } from '../../game/beast/forms';
 import { Button } from '../../ui/components/Button';
-import { auraOf, EGG_INFO, EGG_KINDS, LADDER, ladderOf, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark, type EggKind } from '../core/beast';
+import { auraOf, EGG_INFO, EGG_KINDS, LADDER, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark, type EggKind } from '../core/beast';
 import { addDays, mondayOf } from '../core/periods';
 import { GAME_BUILD } from '../core/release';
 import { useHabits } from '../state/store';
@@ -92,7 +92,7 @@ export function BeastPage() {
 /** Primera visita: elegir un huevo solo por su color (no se ve qué bestia sale). */
 function EggPicker({ onPreviewDone }: { onPreviewDone?: () => void }) {
   const setBeast = useHabits((s) => s.setBeast);
-  const [egg, setEgg] = useState<EggKind>('fire');
+  const [egg, setEgg] = useState<EggKind | null>(null);
   return (
     <div className={styles.picker}>
       <h1>Elige tu huevo</h1>
@@ -100,15 +100,14 @@ function EggPicker({ onPreviewDone }: { onPreviewDone?: () => void }) {
         Cada huevo guarda una bestia distinta, y no sabrás cuál hasta que eclosione. Cumple tu reto de hábitos{' '}
         <b>3 días seguidos</b> para que se abra.
       </p>
-      <div className={styles.eggs} role="radiogroup" aria-label="Huevos">
+      <div className={styles.eggs} role="radiogroup" aria-label="Huevos" data-picked={egg !== null}>
         {EGG_KINDS.map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={egg === k} onClick={() => setEgg(k)}>
-            <BeastScene form="egg" egg={k} fit={0.62} ground={0.8} />
-            <span>{EGG_INFO[k].label}</span>
+          <button key={k} type="button" role="radio" aria-checked={egg === k} aria-label={EGG_INFO[k].label} onClick={() => setEgg(k)}>
+            <BeastScene form="egg" egg={k} crop bare />
           </button>
         ))}
       </div>
-      <Button variant="primary" onClick={() => (onPreviewDone ? onPreviewDone() : setBeast({ egg }))}>
+      <Button variant="primary" disabled={egg === null && !onPreviewDone} onClick={() => (onPreviewDone ? onPreviewDone() : egg && setBeast({ egg }))}>
         {onPreviewDone ? 'Volver (vista previa)' : 'Elegir este huevo'}
       </Button>
     </div>
@@ -144,12 +143,11 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
   const today = useHabits((s) => s.today);
   const dev = useHabits((s) => GAME_BUILD.devTools && s.testMode);
   const setBeast = useHabits((s) => s.setBeast);
-  const { beast: real, choice, share } = useBeast();
+  const { beast: b, real, choice, share, sim } = useBeast();
+  const setSim = useHabits((s) => s.setDevGrowth);
   const [tuning, setTuning] = useState(false);
   const demo = useHabits((s) => s.demo);
   // Modo desarrollador: crecimiento simulado (null = el real).
-  const [sim, setSim] = useState<number | null>(null);
-  const b = dev && sim !== null ? { ...real, ...ladderOf(sim) } : real;
   // Evolución o retroceso desde la última visita (la primera vez se toma lo actual como visto).
   const [change, setChange] = useState<Change | null>(() => {
     const seen = readSeen();

@@ -55,6 +55,8 @@ interface HabitsState {
   testUpgrades: Record<string, number>;
   /** Modo desarrollador: hábitos de demostración en memoria en lugar de los reales (nunca se guardan ni sincronizan). */
   demo: boolean;
+  /** Modo desarrollador: crecimiento simulado de la bestia (null = el real). Lo ven todas las pantallas. */
+  devGrowth: number | null;
 
   load(storage: HabitsStorage): Promise<void>;
   /** Comprueba si ha cambiado el día y cierra los periodos pendientes. */
@@ -68,6 +70,7 @@ interface HabitsState {
   setTestMode(on: boolean): void;
   /** Modo desarrollador: muestra hábitos de demostración con historial (los reales se guardan aparte, intactos). */
   setDemo(on: boolean): void;
+  setDevGrowth(growth: number | null): void;
   createHabit(input: HabitInput): string;
   updateHabit(id: string, patch: HabitPatch): void;
   archiveHabit(id: string, archived: boolean): void;
@@ -185,6 +188,8 @@ export const useHabits = create<HabitsState>()((set, get) => {
     testMode: readTestMode(),
     testUpgrades: readTestMode() ? readTestUpgrades() : {},
     demo: false,
+    devGrowth: null,
+    setDevGrowth: (devGrowth) => set({ devGrowth }),
 
     async load(s) {
       storage = s;

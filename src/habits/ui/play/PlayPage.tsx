@@ -15,7 +15,6 @@ import { EconomyError, ENERGY_MAX, isUnlocked, MILESTONES } from '../../core/eco
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
 import { comebackFor } from '../../core/comeback';
-import { ACHIEVEMENTS, achieved, recordsOf } from '../../core/records';
 import { releaseFor } from '../../core/release';
 import { BeastPower } from '../BeastPower';
 import { BeastScene, FORM_NAMES } from '../BeastScene';
@@ -109,8 +108,6 @@ export function PlayPage() {
       }
       return next;
     });
-  // Logros conseguidos: desbloquean las cartas de arcana.
-  const earned = useMemo(() => achieved(recordsOf(eco, data)), [eco, data]);
 
   const open = eco.openRun;
   // Copia guardada de la partida en curso (solo si es de esa partida).
@@ -141,7 +138,7 @@ export function PlayPage() {
   // Lo elegido en el modo de pruebas puede estar bloqueado en producción: entonces se usa lo inicial.
   const character = profile && isUnlocked(eco, `character:${profile.character}`) ? profile.character : 'wanderer';
   // Cartas de arcana y arcana oscura: cada una se desbloquea con su logro de hábitos (no se compran).
-  const cardOwned = (def: (typeof ARCANA)[number]) => eco.testMode || earned.has(def.achievement);
+  const cardOwned = (def: (typeof ARCANA)[number]) => eco.testMode || beast.best >= def.streak;
   const cardsOwned = ARCANA.filter(cardOwned).length;
   // Lo elegido puede haber dejado de estar disponible (al salir del modo de pruebas): entonces, nada.
   const arcana = extras.arcana.filter((id) => ARCANA.some((a) => a.id === id && cardOwned(a))).slice(0, MAX_ARCANA);
@@ -208,7 +205,7 @@ export function PlayPage() {
       <section className={styles.card}>
         <div className={styles.hero}>
           <div className={styles.heroBeast}>
-            <BeastScene egg={choice?.egg} form={beast.stage} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} fit={0.92} ground={0.9} />
+            <BeastScene egg={choice?.egg} form={beast.stage} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} crop />
           </div>
           <div className={styles.heroText}>
             <b>{choice?.name ?? 'Sin bestia'}</b>
@@ -380,7 +377,7 @@ export function PlayPage() {
           icon: a.icon,
           text: a.text,
           owned: cardOwned(a),
-          achievement: ACHIEVEMENTS.find((x) => x.id === a.achievement)?.name ?? '',
+          streak: a.streak,
         }))}
         onClose={() => setPickingCards(false)}
         onConfirm={(ids) => {

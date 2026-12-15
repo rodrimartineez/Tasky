@@ -13,7 +13,8 @@ export interface PickableCard {
   text: string;
   owned: boolean;
   /** Nombre del logro de hábitos que la desbloquea. */
-  achievement: string;
+  /** Mejor racha de la bestia que la desbloquea. */
+  streak: number;
 }
 
 interface Props {
@@ -78,7 +79,7 @@ export function CardPickerDialog({ open, cards, max, initial, onConfirm, onClose
           <span className={styles.text}>{info.text}</span>
           {!info.owned && (
             <span className={styles.lock}>
-              <Lock size={12} /> Se desbloquea con el logro «{info.achievement}»
+              <Lock size={12} /> Se desbloquea cuando tu bestia llegue a {info.streak} días de racha
             </span>
           )}
         </div>

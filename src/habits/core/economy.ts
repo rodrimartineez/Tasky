@@ -4,10 +4,9 @@ import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import type { RunMods } from '../../game/sim/types';
-import { beastChoiceOf } from './beast';
+import { beastChoiceOf, beastOf } from './beast';
 import { amountIn, amountsOf, isMet, targetFor } from './habits';
 import { addDays, periodEnd, periodKey } from './periods';
-import { achieved, recordsOf } from './records';
 import type { HabitsData, LedgerEntry } from './model';
 import { dateInZone } from './periods';
 import { GAME_RELEASE, type GameRelease } from './release';
@@ -423,7 +422,7 @@ export function startRun(
   /** Ayuda de vuelta aplicada (0 = ninguna), para el historial. */
   comeback = 0,
   release: GameRelease = GAME_RELEASE,
-  /** Arcanas y arcanas oscuras elegidas para esta partida (hasta dos, cada una desbloqueada por su logro). */
+  /** Arcanas y arcanas oscuras elegidas para esta partida (hasta dos, cada una desbloqueada por la racha). */
   arcana: string[] = [],
 ): { data: HabitsData; attempt: number; level: number } {
   // Las partidas de prueba no se guardan: no pasan por aquí.
@@ -435,9 +434,10 @@ export function startRun(
   if (!isUnlocked(eco, `character:${character}`) || !isUnlocked(eco, `stage:${stage}`))
     throw new EconomyError('Ese contenido aún está bloqueado.');
   if (arcana.length > MAX_ARCANA || new Set(arcana).size !== arcana.length) throw new EconomyError(`Como mucho ${MAX_ARCANA} cartas distintas por partida.`);
-  const earned = achieved(recordsOf(eco, data));
-  if (arcana.some((id) => !ARCANA_BY_ID.has(id) || !earned.has(ARCANA_BY_ID.get(id)!.achievement)))
-    throw new EconomyError('Esa carta aún está bloqueada: se desbloquea con su logro de hábitos.');
+  const choice = beastChoiceOf(data, release);
+  const best = choice ? beastOf(data, today, choice.share, choice.since).best : 0;
+  if (arcana.some((id) => !ARCANA_BY_ID.has(id) || best < ARCANA_BY_ID.get(id)!.streak))
+    throw new EconomyError('Esa carta aún está bloqueada: se desbloquea con la racha de tu bestia.');
   const attempt = eco.attemptsUsed + 1;
   const level = eco.nextLevel;
   const details: Record<string, string | number> = { character, stage, level };

@@ -72,6 +72,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Intentos → energía (máx. 3, cada partida gasta 1). Cada hábito cumplido da 1 de energía y 1 de ADN al momento.
 - La fuerza de la bestia (las mejoras de siempre) se paga con ADN y es por temporada; las compras antiguas con puntos
   ya no cuentan. Jugar y Progreso rehechos con la bestia, la energía, el ADN y los pasos.
+- Las cartas (arcanas) se desbloquean con la mejor racha de la bestia: 5, 10, 20, 30, 45, 70, 100 y 150 días.
 - Pendiente: las partes (3 tamaños, huecos por etapa) pasan a la fase 4, cuando la bestia entre en las partidas.
 
 ## Fase 4 · Partidas con la bestia

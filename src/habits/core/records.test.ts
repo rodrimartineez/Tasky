@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { setBeast } from './beast';
+import { createHabit, ensureProfile, logHabit } from './habits';
+import { addDays } from './periods';
 import { ARCANA } from '../../game/content/arcana';
 import { buildRunConfig } from '../../game/content/run';
 import { emptyHabitsData } from './data';
 import { economyOf, EconomyError, finishRun, priceOf, startRun } from './economy';
-import { ensureProfile } from './habits';
 import type { HabitsData, LedgerEntry } from './model';
 import { ACHIEVEMENTS, achieved, achievementsOf, recordsOf } from './records';
 import type { GameRelease } from './release';
@@ -82,10 +84,10 @@ describe('estadísticas y logros', () => {
 });
 
 describe('arcanas y arcanas oscuras', () => {
-  it('cada carta tiene su propio logro de hábitos, y los de juego no desbloquean cartas', () => {
-    const achievements = ARCANA.map((a) => a.achievement);
-    expect(new Set(achievements).size).toBe(ARCANA.length);
-    for (const id of achievements) expect(ACHIEVEMENTS.find((a) => a.id === id)?.group, id).toBe('habits');
+  it('cada carta se desbloquea con una racha distinta de la bestia, de menor a mayor', () => {
+    const streaks = ARCANA.map((a) => a.streak);
+    expect(new Set(streaks).size).toBe(ARCANA.length);
+    expect([...streaks].sort((a, b) => a - b)).toEqual(streaks);
   });
 
   it('se configuran en la partida (hasta dos) y no se compran', () => {
@@ -97,8 +99,12 @@ describe('arcanas y arcanas oscuras', () => {
     expect(config.arcana).toEqual(['chaos', 'tragic']);
   });
 
-  it('solo se pueden llevar si se ha cumplido su logro y quedan registradas en la partida', () => {
-    const d = withRewards(8); // racha de 8: logro «Racha de 7» (Noche sin estrellas)
+  it('solo se pueden llevar con la racha de la bestia y quedan registradas en la partida', () => {
+    // Huevo elegido hace 8 días y el hábito cumplido los 8: racha 8 (Noche sin estrellas pide 5, Vals 20).
+    const from = addDays(START, -8);
+    let d = setBeast(ensureProfile(emptyHabitsData(), 'Europe/Madrid', from), { egg: 'fire' }, `${from}T07:00:00.000Z`, PROD);
+    d = createHabit(d, { name: 'Leer', kind: 'build', period: 'daily', unit: 'min', step: 10, target: 10 }, 'h1', `${from}T07:00:00.000Z`, from);
+    for (let i = 0; i < 8; i++) d = logHabit(d, 'h1', 1, `l${i}`, `${addDays(from, i)}T10:00:00.000Z`, addDays(from, i));
     expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['waltz'])).toThrow(EconomyError);
     expect(() => startRun(d, 'wanderer', 'withered_woods', { infinite: false, mirror: false }, START, T(1), 0, PROD, ['chaos', 'chaos'])).toThrow(EconomyError);
     const e = play(d, 1, { gold: 10, time: 60, kills: 1, won: false, xpLevel: 1 }, ['chaos']);
