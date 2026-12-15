@@ -360,33 +360,58 @@ const heart = (pc: PixelCanvas, x: number, y: number) => {
 
 const FIRE: Ramp = ['#6e1406', '#b52a0a', '#e8551a', '#ff8a2a', '#ffc04a', '#fff0a8'];
 const BLUE_FIRE: Ramp = ['#0c1a5a', '#1a3cae', '#2f7ae8', '#5cb4ff', '#a8e0ff', '#f0fbff'];
-const WHITE_FIRE: Ramp = ['#7a4a0a', '#c08a1a', '#f0c040', '#ffe27a', '#fff4c0', '#ffffff'];
+const PURPLE_FIRE: Ramp = ['#2a0a4a', '#5a1a9a', '#8a3ad8', '#b46cff', '#dcb0ff', '#f8eeff'];
+const WHITE_FIRE: Ramp = ['#6a6a80', '#a8a8c0', '#d4d4e8', '#ececf8', '#f8f8ff', '#ffffff'];
 const EMBER_FUR: Ramp = ['#3e0f0a', '#7c1f12', '#b83216', '#e2541c', '#ff7d32', '#ffad62'];
 const GOLD_IRIS: Ramp = ['#5a2a02', '#a65a06', '#f0a020', '#ffe070'];
 
 type Fn = (c: CanvasRenderingContext2D) => void;
 
-/** Lengua de fuego que sale de (x, y) hacia el ángulo `ang` (0 = arriba). */
-const flame =
-  (x: number, y: number, len: number, w: number, ang: number, sway: number): Fn =>
+/**
+ * Aura de la forma final: una gran llama detrás del zorro que aparece con la racha y cambia de color
+ * (rojo → azul → morado → blanco). Sus propias llamas (orejas y cola) toman el mismo color.
+ */
+export const AURA_LEVELS = ['Sin aura', 'Fuego rojo', 'Fuego azul', 'Fuego morado', 'Fuego blanco'] as const;
+const AURA_FIRE = [FIRE, FIRE, BLUE_FIRE, PURPLE_FIRE, WHITE_FIRE];
+/** Color del resplandor de fondo por nivel de aura (lo pinta la pantalla, no el sprite). */
+export const AURA_GLOW = ['', '255,110,40', '80,160,255', '170,90,255', '235,235,255'] as const;
+
+/**
+ * Llama de una pieza con varias puntas que se mueven por separado, como un fuego de verdad. Sale de (x, y) hacia
+ * `ang` (0 = arriba) con ancho de base `w` y alto `h`.
+ */
+const blaze =
+  (x: number, y: number, w: number, h: number, ang: number, t: number, ph: number): Fn =>
   (c) => {
+    const f = (o: number, sp: number) => 1 + 0.16 * Math.sin(t * sp + ph + o) + 0.07 * Math.sin(t * sp * 2.6 + ph * 1.7 + o);
+    const sw = Math.sin(t * 4.2 + ph) * w * 0.35;
+    // puntos en el marco local: x a la derecha, y hacia arriba (negativo)
+    const P: Pt[] = [
+      [-w, 0],
+      [-w * 0.62 + sw * 0.4, -h * 0.55 * f(0, 7)],
+      [-w * 0.28 + sw * 0.5, -h * 0.36],
+      [sw, -h * f(1.7, 6)],
+      [w * 0.3 + sw * 0.5, -h * 0.4],
+      [w * 0.6 + sw * 0.4, -h * 0.66 * f(3.1, 8)],
+      [w, 0],
+    ];
     const [ux, uy, sx, sy] = [Math.sin(ang), -Math.cos(ang), Math.cos(ang), Math.sin(ang)];
-    const [blx, bly, brx, bry] = [x - sx * w, y - sy * w, x + sx * w, y + sy * w];
-    c.moveTo(blx, bly);
-    c.quadraticCurveTo(blx + ux * len * 0.6, bly + uy * len * 0.6, x + ux * len + sx * sway, y + uy * len + sy * sway);
-    c.quadraticCurveTo(brx + ux * len * 0.6, bry + uy * len * 0.6, brx, bry);
+    const g = ([a, b]: Pt): Pt => [x + sx * a - ux * b, y + sy * a - uy * b];
+    const q = (ctrl: Pt, to: Pt) => {
+      const [cx, cy] = g(ctrl);
+      const [tx, ty] = g(to);
+      c.quadraticCurveTo(cx, cy, tx, ty);
+    };
+    c.moveTo(...g(P[0]));
+    q([-w * 1.05, -h * 0.3], P[1]);
+    q([-w * 0.42, -h * 0.4], P[2]);
+    q([-w * 0.15, -h * 0.55], P[3]);
+    q([w * 0.18, -h * 0.55], P[4]);
+    q([w * 0.45, -h * 0.45], P[5]);
+    q([w * 1.05, -h * 0.32], P[6]);
     c.arc(x, y, w, ang, ang + Math.PI);
     c.closePath();
   };
-
-/**
- * Aura de la forma final, que crece con la racha (nivel 0–5): brasas, llamas a sus pies, corona de llamas,
- * fuego azul y fuego blanco. Cada nivel se nota sin cambiar al zorro.
- */
-export const AURA_LEVELS = ['Sin aura', 'Brasas', 'Llamas', 'Corona de fuego', 'Fuego azul', 'Fuego blanco'] as const;
-const AURA_FIRE = [FIRE, FIRE, FIRE, FIRE, BLUE_FIRE, WHITE_FIRE];
-/** Color del resplandor de fondo por nivel de aura (lo pinta la pantalla, no el sprite). */
-export const AURA_GLOW = ['', '255,140,60', '255,120,40', '255,150,40', '90,170,255', '255,240,190'] as const;
 
 interface FireStage {
   /** Escala respecto a la cría (desde el suelo). */
@@ -394,9 +419,9 @@ interface FireStage {
   fur: Ramp;
   /** Parte final de la cola (y de las orejas) que ya es fuego. */
   burn: number;
-  /** Collar de pelo largo alrededor del cuello, con las puntas encendidas. */
+  /** Collar de pelo largo alrededor del cuello. */
   ruff: boolean;
-  /** Postura erguida: más alto, pecho fuera, cabeza alta y la cola levantada detrás. */
+  /** Postura erguida: más alto, pecho fuera, cabeza alta y la cola levantada detrás. Lleva aura. */
   proud: boolean;
   /** 0 = ojos de cría, 1 = ojos rasgados de adulto. */
   fierce: number;
@@ -413,7 +438,7 @@ const fireFox =
   (pc, t, s) => {
     const { k } = st;
     const face = st.fur.slice(1);
-    const aura = st.proud ? Math.max(0, Math.min(5, Math.round(s.aura ?? 0))) : 0;
+    const aura = st.proud ? Math.max(0, Math.min(AURA_LEVELS.length - 1, Math.round(s.aura ?? 0))) : 0;
     const pk = s.poke ?? Infinity;
     const happy = pk < 1.3;
     // Al tocarlo, el fuego se aviva.
@@ -431,19 +456,13 @@ const fireFox =
     const Y = (y: number) => 86 - (86 - y) * k;
     const dot = (x: number, y: number, hex: string, w = 1, h = 1) => pc.dot(X(x), Y(y), hex, w * k, h * k);
     const line = (pts: Pt[], hex: string) => pc.line(pts.map(([x, y]) => [X(x), Y(y)] as const), hex);
-    const flick = (ph: number) => 1 + 0.14 * Math.sin(t * 9 + ph) + 0.08 * Math.sin(t * 23 + ph * 2.3);
-    const tongue = (x: number, y: number, len: number, w: number, ang: number, ph: number, ramp = FIRE) => {
-      const l = len * flick(ph) * flare;
-      pc.part(S(flame(x, y, l, w, ang + Math.sin(t * 5 + ph) * 0.12, Math.sin(t * 6 + ph) * w * 0.8)), ramp, {
-        cx: x,
-        cy: y,
-        r: l * 0.7,
-        lightX: 0,
-        lightY: 0,
-        noInnerLine: true,
-      });
+    /** Llama realista: silueta de varias puntas y, dentro, un núcleo más claro. */
+    const fire = (x: number, y: number, w: number, h: number, ang: number, ph: number, ramp: Ramp, glow = 0.75) => {
+      const hh = h * flare;
+      const opts = { cx: x + Math.sin(ang) * hh * 0.15, cy: y - Math.cos(ang) * hh * 0.15, r: hh * glow, lightX: 0, lightY: 0, noInnerLine: true };
+      pc.part(S(blaze(x, y, w, hh, ang, t, ph)), ramp, opts);
+      pc.part(S(blaze(x, y, w * 0.55, hh * 0.6, ang, t, ph + 1.3)), ramp.slice(3), { ...opts, r: hh * glow * 0.6 });
     };
-
     const breath = Math.sin(t * 2);
     const hp = happy ? pk : (t % 8) + 1;
     const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
@@ -460,20 +479,12 @@ const fireFox =
     const hy = 45 - rise * 1.3 + lift + breath * 0.6;
     const fireRamp = AURA_FIRE[aura];
 
-    // aura detrás de todo: llamas a los pies (2+), corona alrededor del cuerpo (3+)
-    if (aura >= 2) {
-      for (let i = 0; i < 7; i++) {
-        const x = 48 + (i - 3) * 7;
-        tongue(x, 86 - Math.abs(i - 3) * 0.6, 6 + (aura - 2) * 3 + (i % 2) * 3, 3, (i - 3) * 0.12, i * 1.9, fireRamp);
-      }
-    }
-    if (aura >= 3) {
-      const n = 9 + (aura - 3) * 2;
-      for (let i = 0; i < n; i++) {
-        const a = -1.35 + (2.7 * i) / (n - 1);
-        const len = 7 + (aura - 3) * 2.5 + (i % 2) * 3;
-        tongue(48 + Math.sin(a) * 29, 60 - Math.cos(a) * 30 + lift * 0.5, len, 2.6, a * 0.7, i * 1.3, fireRamp);
-      }
+    // aura: una gran llama detrás del zorro, del color de su nivel
+    if (aura > 0) {
+      // tres lenguas que se funden en una sola silueta: dos laterales inclinadas y una central más alta
+      fire(31, 84, 15, 50, -0.3, 2.1, fireRamp, 0.5);
+      fire(65, 84, 15, 54, 0.3, 4.3, fireRamp, 0.5);
+      fire(48, 84, 20, 74, 0, 0.7, fireRamp, 0.5);
     }
 
     // cola: una sola; de pie, más alta y enroscada hacia arriba. Acaba en fuego.
@@ -483,17 +494,7 @@ const fireFox =
     pc.part(S(bushyTail(...tl)), st.fur, { cx: (tl[0] + tl[4]) / 2, cy: 64, r: 16 });
     pc.part(S(bushyTail(...tl, 1 - st.burn, 1)), fireRamp, { cx: tl[4], cy: tl[5], r: 12, lightX: 0, lightY: 0, noInnerLine: true });
     const ang = Math.atan2(tl[4] - tl[2], -(tl[5] - tl[3]));
-    tongue(tl[4], tl[5] + 1, 7, 2.8, ang, 0, fireRamp);
-    tongue(tl[4] - Math.cos(ang) * 3, tl[5] + 5, 5, 1.8, ang - 0.5, 1, fireRamp);
-    tongue(tl[4] + Math.cos(ang) * 3, tl[5] + 5, 5, 1.8, ang + 0.5, 2, fireRamp);
-    // llamitas a lo largo del lomo de la cola (forma final)
-    if (st.proud)
-      for (const u of [0.55, 0.7]) {
-        const x = (1 - u) * (1 - u) * tl[0] + 2 * (1 - u) * u * tl[2] + u * u * tl[4];
-        const y = (1 - u) * (1 - u) * tl[1] + 2 * (1 - u) * u * tl[3] + u * u * tl[5];
-        tongue(x + 6, y, 4.5, 1.6, 0.9, u * 9, fireRamp);
-      }
-
+    fire(tl[4] - Math.sin(ang) * 3, tl[5] + Math.cos(ang) * 3, 4.2, 12, ang, 0, fireRamp);
     // muslos, cuerpo, pecho y patas (erguido: patas delanteras más largas)
     for (const d of [-1, 1]) pc.part(S(ellipse(48 + d * 11, 79 + lift, 7.5, 7)), st.fur, { cx: 48 + d * 11, cy: 78 + lift, r: 7.5 });
     pc.part(S(ellipse(48, by, 13.5, 14.5 + rise - land)), st.fur, { cx: 48, cy: by, r: 15, lightX: -0.3 });
@@ -510,15 +511,8 @@ const fireFox =
       for (const cx of [lx - 1.8, lx, lx + 1.8]) dot(cx, 84.4 + lift * 0.9, '#e8dccf', 0.7, 0.7);
     }
 
-    // collar de pelo largo, con las puntas que se encienden
-    if (st.ruff) {
-      const n = 9;
-      pc.part(S(furry(hx, hy + 13, 17, 6.5, 0.05, Math.PI - 0.05, n, 4)), st.fur, { cx: hx, cy: hy + 10, r: 17, lightX: -0.3 });
-      for (let i = 0; i < n; i += 2) {
-        const a = 0.05 + ((Math.PI - 0.1) * (i + 0.6)) / n;
-        tongue(hx + Math.cos(a) * 18.7, hy + 13 + Math.sin(a) * 7, 4 + st.fierce * 2, 1.4, Math.cos(a) * 0.9, i * 1.7, fireRamp);
-      }
-    }
+    // collar de pelo largo
+    if (st.ruff) pc.part(S(furry(hx, hy + 13, 17, 6.5, 0.05, Math.PI - 0.05, 9, 4)), st.fur, { cx: hx, cy: hy + 10, r: 17, lightX: -0.3 });
 
     // orejas: largas, y su punta ya es fuego
     const earH = 30 + st.fierce * 2;
@@ -545,7 +539,7 @@ const fireFox =
         lightY: 0,
         noInnerLine: true,
       });
-      tongue(tip[0], tip[1] + 1.5, 3 + st.fierce * 3, 1.3, d * 0.15, d * 3, fireRamp);
+      fire(tip[0], tip[1] + 2.5, 1.8, 5 + st.fierce * 3, d * 0.15, d * 3, fireRamp);
     }
 
     // cabeza: menos redonda y más afilada cuanto mayor

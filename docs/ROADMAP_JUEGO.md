@@ -5,8 +5,8 @@ Diseño de referencia: artefacto «Ciclo del juego: la Bestia». Resumen del cic
 - **Hábitos** → 1 de energía (para jugar, máximo 3) y 1 de ADN cada uno, sea del tipo que sea.
 - **ADN** → el jugador elige qué parte le crece a la bestia (garras, cuernos, alas, cola, caparazón, ojos rúnicos, cresta).
 - **Racha** (días seguidos cumpliendo el reto de N hábitos diarios elegido por el jugador; los semanales no cuentan) →
-  evoluciones a los 3, 7 y 30 días; después, la racha hace crecer el **aura** de la forma final (brasas → llamas →
-  corona de fuego → fuego azul → fuego blanco; por ejemplo a 45, 60, 100, 200 y 365 días). **Leña**: 1 cada 7 días (máx. 2), salva un día fallado. Fallar sin leña:
+  evoluciones a los 3, 7 y 30 días; después, la racha hace crecer el **aura** de la forma final (una gran
+  y luego una llama detrás que cambia de color: rojo → azul → morado → blanco; por ejemplo a 45, 100, 200 y 365 días). **Leña**: 1 cada 7 días (máx. 2), salva un día fallado. Fallar sin leña:
   retrocede una etapa (recuperarla cuesta la mitad de días).
 - **Pasos** → avanzan por un mapa; casillas más caras cuanto más lejos (2.000 → 12.000+ pasos). Zonas = escenarios actuales.
 - **Partidas** → el juego de supervivencia de siempre (armas, evoluciones, enemigos, jefes intactos) jugado con la
@@ -28,7 +28,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   (sombreado por rampas de color con luz fija, tramado, contorno selectivo). Permite animar por partes
   (respirar, parpadear, mover la cola, saltar) sin dibujar cada fotograma a mano.
 - Tamaños: 128 px en la pantalla de la bestia, 48 px en la partida (mismo dibujo, otra resolución).
-- Hecho: huevo, cría, Ascuín, Brasador y sus 5 niveles de aura. Falta: las 7 partes en 3 tamaños →
+- Hecho: huevo, cría, Ascuín, Brasador y sus 4 colores de aura. Falta: las 7 partes en 3 tamaños →
   animaciones de andar, atacar y evolucionar.
 - Se revisa en la pestaña Bestia (de momento, laboratorio). Interfaz ya con Hoy · Bestia · Mapa · Jugar · Progreso
   (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
