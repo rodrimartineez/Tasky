@@ -12,6 +12,7 @@ export function BeastLab() {
   const [res, setRes] = useState(128);
   const [progress, setProgress] = useState(0.2);
   const state = useRef({ form, res, progress });
+  const pokedAt = useRef(-Infinity);
   useEffect(() => {
     state.current = { form, res, progress };
   }, [form, res, progress]);
@@ -25,14 +26,14 @@ export function BeastLab() {
       const t = ms / 1000;
       const { form, res, progress } = state.current;
       const bg = ctx.createRadialGradient(W / 2, W * 0.55, 20, W / 2, W * 0.55, W * 0.75);
-      bg.addColorStop(0, '#2a2140');
-      bg.addColorStop(1, '#0b0912');
+      bg.addColorStop(0, '#2b1d14');
+      bg.addColorStop(1, '#0b0a09');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, W);
       for (const m of motes) {
         m.y -= m.s;
         if (m.y < 0) m.y = W;
-        ctx.fillStyle = `rgba(200,180,255,${0.25 + 0.25 * Math.sin(t * 2 + m.x)})`;
+        ctx.fillStyle = `rgba(255,180,120,${0.25 + 0.25 * Math.sin(t * 2 + m.x)})`;
         ctx.fillRect(m.x, m.y, 2, 2);
       }
       const scale = Math.floor(384 / res);
@@ -54,7 +55,7 @@ export function BeastLab() {
       let pc = pcs.get(res);
       if (!pc) pcs.set(res, (pc = new PixelCanvas(res)));
       pc.clear();
-      FORMS[form](pc, t, { progress });
+      FORMS[form](pc, t, { progress, poke: t - pokedAt.current });
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(pc.finish(), ox, oy, size, size);
       raf = requestAnimationFrame(draw);
@@ -65,7 +66,9 @@ export function BeastLab() {
 
   return (
     <div style={{ display: 'grid', gap: 12, justifyItems: 'center', padding: 16 }}>
-      <canvas ref={ref} width={W} height={W} style={{ width: '100%', maxWidth: W, borderRadius: 16 }} />
+      <canvas
+        ref={ref}
+        onPointerDown={() => (pokedAt.current = performance.now() / 1000)} width={W} height={W} style={{ width: '100%', maxWidth: W, borderRadius: 16, cursor: 'pointer', touchAction: 'manipulation' }} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {(Object.keys(FORMS) as FormId[]).map((f) => (
           <button key={f} type="button" onClick={() => setForm(f)} aria-pressed={form === f}>

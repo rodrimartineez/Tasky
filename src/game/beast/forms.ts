@@ -9,6 +9,8 @@ import { ellipse, PixelCanvas, tube, type Ramp } from './pixel';
 export interface FormState {
   /** 0–1: lo cerca que está de la siguiente etapa (grietas del huevo, brillo). */
   progress?: number;
+  /** Segundos desde el último toque en la pantalla (Infinity si no lo han tocado). */
+  poke?: number;
 }
 
 export type Form = (pc: PixelCanvas, t: number, s: FormState) => void;
@@ -27,10 +29,12 @@ const INSIDE: Ramp = ['#160806'];
 type Pt = readonly [number, number];
 /** Grietas en coordenadas relativas al centro del huevo, en el orden en que aparecen. */
 const CRACKS: { from: number; pts: Pt[] }[] = [
-  { from: 0.2, pts: [[5, -21], [3, -17], [6, -13], [2, -9], [5, -5], [2, -2]] },
-  { from: 0.4, pts: [[6, -13], [10, -11], [12, -7]] },
-  { from: 0.5, pts: [[-9, -18], [-6, -14], [-10, -10], [-7, -6], [-9, -3]] },
-  { from: 0.65, pts: [[-10, -10], [-14, -8]] },
+  { from: 0.15, pts: [[-17, 0], [-13, -2], [-11, 2], [-7, 0], [-5, 3]] },
+  { from: 0.3, pts: [[17, 6], [13, 4], [11, 8], [7, 6]] },
+  { from: 0.42, pts: [[-16, 10], [-12, 11], [-10, 15], [-6, 14]] },
+  { from: 0.52, pts: [[16, -8], [12, -6], [10, -10], [6, -8], [4, -4]] },
+  { from: 0.62, pts: [[-11, 2], [-9, 6], [-11, 9]] },
+  { from: 0.68, pts: [[11, 8], [9, 12], [11, 16]] },
 ];
 /** Línea por donde se abre la tapa al final (zigzag alrededor del huevo). */
 const RING: Pt[] = Array.from({ length: 13 }, (_, i) => [-19 + i * 3.2, -4 + (i % 2 ? -2.6 : 1.4)] as const);
@@ -39,7 +43,9 @@ export const egg: Form = (pc, t, s) => {
   const p = s.progress ?? 0;
   const b = beat(t);
   const shake = p > 0.5 && Math.sin(t * 0.9) > 0.55 ? Math.sin(t * 11) * 0.05 * p : 0;
-  const wob = Math.sin(t * 1.7) * 0.05 + shake;
+  const pk = s.poke ?? Infinity;
+  const tap = pk < 0.7 ? Math.sin(pk * 26) * 0.12 * (1 - pk / 0.7) : 0;
+  const wob = Math.sin(t * 1.7) * 0.05 + shake + tap;
   const cx = 48;
   const cy = 60 - b * 0.6;
   const rx = 17 + b * 0.5;
@@ -97,22 +103,39 @@ export const egg: Form = (pc, t, s) => {
     pc.part(ellipse(x, y, a, bb, wob + r), SPOT, { cx: x, cy: y, r: a, noInnerLine: true });
   }
   // Grietas que crecen con el progreso; cerca de abrirse, brillan por los bordes.
+  // Solo se pintan los puntos que caen dentro de la cáscara (las grietas nunca sobresalen).
+  const inside = ([x, y]: Pt) => (x / (rx - 1.5)) ** 2 + (y / (ry - 1.5)) ** 2 < 1;
+  const crack = (pts: readonly Pt[], frac: number, hex: string, dx = 0, lift = 0) => {
+    const segs = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
+    let left = segs.reduce((a, v) => a + v, 0) * frac;
+    for (let i = 0; i < segs.length && left > 0; i++) {
+      for (let d = 0; d <= Math.min(segs[i], left); d += 0.5) {
+        const u = d / segs[i];
+        const q: Pt = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u + dx, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u];
+        if (!inside(q)) continue;
+        const [x, y] = rot([q[0], q[1] - (q[1] < -3 ? lift : 0)]);
+        pc.dot(x, y, hex);
+      }
+      left -= segs[i];
+    }
+  };
   for (const c of CRACKS) {
     if (p <= c.from) continue;
     const frac = Math.min(1, (p - c.from) / 0.2);
-    const pts = c.pts.map(([x, y]) => rot([x, y - (open > 0 ? lid : 0)]));
-    if (p > 0.7) pc.line(pts.map(([x, y]) => [x + 0.7, y] as const), '#ffcf7a', frac);
-    pc.line(pts, CRACK, frac);
+    if (p > 0.7) crack(c.pts, frac, '#ffcf7a', 0.7, lid);
+    crack(c.pts, frac, CRACK, 0, lid);
   }
-  if (p > 0.75 && open === 0) pc.line(RING.map((q) => rot(q)), CRACK, Math.min(1, (p - 0.75) / 0.1));
+  if (p > 0.75 && open === 0) crack(RING, Math.min(1, (p - 0.75) / 0.1), CRACK);
   const [hx, hy] = rot([-8, -13 - lid]);
   pc.dot(hx, hy, '#ffffff', 2, 1);
   pc.dot(hx - 1, hy + 1, '#ffffff', 1, 2);
 };
 
 const FOX: Ramp = ['#4a1810', '#8c2c15', '#c9461b', '#ec6a24', '#ff9442', '#ffbd73'];
-const CREAM: Ramp = ['#9a7462', '#d2b49c', '#f1e0cf', '#fff8ef'];
+const CREAM: Ramp = ['#c9977a', '#e8c9ae', '#f7e9dc', '#fffaf3'];
 const SOCK: Ramp = ['#1c1016', '#36202a', '#55343a'];
+/** Cabeza: sin el tono más oscuro, para que ningún moflete quede como una mancha negra. */
+const FACE: Ramp = FOX.slice(1);
 const EAR_IN: Ramp = ['#3b1618', '#6b2c2a', '#93473c'];
 const EYE: Ramp = ['#140b10'];
 const IRIS: Ramp = ['#3a1606', '#7a3410', '#c0661c', '#f2a23a'];
@@ -151,28 +174,35 @@ const bushyTail =
       const u = u0 + ((u1 - u0) * i) / 28;
       const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1;
       const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1;
-      const r = Math.max(0.4, 3.5 + 6.5 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (u > 0.8 ? (1 - u) / 0.2 : 1));
+      const r = Math.max(0.3, 10 * Math.sin(Math.PI * (0.15 + 0.85 * u)) ** 0.85);
       c.moveTo(x + r, y);
       c.arc(x, y, r, 0, Math.PI * 2);
     }
   };
 
 /** Cría: zorrito sentado de frente. Respira, parpadea, mueve las orejas y la cola y a veces da un saltito. */
-export const cria: Form = (pc, t) => {
+export const cria: Form = (pc, t, s) => {
+  // Al tocarlo: salto alto, ojos felices, cola a toda velocidad y corazones.
+  const pk = s.poke ?? Infinity;
+  const happy = pk < 1.3;
   const breath = Math.sin(t * 2.2);
-  const hp = t % 5;
+  const hp = happy ? pk : (t % 7) + 1;
+  const hopH = happy ? 9 : 5;
   const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
   const land = hp > 0.45 && hp < 0.6 ? 1 - (hp - 0.45) / 0.15 : 0;
-  const lift = -hop * 6 + land * 1.2;
-  const blink = t % 3.9 < 0.12 || (t + 1.3) % 9 < 0.1;
-  const twitch = (t % 6.3 < 0.18 ? 1 : 0) * 3;
-  const sway = Math.sin(t * 1.9);
-  const tilt = Math.sin(t * 0.7) * 1.2;
+  const lift = -hop * hopH + land * 1.4;
+  const blink = !happy && (t % 3.9 < 0.12 || (t + 1.3) % 9 < 0.1);
+  const twitch = (t % 6.3 < 0.18 || (t + 2) % 11 < 0.12 ? 1 : 0) * 3;
+  const sway = happy ? Math.sin(pk * 22) * 1.6 : Math.sin(t * 1.9) + (t % 13 < 1.2 ? Math.sin(t * 14) * 0.8 : 0);
+  // Mira a un lado y a otro de vez en cuando e inclina la cabeza con curiosidad.
+  const lookPhase = t % 9;
+  const look = lookPhase > 4 && lookPhase < 5.2 ? -1.2 : lookPhase > 5.2 && lookPhase < 6.4 ? 1.2 : 0;
+  const tilt = Math.sin(t * 0.7) * 1.2 + look * 1.5;
 
   // cola (detrás): sale de la cadera derecha, se enrosca hacia arriba y acaba en punta blanca
   const tail = [55, 82 + lift, 86, 84 + lift, 80 + sway * 3, 46 + lift * 0.6] as const;
   pc.part(bushyTail(...tail), FOX, { cx: 74, cy: 66, r: 16 });
-  pc.part(bushyTail(...tail, 0.83, 1), CREAM, { cx: tail[4], cy: tail[5] + 6, r: 7, noInnerLine: true });
+  pc.part(bushyTail(...tail, 0.68, 1), CREAM, { cx: tail[4], cy: tail[5] + 6, r: 7, noInnerLine: true });
   for (const k of [0.35, 0.5, 0.62]) {
     const x = (1 - k) * (1 - k) * tail[0] + 2 * (1 - k) * k * tail[2] + k * k * tail[4];
     const y = (1 - k) * (1 - k) * tail[1] + 2 * (1 - k) * k * tail[3] + k * k * tail[5];
@@ -182,14 +212,12 @@ export const cria: Form = (pc, t) => {
   // patas traseras (muslos a los lados) y cuerpo con pelo
   const by = 71 + lift + breath * 0.3;
   for (const d of [-1, 1]) pc.part(ellipse(48 + d * 11, 80 + lift, 7, 6.5), FOX, { cx: 48 + d * 11, cy: 79 + lift, r: 7 });
-  pc.part(furry(48, by, 14, 13.5 - land, 0.15, Math.PI - 0.15, 7, 2.2), FOX, { cx: 48, cy: by, r: 15 });
+  pc.part(ellipse(48, by, 14, 13.5 - land), FOX, { cx: 48, cy: by, r: 15, lightX: -0.3 });
   pc.part(furry(48, by + 1, 7.5, 9.5 + breath * 0.3, 0.6, Math.PI - 0.6, 3, 2), CREAM, { cx: 48, cy: by - 2, r: 10, lightX: 0, noInnerLine: true });
-  pc.line([[39, by - 2], [41, by], [39, by + 2]], FOX[2]);
-  pc.line([[57, by - 2], [55, by], [57, by + 2]], FOX[1]);
 
   // patas delanteras: rectas, con calcetín oscuro y dedos
   for (const lx of [43, 53]) {
-    pc.part(tube(lx, by + 3, lx, by + 9, lx, 84 + lift * 0.9, 3.4, 3), FOX, { cx: lx, cy: by + 6, r: 5 });
+    pc.part(tube(lx, by + 1, lx, by + 8, lx, 84 + lift * 0.9, 4, 3), FOX, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
     pc.part(tube(lx, 79 + lift * 0.9, lx, 82 + lift * 0.9, lx, 84.5 + lift * 0.9, 3.2, 3.3), SOCK, { cx: lx, cy: 81, r: 4 });
     pc.dot(lx - 1, 85 + lift * 0.9, SOCK[0]);
     pc.dot(lx + 1, 85 + lift * 0.9, SOCK[0]);
@@ -198,8 +226,8 @@ export const cria: Form = (pc, t) => {
   // cabeza
   const hx = 48 + tilt * 0.4;
   const hy = 45 + lift + breath * 0.5;
-  pc.part(tri(hx - 17, hy - 6, hx - 19 - twitch * 0.3, hy - 29 + twitch, hx - 4, hy - 13), FOX, { cx: hx - 13, cy: hy - 16, r: 10 });
-  pc.part(tri(hx + 17, hy - 6, hx + 19, hy - 29, hx + 4, hy - 13), FOX, { cx: hx + 12, cy: hy - 16, r: 10, lightX: 0 });
+  pc.part(tri(hx - 17, hy - 6, hx - 19 - twitch * 0.3, hy - 29 + twitch, hx - 4, hy - 13), FACE, { cx: hx - 13, cy: hy - 16, r: 10 });
+  pc.part(tri(hx + 17, hy - 6, hx + 19, hy - 29, hx + 4, hy - 13), FACE, { cx: hx + 12, cy: hy - 16, r: 10, lightX: 0 });
   pc.part(tri(hx - 15, hy - 9, hx - 17 - twitch * 0.3, hy - 25 + twitch, hx - 8, hy - 13), EAR_IN, { cx: hx - 13, cy: hy - 15, r: 6, noInnerLine: true });
   pc.part(tri(hx + 15, hy - 9, hx + 17, hy - 25, hx + 8, hy - 13), EAR_IN, { cx: hx + 13, cy: hy - 15, r: 6, noInnerLine: true });
   pc.part(
@@ -216,7 +244,7 @@ export const cria: Form = (pc, t) => {
       }
     },
     // luz casi centrada para que la cara no quede con media cara en sombra
-    FOX,
+    FACE,
     { cx: hx, cy: hy, r: 22, lightX: -0.2, lightY: -0.55 },
   );
   pc.part(
@@ -234,13 +262,18 @@ export const cria: Form = (pc, t) => {
   // ojos grandes, a la misma altura y separados del hocico
   for (const ex of [hx - 8.5, hx + 8.5]) {
     const ey = hy - 1;
+    if (happy) {
+      pc.line([[ex - 3.5, ey + 1.5], [ex - 1.5, ey - 1.5], [ex, ey - 2], [ex + 1.5, ey - 1.5], [ex + 3.5, ey + 1.5]], EYE[0]);
+      continue;
+    }
     if (blink) {
       pc.part((c) => c.ellipse(ex, ey + 1.5, 4, 1, 0, 0, Math.PI), EYE, { cx: ex, cy: ey, r: 4, flat: true });
       continue;
     }
     pc.part(ellipse(ex, ey, 4.3, 5.2), EYE, { cx: ex, cy: ey, r: 5, flat: true });
-    pc.part(ellipse(ex, ey + 1.2, 3.2, 3.6), IRIS, { cx: ex, cy: ey + 3, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
-    pc.part(ellipse(ex, ey + 0.8, 1.8, 2.4), EYE, { cx: ex, cy: ey, r: 2, flat: true, noInnerLine: true });
+    const lx = ex + look;
+    pc.part(ellipse(lx, ey + 1.2, 3.2, 3.6), IRIS, { cx: lx, cy: ey + 3, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
+    pc.part(ellipse(lx, ey + 0.8, 1.8, 2.4), EYE, { cx: lx, cy: ey, r: 2, flat: true, noInnerLine: true });
     pc.dot(ex - 2.4, ey - 3, '#ffffff', 2, 2);
     pc.dot(ex + 1.5, ey + 2, '#ffffff', 1, 1);
   }
@@ -251,6 +284,19 @@ export const cria: Form = (pc, t) => {
   pc.dot(hx + 1, hy + 7, '#5a2a2a', 1.2, 1);
   pc.dot(hx - 15, hy + 4, '#ff8a8a', 3, 1.2);
   pc.dot(hx + 12, hy + 4, '#ff8a8a', 3, 1.2);
+  if (happy) {
+    for (const [i, x0] of [[0, hx - 20], [1, hx + 18]] as const) {
+      const u = Math.max(0, pk - i * 0.25);
+      if (u <= 0 || u > 1) continue;
+      heart(pc, x0 + Math.sin(u * 9) * 1.5, hy - 14 - u * 16);
+    }
+  }
+};
+
+/** Corazón de 5×4 píxeles de diseño. */
+const heart = (pc: PixelCanvas, x: number, y: number) => {
+  for (const [dx, dy, w] of [[0, 0, 2], [3, 0, 2], [-0.5, 1, 6], [0.5, 2, 4], [1.5, 3, 2]] as const) pc.dot(x + dx, y + dy, '#ff5e7e', w, 1);
+  pc.dot(x + 0.5, y + 0.5, '#ffc2cf');
 };
 
 export const FORMS = { egg, cria } as const;

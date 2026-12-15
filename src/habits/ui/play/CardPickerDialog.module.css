@@ -31,7 +31,7 @@
   background: var(--hb-surface-2, var(--hb-surface-1));
 }
 .on {
-  box-shadow: 0 0 0 2px var(--hb-gold), 0 0 12px rgba(246, 201, 69, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 2px var(--hb-gold), 0 0 12px rgba(251, 146, 60, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
   transform: translateY(-2px);
 }
 .locked .art {

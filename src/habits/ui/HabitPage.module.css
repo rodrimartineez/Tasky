@@ -234,7 +234,7 @@
   color: var(--hb-gold);
 }
 .day.met.open {
-  box-shadow: inset 0 0 0 2px var(--hb-gold), 0 0 10px rgba(246, 201, 69, 0.5);
+  box-shadow: inset 0 0 0 2px var(--hb-gold), 0 0 10px rgba(251, 146, 60, 0.5);
 }
 .day.today {
   animation: todayPulse 1.6s ease-in-out infinite;
@@ -311,7 +311,7 @@
   box-shadow: inset 0 -2px 0 var(--hb-build-deep), 0 0 6px rgba(94, 224, 138, 0.4);
 }
 .shielded {
-  background: #2a3a6a;
+  background: #3a2a1e;
   box-shadow: inset 0 0 0 2px #6bc5ff;
 }
 .missed {

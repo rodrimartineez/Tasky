@@ -9,7 +9,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
   padding: var(--space-4);
-  background: linear-gradient(180deg, #241c4d, var(--hb-surface-1));
+  background: linear-gradient(180deg, #231e1a, var(--hb-surface-1));
   border-radius: var(--radius);
   box-shadow: var(--hb-pixel-edge);
 }
@@ -25,7 +25,7 @@
   font-family: var(--hb-pixel-font);
   font-size: 26px;
   line-height: 1.1;
-  color: #d9ccff;
+  color: #fde2c8;
   text-shadow: 0 2px 0 var(--hb-ink);
 }
 .summary span {

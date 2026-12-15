@@ -7,7 +7,7 @@
   justify-content: safe center;
   /* Las monedas salen de lado sin crear barra horizontal; en pantallas bajas se sigue pudiendo desplazar. */
   overflow-x: hidden;
-  background: radial-gradient(circle at 50% 36%, rgba(90, 60, 10, 0.8), rgba(7, 6, 15, 0.92) 62%);
+  background: radial-gradient(circle at 50% 36%, rgba(90, 60, 10, 0.8), rgba(6, 5, 4, 0.92) 62%);
 }
 
 /* Contenido (cofre, efectos, mejoras y botón): es lo que se sacude; el fondo de la capa no se mueve. */
@@ -279,7 +279,7 @@
   height: 70px;
   border-radius: 50%;
   background: #fffbe8;
-  box-shadow: 0 0 80px 40px #ffd75e;
+  box-shadow: 0 0 80px 40px #fdba74;
   margin-top: -44px;
   animation: flash 0.7s ease-out 0.3s both;
   pointer-events: none;
@@ -416,11 +416,11 @@
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  background: #1d1938;
+  background: #1c1916;
   border-radius: 6px;
   box-shadow:
-    0 0 0 2px #07060f,
-    0 0 0 4px #4a3f80;
+    0 0 0 2px #060504,
+    0 0 0 4px #4d4036;
   animation: reward 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 .reward img {
@@ -433,16 +433,16 @@
   flex-direction: column;
 }
 .reward small {
-  color: #b8b0d8;
+  color: #c4bab0;
 }
 .evolution {
   box-shadow:
-    0 0 0 2px #07060f,
-    0 0 0 4px #f6c945,
-    0 0 22px 6px rgba(246, 201, 69, 0.6);
+    0 0 0 2px #060504,
+    0 0 0 4px #fb923c,
+    0 0 22px 6px rgba(251, 146, 60, 0.6);
 }
 .evolution b {
-  color: #f6c945;
+  color: #fb923c;
 }
 @keyframes reward {
   from {
@@ -461,9 +461,9 @@
   font-size: 30px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #ffd75e;
+  color: #fdba74;
   text-shadow:
-    0 3px 0 #07060f,
+    0 3px 0 #060504,
     0 0 16px rgba(255, 200, 60, 0.7);
   animation: reward 0.4s ease-out both;
 }

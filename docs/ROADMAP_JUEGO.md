@@ -27,7 +27,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Orden: huevo → cría → rama Fuego completa (joven, adulto, legendaria) → las 7 partes en 3 tamaños →
   animaciones de andar, atacar y evolucionar.
 - Se revisa en la pestaña Bestia (de momento, laboratorio). Interfaz ya con Hoy · Bestia · Mapa · Jugar · Progreso
-  (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Juego anterior guardado en la rama `juego-actual`.
+  (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
 - **Criterio para seguir**: que al usuario le encante. Si no, se itera aquí antes de tocar nada más.
 
 ## Fase 2 · Pantalla de la bestia, racha y evolución

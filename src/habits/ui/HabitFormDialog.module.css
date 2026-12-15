@@ -20,7 +20,7 @@
   color: var(--text-muted);
 }
 .hint strong {
-  color: #d9ccff;
+  color: #fde2c8;
 }
 
 @media (max-width: 480px) {

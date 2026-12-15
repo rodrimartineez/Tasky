@@ -18,17 +18,17 @@
 }
 
 :root[data-mode='habits'] {
-  --hb-bg: #0d0b1a;
+  --hb-bg: #0b0a09;
   /* Cabecera opaca (también es el theme-color mientras Hábitos está abierto: HabitsApp.tsx). */
-  --hb-header-bg: #0d0b1a;
-  --hb-surface-1: #151229;
-  --hb-surface-2: #1d1938;
-  --hb-surface-3: #282249;
-  --hb-border: #342c5e;
-  --hb-border-strong: #4a3f80;
-  --hb-ink: #07060f;
-  --hb-gold: #f6c945;
-  --hb-gold-deep: #c9901f;
+  --hb-header-bg: #0b0a09;
+  --hb-surface-1: #141210;
+  --hb-surface-2: #1c1916;
+  --hb-surface-3: #26221d;
+  --hb-border: #332c25;
+  --hb-border-strong: #4d4036;
+  --hb-ink: #060504;
+  --hb-gold: #fb923c;
+  --hb-gold-deep: #ea580c;
   --hb-build: #5ee08a;
   --hb-build-deep: #2c9a56;
   --hb-reduce: #ff8a5c;
@@ -45,14 +45,14 @@
   --surface-3: var(--hb-surface-3);
   --border: var(--hb-border);
   --border-strong: var(--hb-border-strong);
-  --text: #f1edff;
-  --text-muted: #b3abd6;
-  --text-faint: #8c84b3;
-  --orange-300: #ffe08a;
+  --text: #f5f0eb;
+  --text-muted: #b5aca3;
+  --text-faint: #8a8078;
+  --orange-300: #fdba74;
   --orange-400: var(--hb-gold);
-  --orange-500: #e8b030;
+  --orange-500: #f97316;
   --orange-600: var(--hb-gold-deep);
-  --orange-glow: rgba(246, 201, 69, 0.18);
+  --orange-glow: rgba(251, 146, 60, 0.18);
   --orange-gradient: linear-gradient(180deg, var(--hb-gold), var(--hb-gold-deep));
   /* Texto sobre el oro de los botones principales: oscuro, para mantener el contraste. */
   --on-primary: var(--hb-ink);
@@ -65,7 +65,7 @@
 
 :root[data-mode='habits'] body {
   background:
-    radial-gradient(1200px 500px at 50% -200px, rgba(157, 123, 255, 0.14), transparent 70%),
+    radial-gradient(1200px 500px at 50% -200px, rgba(249, 115, 22, 0.1), transparent 70%),
     var(--hb-bg);
   background-attachment: fixed;
 }

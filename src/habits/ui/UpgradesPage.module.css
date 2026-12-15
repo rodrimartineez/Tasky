@@ -9,7 +9,7 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-5);
-  background: linear-gradient(180deg, #241c4d, var(--hb-surface-1));
+  background: linear-gradient(180deg, #231e1a, var(--hb-surface-1));
   border-radius: var(--radius);
   box-shadow: var(--hb-pixel-edge);
 }
@@ -19,7 +19,7 @@
   font-size: 44px;
   font-weight: 700;
   line-height: 1;
-  color: #d9ccff;
+  color: #fde2c8;
   text-shadow: 0 3px 0 var(--hb-ink);
 }
 .balanceLabel {
@@ -89,7 +89,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: linear-gradient(180deg, #7d5cf0, #4b31b8);
-  color: #f1edff;
+  color: #f5f0eb;
   font-family: var(--hb-pixel-font);
   font-weight: 700;
   box-shadow: var(--hb-pixel-edge);
