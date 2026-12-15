@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FORMS, type FormId } from '../../game/beast/forms';
 import { PixelCanvas } from '../../game/beast/pixel';
 
-const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría' };
+const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría', joven: 'Ascuín', adulto: 'Brasador', legendaria: 'Dracoígneo' };
 const W = 480;
 
 /** Pestaña Bestia (fase 1: laboratorio para revisar formas y animaciones mientras se diseñan). */
