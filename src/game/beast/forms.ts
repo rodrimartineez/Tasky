@@ -367,6 +367,14 @@ const GOLD_IRIS: Ramp = ['#5a2a02', '#a65a06', '#f0a020', '#ffe070'];
 
 type Fn = (c: CanvasRenderingContext2D) => void;
 
+/** Rampa intermedia entre dos (por tono, del oscuro al claro), para transiciones de color suaves. */
+const blend = (a: Ramp, b: Ramp, u: number): Ramp =>
+  b.map((hex, i) => {
+    const ha = a[Math.round((i / (b.length - 1)) * (a.length - 1))];
+    const ch = (h: string, p: number) => parseInt(h.slice(p, p + 2), 16);
+    return '#' + [1, 3, 5].map((p) => Math.round(ch(ha, p) * (1 - u) + ch(hex, p) * u).toString(16).padStart(2, '0')).join('');
+  });
+
 /**
  * Aura de la forma final: una gran llama detrás del zorro que aparece con la racha y cambia de color
  * (rojo → azul → morado → blanco). Sus propias llamas (orejas y cola) toman el mismo color.
@@ -482,9 +490,9 @@ const fireFox =
     // aura: una gran llama detrás del zorro, del color de su nivel
     if (aura > 0) {
       // tres lenguas que nacen detrás del cuerpo (su base queda tapada por el zorro) y se funden en una silueta
-      fire(41, 70, 17, 44, -0.36, 2.1, fireRamp, 0.6);
-      fire(55, 70, 17, 46, 0.36, 4.3, fireRamp, 0.6);
-      fire(48, 66, 22, 60, 0, 0.7, fireRamp, 0.6);
+      fire(41, 62, 16, 44, -0.36, 2.1, fireRamp, 0.6);
+      fire(55, 62, 16, 46, 0.36, 4.3, fireRamp, 0.6);
+      fire(48, 60, 20, 56, 0, 0.7, fireRamp, 0.6);
     }
 
     // cola: una sola; de pie, más alta y enroscada hacia arriba. Acaba en fuego.
@@ -492,8 +500,10 @@ const fireFox =
       ? [55, 80 + lift, 90, 80 + lift, 78 + sway * 3, 34 + lift * 0.6]
       : [55, 82 + lift, 86, 84 + lift, 80 + sway * 3, 46 + lift * 0.6];
     pc.part(S(bushyTail(...tl)), st.fur, { cx: (tl[0] + tl[4]) / 2, cy: 64, r: 16 });
-    // punta de la cola blanca, como el hocico; de ella sale la llama (lo único que cambia de color)
-    pc.part(S(bushyTail(...tl, 0.8, 1)), CREAM, { cx: tl[4], cy: tl[5] + 4, r: 8, noInnerLine: true });
+    // punta de la cola blanca como el hocico, con una transición suave desde el pelaje; de ella sale la llama (lo único que cambia de color)
+    pc.part(S(bushyTail(...tl, 0.7, 1)), blend(st.fur, CREAM, 0.35), { cx: tl[4], cy: tl[5] + 4, r: 9, noInnerLine: true });
+    pc.part(S(bushyTail(...tl, 0.76, 1)), blend(st.fur, CREAM, 0.7), { cx: tl[4], cy: tl[5] + 4, r: 8.5, noInnerLine: true });
+    pc.part(S(bushyTail(...tl, 0.82, 1)), CREAM, { cx: tl[4], cy: tl[5] + 4, r: 8, noInnerLine: true });
     const ang = Math.atan2(tl[4] - tl[2], -(tl[5] - tl[3]));
     fire(tl[4] - Math.sin(ang) * 3, tl[5] + Math.cos(ang) * 3, 4.2, 12, ang, 0, fireRamp);
     // muslos, cuerpo, pecho y patas (erguido: patas delanteras más largas)
