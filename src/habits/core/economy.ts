@@ -1,10 +1,11 @@
 import type { LocalDate, Timestamp } from '../../core/model';
 import { ARCANA_BY_ID, MAX_ARCANA } from '../../game/content/arcana';
 import { CHARACTER_BY_ID } from '../../game/content/characters';
-import { STAGE_BY_ID, STAGES } from '../../game/content/stages';
+import { STAGE_BY_ID } from '../../game/content/stages';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import type { RunMods } from '../../game/sim/types';
 import { beastChoiceOf, beastOf } from './beast';
+import { mapOf } from './map';
 import { amountIn, amountsOf, isMet, targetFor } from './habits';
 import { addDays, periodEnd, periodKey } from './periods';
 import type { HabitsData, LedgerEntry } from './model';
@@ -14,7 +15,7 @@ import { GAME_RELEASE, type GameRelease } from './release';
 /**
  * Economía del juego: todo se calcula reproduciendo el ledger. Nunca se guarda un saldo.
  *
- * - Puntos de habilidad: 1 por cada paso registrado (asientos `steps`). Servirán para avanzar por el mapa (fase 5).
+ * - Pasos (asientos `steps`): mueven a la bestia por el mapa (`map.ts`).
  * - La Bestia (fase 3): cada hábito cumplido da 1 de energía (máx. ENERGY_MAX; cada partida gasta 1) y 1 de ADN, que
  *   se gasta en la fuerza de la bestia (las mejoras de `UPGRADES`, por temporada: `upgrade:s0:might:3`).
  * - Oro: lo dan las partidas y se gasta en personajes y escenarios.
@@ -401,16 +402,6 @@ export function unlock(data: HabitsData, key: string, today: LocalDate, now: Tim
 /** ¿Están disponibles esos modificadores? */
 export const modsUnlocked = (eco: Economy, mods: RunMods) => (!mods.infinite || eco.unlocks.infinite) && (!mods.mirror || eco.unlocks.mirror);
 
-/**
- * Escenario de una partida: uno al azar entre los desbloqueados (`roll` en [0, 1)). Los cinco tienen dificultades muy
- * distintas y, si se pudiera elegir, siempre se jugaría el más fácil; ahora se pueden ver, pero no elegir.
- */
-export function randomStage(eco: Economy, roll: number): string {
-  const owned = STAGES.filter((s) => isUnlocked(eco, `stage:${s.id}`));
-  if (owned.length === 0) return 'withered_woods';
-  return owned[Math.min(owned.length - 1, Math.floor(roll * owned.length))].id;
-}
-
 /** Empieza una partida en el nivel actual (gasta un intento). Devuelve su número de intento y su nivel. */
 export function startRun(
   data: HabitsData,
@@ -431,10 +422,10 @@ export function startRun(
   if (eco.openRun) throw new EconomyError('Ya hay una partida en curso.');
   if (eco.available <= 0) throw new EconomyError('No te queda energía: cumple hábitos para conseguir más.');
   if (!modsUnlocked(eco, mods)) throw new EconomyError('Ese modificador aún está bloqueado.');
-  if (!isUnlocked(eco, `character:${character}`) || !isUnlocked(eco, `stage:${stage}`))
-    throw new EconomyError('Ese contenido aún está bloqueado.');
-  if (arcana.length > MAX_ARCANA || new Set(arcana).size !== arcana.length) throw new EconomyError(`Como mucho ${MAX_ARCANA} cartas distintas por partida.`);
+  if (!isUnlocked(eco, `character:${character}`)) throw new EconomyError('Ese contenido aún está bloqueado.');
   const choice = beastChoiceOf(data, release);
+  if (stage !== mapOf(eco, data, choice).stage) throw new EconomyError('Las partidas se juegan en la zona del mapa donde está tu bestia.');
+  if (arcana.length > MAX_ARCANA || new Set(arcana).size !== arcana.length) throw new EconomyError(`Como mucho ${MAX_ARCANA} cartas distintas por partida.`);
   const best = choice ? beastOf(data, today, choice.share, choice.since).best : 0;
   if (arcana.some((id) => !ARCANA_BY_ID.has(id) || best < ARCANA_BY_ID.get(id)!.streak))
     throw new EconomyError('Esa carta aún está bloqueada: se desbloquea con la racha de tu bestia.');

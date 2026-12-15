@@ -81,9 +81,13 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fragmentos para mejorar partes. Fuera oro, niveles numerados y personajes; dificultad por zona. Reequilibrio con
   los estudios de `src/habits/balance/`.
 
-## Fase 5 · Mapa por pasos y huevos
-- Mapa con coste por distancia, zonas = escenarios, jefes → huevos de mascotas, bruma profunda sin final.
-- Fuera las mejoras permanentes por pasos.
+## Fase 5 · Mapa por pasos y huevos ✔ (hecha antes que la 4)
+- Los pasos desde que se elige el huevo mueven a la bestia (`core/map.ts`, calculado, sin guardar nada). 5 zonas
+  (los escenarios) de 6 casillas; cada casilla cuesta de 2.000 a 12.000 pasos y la bruma profunda, sin final, 500 más cada una.
+- La última casilla de cada zona es su jefe: los pasos se guardan hasta ganar una partida en esa zona. Las partidas se
+  juegan siempre en la zona de la bestia (ya no al azar). Los jefes de las 4 primeras zonas dan los otros 4 huevos
+  (se ven en el mapa; criarlos llega en la fase 6).
+- Pendiente con la fase 4: que el jefe de la partida sea el de la zona y su dificultad dependa de ella.
 
 ## Fase 6 · Resto de mascotas
 - Agua, electricidad, blanco y negro: cría, joven y forma final con su aura. Hasta entonces, todos los huevos

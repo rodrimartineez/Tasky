@@ -184,7 +184,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
         progress={b.stage === 'egg' ? b.progress : 0}
         evolution={change?.evolution ?? null}
         fit={0.75}
-        ground={0.6}
+        ground={0.7}
       />
 
       <header className={styles.top}>

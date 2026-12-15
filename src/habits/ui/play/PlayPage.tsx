@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { STAGE_BY_ID } from '../../../game/content/stages';
+import { mapOf } from '../../core/map';
 import { HeartHandshake, Lock, Play, Swords } from 'lucide-react';
 import { ARCANA, MAX_ARCANA } from '../../../game/content/arcana';
 import { CHARACTERS } from '../../../game/content/characters';
@@ -77,6 +79,8 @@ export function PlayPage() {
   const profile = data.profile;
   const testMode = useHabits((s) => s.testMode);
   const { beast, choice } = useBeast();
+  // Se juega en la zona del mapa donde está la bestia; ante su jefe, ganar lo vence.
+  const map = useMemo(() => mapOf(eco, data, choice), [eco, data, choice]);
   // Con el huevo sin abrir no se juega (el modo de pruebas sí puede).
   const hatched = choice !== null && beast.stage !== 'egg';
   const comeback = useMemo(() => comebackFor(data, today, eco.runs, releaseFor(testMode)), [data, today, eco.runs, testMode]);
@@ -263,7 +267,7 @@ export function PlayPage() {
             <p className={styles.stage}>
               {bossDef
                 ? `Fin del ciclo ${cycle} · Jefe: ${bossDef.name}`
-                : `Escenario al azar · Ciclo ${cycle}, nivel ${((level - 1) % CYCLE_LENGTH) + 1} de ${CYCLE_LENGTH}`}
+                : `${STAGE_BY_ID.get(map.stage)?.name}${map.atBoss ? ' · gana para vencer a su jefe' : ''} · Ciclo ${cycle}, nivel ${((level - 1) % CYCLE_LENGTH) + 1} de ${CYCLE_LENGTH}`}
             </p>
             <h1 className={styles.title}>Nivel {level}</h1>
             {eco.testMode ? (

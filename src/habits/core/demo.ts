@@ -52,5 +52,12 @@ export function demoHabitsData(today: LocalDate, days = 40): HabitsData {
     });
   }
   data = setBeast(data, { egg: 'fire' }, `${start}T07:00:00.000Z`);
+  // Pasos de cada día (como los del Atajo de iOS): mueven a la bestia por el mapa.
+  for (let i = 0; i < days; i++) {
+    const day = addDays(start, i);
+    const steps = 4_000 + Math.round(rand() * 8_000);
+    const at = `${day}T22:00:00.000Z`;
+    data = { ...data, ledger: [...data.ledger, { id: `steps:${day}:${steps}`, kind: 'steps', points: steps, gold: 0, habitId: null, period: day, details: null, createdAt: at, updatedAt: at, deletedAt: null }] };
+  }
   return evaluateRewards(data, today, `${today}T10:00:00.000Z`);
 }

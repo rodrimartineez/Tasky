@@ -19,7 +19,8 @@ import {
   type HabitInput,
   type HabitPatch,
 } from '../core/habits';
-import { setBeast, type EggKind } from '../core/beast';
+import { beastChoiceOf, setBeast, type EggKind } from '../core/beast';
+import { mapOf } from '../core/map';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
@@ -27,7 +28,6 @@ import {
   EconomyError,
   economyOf,
   finishRun,
-  randomStage,
   setLoadout,
   startRun,
   unlock,
@@ -90,7 +90,7 @@ interface HabitsState {
   /**
    * Gasta un intento y devuelve el número de intento, el nivel (0 si no se pudo) y la ayuda de vuelta.
    * En el modo de pruebas no gasta nada ni se registra, y se juega el nivel elegido (`testLevel`).
-   * El escenario se elige al azar entre los desbloqueados (`stage`): ya no se elige a mano.
+   * El escenario es el de la zona del mapa donde está la bestia (`stage`).
    */
   startRun(mods: RunMods, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
   /** Registra el resultado de una partida real (las de prueba no se registran). */
@@ -275,7 +275,8 @@ export const useHabits = create<HabitsState>()((set, get) => {
     setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
     startRun(mods, testLevel = 1, arcana = []) {
       const release = releaseFor(get().testMode);
-      const pick = (d: HabitsData) => randomStage(economyOf(d, todayIn(d), release), Math.random());
+      // Se juega en la zona del mapa donde está la bestia.
+      const pick = (d: HabitsData) => mapOf(economyOf(d, todayIn(d), release), d, beastChoiceOf(d, release)).stage;
       if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: pick(get().data) };
       let level = 0;
       let attempt = 0;

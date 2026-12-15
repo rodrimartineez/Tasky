@@ -3,7 +3,7 @@ import { CHARACTER_BY_ID } from '../../game/content/characters';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import { emptyHabitsData } from './data';
 import type { RunMods } from '../../game/sim/types';
-import { buyUpgrade, economyOf, EconomyError, ENERGY_MAX, finishRun, isUnlocked, randomStage, startRun, unlock } from './economy';
+import { buyUpgrade, economyOf, EconomyError, ENERGY_MAX, finishRun, isUnlocked, startRun, unlock } from './economy';
 import { createHabit, ensureProfile, evaluateRewards, logHabit } from './habits';
 import type { HabitsData, LedgerEntry } from './model';
 import { GAME_BUILD, GAME_RELEASE, releaseFor, type GameRelease } from './release';
@@ -331,15 +331,6 @@ describe('mejoras y desbloqueos', () => {
     expect(isUnlocked(eco, 'character:mirrorist')).toBe(false);
   });
 
-  it('el escenario de cada partida sale al azar entre los desbloqueados', () => {
-    let d = base();
-    const rolls = [0, 0.25, 0.5, 0.75, 0.99];
-    expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods']));
-    const run = startRun(d, 'wanderer', 'withered_woods', NONE, START, T(1), 0, PROD);
-    d = finishRun(run.data, 1, outcome(5000), T(2), PROD);
-    d = unlock(d, 'stage:gloom_bog', START, T(3), PROD);
-    expect(new Set(rolls.map((r) => randomStage(economyOf(d, START, PROD), r)))).toEqual(new Set(['withered_woods', 'gloom_bog']));
-  });
 });
 
 describe('modo de pruebas y temporadas', () => {

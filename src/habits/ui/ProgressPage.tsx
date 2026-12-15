@@ -23,7 +23,7 @@ const STRIP = { daily: 14, weekly: 8 };
 /**
  * Progreso (antes «Recompensas»): cómo van los hábitos. El resumen da lo ganado esta semana y este mes, el
  * cumplimiento de los últimos 30 días y cada hábito con su racha y sus últimos periodos (tocarlo abre su ficha con el
- * calendario y la evolución). «Pasos» guarda los pasos recibidos, día a día (moverán por el mapa).
+ * calendario y la evolución). «Pasos» guarda los pasos recibidos, día a día (mueven a la bestia por el mapa).
  */
 export function ProgressPage() {
   const [tab, setTab] = useState<Tab>('summary');
@@ -162,7 +162,7 @@ function HabitRow({ view, since }: { view: HabitView; since: string }) {
   );
 }
 
-/** Pasos recibidos de cada día (del Atajo de iOS). Servirán para avanzar por el mapa. */
+/** Pasos recibidos de cada día (del Atajo de iOS). Mueven a la bestia por el mapa. */
 function Movements() {
   const eco = useEconomy();
   const days = useMemo(() => [...eco.steps.entries()].sort((a, b) => b[0].localeCompare(a[0])), [eco.steps]);
@@ -174,7 +174,7 @@ function Movements() {
         <Footprints size={40} />
         <div>
           <p className={styles.balanceValue}>{totalSteps.toLocaleString('es-ES')}</p>
-          <p className={styles.balanceLabel}>pasos registrados · pronto te moverán por el mapa</p>
+          <p className={styles.balanceLabel}>pasos registrados · mueven a tu bestia por el mapa</p>
         </div>
       </div>
 
