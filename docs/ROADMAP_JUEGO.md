@@ -5,12 +5,16 @@ Diseño de referencia: artefacto «Ciclo del juego: la Bestia». Resumen del cic
 - **Hábitos** → 1 de energía (para jugar, máximo 3) y 1 de ADN cada uno, sea del tipo que sea.
 - **ADN** → el jugador elige qué parte le crece a la bestia (garras, cuernos, alas, cola, caparazón, ojos rúnicos, cresta).
 - **Racha** (días seguidos cumpliendo el reto de N hábitos diarios elegido por el jugador; los semanales no cuentan) →
-  evoluciones a los 3, 7, 30 y 100 días. **Leña**: 1 cada 7 días (máx. 2), salva un día fallado. Fallar sin leña:
+  evoluciones a los 3, 7 y 30 días; después, la racha hace crecer el **aura** de la forma final (brasas → llamas →
+  corona de fuego → fuego azul → fuego blanco; por ejemplo a 45, 60, 100, 200 y 365 días). **Leña**: 1 cada 7 días (máx. 2), salva un día fallado. Fallar sin leña:
   retrocede una etapa (recuperarla cuesta la mitad de días).
 - **Pasos** → avanzan por un mapa; casillas más caras cuanto más lejos (2.000 → 12.000+ pasos). Zonas = escenarios actuales.
 - **Partidas** → el juego de supervivencia de siempre (armas, evoluciones, enemigos, jefes intactos) jugado con la
   bestia. Sus partes son habilidades innatas. Dan **fragmentos** (mejoran partes) y **núcleos** de jefe (abren ramas).
-- **Árbol**: huevo → cría (3) → joven (7) → adulto (30) → legendaria (100); 5 ramas (bosque, fuego, sombra, cristal, tormenta).
+- **Árbol** (decidido el 2026-12-15, más simple): huevo → cría (3) → joven (7) → forma final (30) y luego solo aura.
+  Pocas evoluciones pero cada una se nota; la forma final cambia de postura y gana llamas, no colas ni alas.
+  Los hábitos, además de energía, dan **fuerza** a la bestia (más poder en la partida), no solo aspecto.
+  Ramas: de momento solo Fuego (zorro: cría → Ascuín → Brasador).
 
 Se conserva: hábitos, historial, rachas, todo el motor de partidas. Desaparece: 30 personajes, niveles numerados,
 oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`release.ts`).
@@ -24,7 +28,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
   (sombreado por rampas de color con luz fija, tramado, contorno selectivo). Permite animar por partes
   (respirar, parpadear, mover la cola, saltar) sin dibujar cada fotograma a mano.
 - Tamaños: 128 px en la pantalla de la bestia, 48 px en la partida (mismo dibujo, otra resolución).
-- Orden: huevo → cría → rama Fuego completa (joven, adulto, legendaria) → las 7 partes en 3 tamaños →
+- Hecho: huevo, cría, Ascuín, Brasador y sus 5 niveles de aura. Falta: las 7 partes en 3 tamaños →
   animaciones de andar, atacar y evolucionar.
 - Se revisa en la pestaña Bestia (de momento, laboratorio). Interfaz ya con Hoy · Bestia · Mapa · Jugar · Progreso
   (Mapa vacío; Mejoras, Logros y Catálogo fuera del menú pero con su ruta). Todo este trabajo va en la rama `la-bestia`; main sigue siendo lo publicado.
@@ -52,7 +56,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fuera las mejoras permanentes por pasos.
 
 ## Fase 6 · Resto de ramas
-- Bosque, Sombra, Cristal y Tormenta (joven, adulto, legendaria) y núcleos puros para las legendarias.
+- Bosque, Sombra, Cristal y Tormenta (joven y forma final, con su propia aura), si se mantienen las ramas.
 
 ## Fase 7 · Pulido
 - Aviso nocturno (racha en peligro), logros, sonidos de evolución, ajustes finales.

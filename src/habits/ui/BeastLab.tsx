@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { FORMS, type FormId } from '../../game/beast/forms';
+import { AURA_GLOW, AURA_LEVELS, FORMS, type FormId } from '../../game/beast/forms';
 import { PixelCanvas } from '../../game/beast/pixel';
 
-const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría', joven: 'Ascuín', adulto: 'Brasador', legendaria: 'Dracoígneo' };
+const NAMES: Record<FormId, string> = { egg: 'Huevo', cria: 'Cría', joven: 'Ascuín', adulto: 'Brasador' };
 const W = 480;
 
 /** Pestaña Bestia (fase 1: laboratorio para revisar formas y animaciones mientras se diseñan). */
@@ -11,11 +11,12 @@ export function BeastLab() {
   const [form, setForm] = useState<FormId>('cria');
   const [res, setRes] = useState(128);
   const [progress, setProgress] = useState(0.2);
-  const state = useRef({ form, res, progress });
+  const [aura, setAura] = useState(0);
+  const state = useRef({ form, res, progress, aura });
   const pokedAt = useRef(-Infinity);
   useEffect(() => {
-    state.current = { form, res, progress };
-  }, [form, res, progress]);
+    state.current = { form, res, progress, aura };
+  }, [form, res, progress, aura]);
 
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!;
@@ -24,7 +25,7 @@ export function BeastLab() {
     let raf = 0;
     const draw = (ms: number) => {
       const t = ms / 1000;
-      const { form, res, progress } = state.current;
+      const { form, res, progress, aura } = state.current;
       const bg = ctx.createRadialGradient(W / 2, W * 0.55, 20, W / 2, W * 0.55, W * 0.75);
       bg.addColorStop(0, '#2b1d14');
       bg.addColorStop(1, '#0b0a09');
@@ -48,6 +49,15 @@ export function BeastLab() {
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, W);
       }
+      // resplandor del aura (forma final): más grande e intenso con cada nivel
+      if (form === 'adulto' && aura > 0) {
+        const r = size * (0.32 + aura * 0.05) * (1 + 0.04 * Math.sin(t * 3));
+        const glow = ctx.createRadialGradient(W / 2, oy + size * 0.6, 10, W / 2, oy + size * 0.6, r);
+        glow.addColorStop(0, `rgba(${AURA_GLOW[aura]},${0.18 + aura * 0.06})`);
+        glow.addColorStop(1, `rgba(${AURA_GLOW[aura]},0)`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, W);
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
       ctx.ellipse(W / 2, groundY, size * 0.22, size * 0.04, 0, 0, Math.PI * 2);
@@ -55,7 +65,7 @@ export function BeastLab() {
       let pc = pcs.get(res);
       if (!pc) pcs.set(res, (pc = new PixelCanvas(res)));
       pc.clear();
-      FORMS[form](pc, t, { progress, poke: t - pokedAt.current });
+      FORMS[form](pc, t, { progress, aura, poke: t - pokedAt.current });
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(pc.finish(), ox, oy, size, size);
       raf = requestAnimationFrame(draw);
@@ -81,6 +91,12 @@ export function BeastLab() {
           </button>
         ))}
       </div>
+      {form === 'adulto' && (
+        <label>
+          Aura (racha): {AURA_LEVELS[aura]}{' '}
+          <input type="range" min={0} max={5} step={1} value={aura} onChange={(e) => setAura(+e.target.value)} />
+        </label>
+      )}
       {form === 'egg' && (
         <label>
           Cerca de eclosionar{' '}
