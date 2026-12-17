@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Footprints, Map as MapIcon, Minus, Play, Plus, Skull } from 'lucide-react';
+import { ArrowLeft, Footprints, Map as MapIcon, Minus, Play, Plus, Skull, Sparkles } from 'lucide-react';
 import { EGG_INFO } from '../core/beast';
-import { ISLAND_STAGE } from '../core/economy';
-import { FINAL_BOSS, stepsToNext, WORLD_COUNT } from '../core/map';
+import { FINAL_BOSS, ISLAND_STAGE, stepsToNext, WORLD_COUNT } from '../core/map';
 import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
 import { BeastScene } from './BeastScene';
@@ -61,7 +60,9 @@ export function MapPage() {
   const setDevMap = useHabits((s) => s.setDevMap);
   // Jugar: la partida del siguiente nivel empieza aquí mismo, sobre el mapa.
   const { play, label, element, busy } = usePlay();
-  const [view, setView] = useState<View>({ kind: 'overview' });
+  // Con la Isla del Infinito abierta, el mapa se abre en su altar (allí van los pasos).
+  const [view, setView] = useState<View>(() => (map.island ? { kind: 'altar' } : { kind: 'overview' }));
+  const [ascend, setAscend] = useState(false);
   const [veil, setVeil] = useState<string | null>(null);
   const [warp, setWarp] = useState<number | null>(null);
   const today = useHabits((s) => s.today);
@@ -106,11 +107,11 @@ export function MapPage() {
     const id = window.setTimeout(() => {
       setStepsSeen(todaySteps);
       saveStepsSeen(today, todaySteps);
-      setToast(`+${fmt(pending)} pasos añadidos a ${map.worlds[map.active].name}`);
+      setToast(`+${fmt(pending)} pasos añadidos a ${map.island ? 'la Isla del Infinito' : map.worlds[map.active].name}`);
       later(3500, () => setToast(null));
     }, 600);
     return () => clearTimeout(id);
-  }, [pending, choice, todaySteps, today, map.worlds, map.active]);
+  }, [pending, choice, todaySteps, today, map.worlds, map.active, map.island]);
 
   // Transiciones: al entrar, la cámara se lanza hacia el mundo y un torbellino de partículas de su elemento lo cubre.
   const enter = (i: number) => {
@@ -145,6 +146,13 @@ export function MapPage() {
   const closeVictory = () => {
     const v = victory!;
     setVictory(null);
+    // Jefe del sexto mundo: ascensión a la Isla del Infinito (luz dorada que sube y se abre en el altar).
+    if (v.world === WORLD_COUNT - 1) {
+      setAscend(true);
+      later(1900, () => setView({ kind: 'altar' }));
+      later(3400, () => setAscend(false));
+      return;
+    }
     if (!v.final) return;
     setVeil('#ffffff');
     later(500, () => {
@@ -165,30 +173,31 @@ export function MapPage() {
 
   const active = map.worlds[map.active];
   const activeProgress = map.progress[map.active];
-  // Herramientas de prueba: pasos de más en el mundo que se mira (o en el activo, desde el mapa general).
-  const target = index ?? map.active;
+  // Herramientas de prueba: pasos de más en el mundo que se mira (o en el activo, desde el mapa general); en el altar,
+  // el 7.º puesto de las ayudas.
+  const altar = view.kind === 'altar';
+  const target = altar ? WORLD_COUNT : (index ?? map.active);
+  const targetProgress = altar ? map.isle : map.progress[target];
   const addSteps = (n: number) => setDevMap({ ...devMap, extra: devMap.extra.map((x, w) => (w === target ? x + n : x)) });
   /** Supera niveles del mundo que se mira hasta llegar al `d` (sin pasos guardados hacia el siguiente). */
   const toDepth = (d: number) =>
     setDevMap({
       ...devMap,
-      beaten: devMap.beaten.map((x, w) => (w === target ? x + Math.max(0, d - map.progress[target].depth) : x)),
+      beaten: devMap.beaten.map((x, w) => (w === target ? x + Math.max(0, d - targetProgress.depth) : x)),
       extra: devMap.extra.map((x, w) => (w === target ? 0 : x)),
     });
 
   return (
     <div className={styles.page} style={{ ['--tint' as string]: view.kind === 'altar' ? '#ffd76a' : (world ?? active).tint }}>
       {view.kind === 'altar' ? (
-        <Altar level={eco.passedByStage.get(ISLAND_STAGE) ?? 0} form={beast.stage} egg={shown.egg} aura={beast.aura} onBack={back} className={styles.canvas} />
+        <Altar level={map.isle.depth} form={beast.stage} egg={shown.egg} aura={beast.aura} className={styles.canvas} />
       ) : index === null || !world || !progress ? (
         <Overview
           worlds={map.worlds}
           unlocked={map.unlocked}
           active={map.active}
           reveal={reveal}
-          island={map.island}
           onEnter={enter}
-          onIsland={enterAltar}
           camRef={overviewCam}
           className={styles.canvas}
         />
@@ -202,39 +211,64 @@ export function MapPage() {
       )}
 
       <header className={styles.status}>
-        {view.kind === 'altar' ? null : index === null || !world || !progress ? (
+        {altar ? (
+          <>
+            <div className={styles.worldTop}>
+              <button type="button" className={styles.back} onClick={back} aria-label="Volver al mapa">
+                <ArrowLeft size={14} />
+              </button>
+              <h2 className={styles.title}>Isla del Infinito</h2>
+              <span className={styles.activeBadge} title="Tus pasos van aquí">
+                <Footprints size={12} />
+              </span>
+            </div>
+            <Bar p={map.isle} isle />
+          </>
+        ) : index === null || !world || !progress ? (
           <>
             <div className={styles.slim}>
               <span title="Mundos desbloqueados">
                 <MapIcon size={13} /> {map.unlocked}/{WORLD_COUNT}
               </span>
-              <span title="Tus pasos van aquí" style={{ color: active.tint }}>
-                <Footprints size={13} /> {active.name}
-              </span>
+              {map.island ? (
+                <button type="button" className={styles.isleBtn} onClick={enterAltar} title="Tus pasos van aquí">
+                  <Sparkles size={13} /> Isla del Infinito
+                </button>
+              ) : (
+                <span title="Tus pasos van aquí" style={{ color: active.tint }}>
+                  <Footprints size={13} /> {active.name}
+                </span>
+              )}
             </div>
-            <Bar p={activeProgress} />
+            {!map.island && <Bar p={activeProgress} />}
           </>
         ) : (
           <WorldHeader name={world.name} isActive={index === map.active} progress={progress} onBack={back} onActivate={() => setActiveWorld(index)} />
         )}
       </header>
 
-      <button type="button" className={styles.play} disabled={busy} onClick={() => play(view.kind === 'altar' ? ISLAND_STAGE : world && (index === map.active || dev) ? world.stage : active.stage)}>
+      <button type="button" className={styles.play} disabled={busy} onClick={() => play(altar || map.island ? ISLAND_STAGE : world && (index === map.active || dev) ? world.stage : active.stage)}>
         <Play size={16} /> {label}
       </button>
       {element}
 
       <div className={styles.tools}>
         <ZoomButtons />
-        {(index !== null || view.kind === 'altar') && (
+        {(index !== null || altar) && (
           <button type="button" onClick={back} aria-label="Volver al mapa del mundo">
             <MapIcon size={18} />
           </button>
         )}
       </div>
 
+      {ascend && (
+        <div className={styles.ascend} aria-hidden="true">
+          <i />
+          <b>Isla del Infinito</b>
+        </div>
+      )}
       {veil && <div className={styles.veil} style={{ background: veil }} />}
-      {warp !== null && <Warp egg={map.worlds[warp].egg} tint={map.worlds[warp].tint} name={map.worlds[warp].name} />}
+      {warp !== null && <Warp egg={map.worlds[warp].egg} tint={map.worlds[warp].tint} />}
       {toast && (
         <div className={styles.toast} role="status">
           <Footprints size={14} /> {toast}
@@ -264,7 +298,7 @@ export function MapPage() {
               </>
             )}
             <button type="button" className={styles.victoryBtn} onClick={closeVictory}>
-              {victory.final ? 'Ver el nuevo mundo' : 'Seguir'}
+              {victory.world === WORLD_COUNT - 1 ? 'Ir a la Isla del Infinito' : victory.final ? 'Ver el nuevo mundo' : 'Seguir'}
             </button>
           </div>
         </div>
@@ -284,7 +318,7 @@ export function MapPage() {
             </select>
           </label>
           <span>
-            Pasos en <b>{map.worlds[target].name}</b> (+{fmt(devMap.extra[target] ?? 0)}):
+            Pasos en <b>{altar ? 'el altar' : map.worlds[target].name}</b> (+{fmt(devMap.extra[target] ?? 0)}):
           </span>
           <div className={styles.devRow}>
             {[1_000, 10_000, 100_000].map((n) => (
@@ -294,15 +328,22 @@ export function MapPage() {
             ))}
           </div>
           <div className={styles.devRow}>
-            <button type="button" onClick={() => addSteps(stepsToNext(map.progress[target]))}>
+            <button type="button" onClick={() => addSteps(stepsToNext(targetProgress))}>
               Llenar pasos
             </button>
-            <button type="button" onClick={() => toDepth(map.progress[target].depth + 1)}>
+            <button type="button" onClick={() => toDepth(targetProgress.depth + 1)}>
               Superar nivel
             </button>
-            <button type="button" onClick={() => toDepth(FINAL_BOSS)}>
-              Llegar al jefe final
-            </button>
+            {!altar && (
+              <button type="button" onClick={() => toDepth(FINAL_BOSS)}>
+                Llegar al jefe final
+              </button>
+            )}
+            {altar && (
+              <button type="button" onClick={() => toDepth(targetProgress.depth + 7)}>
+                +7 niveles
+              </button>
+            )}
             <button type="button" onClick={() => setDevMap({ ...devMap, extra: devMap.extra.map(() => 0), beaten: devMap.beaten.map(() => 0) })}>
               Empezar de cero
             </button>
@@ -335,6 +376,9 @@ export function MapPage() {
             <button type="button" disabled={map.unlocked >= WORLD_COUNT} onClick={() => setVictory({ world: map.unlocked - 1, final: true })}>
               Ver victoria final
             </button>
+            <button type="button" onClick={() => setVictory({ world: WORLD_COUNT - 1, final: false })}>
+              Ver victoria del sexto
+            </button>
           </div>
           <label>
             Mundo
@@ -354,9 +398,9 @@ export function MapPage() {
 }
 
 /** Barra fina de pasos hacia el siguiente nivel, con los pasos que llevas y los que te faltan. */
-function Bar({ p }: { p: { depth: number; toward: number; cost: number } }) {
+function Bar({ p, isle = false }: { p: { depth: number; toward: number; cost: number }; isle?: boolean }) {
   const ready = p.toward >= p.cost;
-  if (p.depth >= FINAL_BOSS)
+  if (!isle && p.depth >= FINAL_BOSS)
     return (
       <div className={styles.progress}>
         <span className={styles.steps}>Mundo completado: elige otro mundo activo para tus pasos</span>

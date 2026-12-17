@@ -1,28 +1,32 @@
+/* Tarjeta de hábito: cristal suave, anillo de progreso y chips redondeados. */
 .card {
   --accent: var(--hb-build);
   --accent-deep: var(--hb-build-deep);
-  --accent-glow: rgba(94, 224, 138, 0.14);
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  background: linear-gradient(180deg, var(--hb-surface-2), var(--hb-surface-1));
-  border-radius: 3px;
-  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
-  transition: background 0.3s steps(6, end);
+  padding: 14px 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)), var(--hb-surface-1);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(12px);
+  transition: border-color 0.5s ease, box-shadow 0.5s ease;
 }
-/* Franja de color a la izquierda: verde (hacer más) o naranja (hacer menos). */
-.card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 4px;
-  background: linear-gradient(180deg, var(--accent), var(--accent-deep));
-  box-shadow: 2px 0 0 var(--hb-ink);
+.reduce {
+  --accent: var(--hb-reduce);
+  --accent-deep: var(--hb-reduce-deep);
 }
+.over {
+  --accent: #ff6b6b;
+  --accent-deep: #c93a3a;
+}
+.met {
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: 0 10px 30px -14px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
 .handle {
   flex-shrink: 0;
   display: grid;
@@ -33,6 +37,7 @@
   padding: 0;
   border: none;
   background: none;
+  border-radius: 10px;
   color: var(--text-faint);
   cursor: grab;
   touch-action: none;
@@ -41,29 +46,22 @@
   width: 15px;
   height: 15px;
 }
-.reduce {
-  --accent: var(--hb-reduce);
-  --accent-deep: var(--hb-reduce-deep);
-  --accent-glow: rgba(255, 138, 92, 0.14);
-}
-.met {
-  background: linear-gradient(90deg, var(--accent-glow), var(--hb-surface-1) 70%);
-}
 
 .main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   color: inherit;
   text-decoration: none;
-  border-radius: var(--radius-sm);
 }
-
 .titleRow {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
+  min-width: 0;
 }
-
 .name {
   margin: 0;
   min-width: 0;
@@ -71,205 +69,224 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
-
-.streak {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  padding: 1px 6px 1px 4px;
-  border-radius: 2px;
-  background: rgba(255, 159, 58, 0.14);
-  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 -2px 0 rgba(0, 0, 0, 0.3);
-  font-family: var(--hb-pixel-font);
-  font-size: var(--fs-sm);
-  color: var(--hb-flame);
-}
-.streak svg {
-  image-rendering: pixelated;
-}
-.streak svg:last-child:not(:first-child) {
-  color: #6bc5ff;
-  margin-left: 2px;
-}
-
+.streak,
 .reward {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.streak {
+  background: rgba(255, 159, 58, 0.14);
+  color: var(--hb-flame);
+}
+.reward {
   margin-left: auto;
-  padding: 1px 6px;
-  border-radius: 2px;
-  background: rgba(157, 123, 255, 0.12);
-  box-shadow: 0 0 0 2px var(--hb-ink);
-  font-family: var(--hb-pixel-font);
-  font-size: var(--fs-sm);
-  color: #b9a6ff;
+  background: rgba(157, 123, 255, 0.13);
+  color: #cdbdff;
+  transition: background 0.4s ease;
 }
 .rewardSecured {
   background: rgba(157, 123, 255, 0.28);
-  color: #e6ddff;
+  color: #ece6ff;
 }
 
-/* Barra segmentada estilo píxel: se llena (positivo) o se vacía (reducción). */
+/* Barra en píldora con degradado: se llena (positivo) o se vacía (reducción). */
 .bar {
-  position: relative;
-  height: 12px;
-  margin: 8px 0 6px;
-  background: var(--hb-ink);
-  border-radius: 2px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
 }
 .barFill {
-  position: absolute;
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) * var(--fill));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px), linear-gradient(180deg, var(--accent), var(--accent-deep));
-  transition: width 0.35s steps(8, end);
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Separadores: dividen la barra en segmentos de 8 px. */
-.bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 6px, var(--hb-ink) 6px 8px);
-  pointer-events: none;
+
+/* Porciones semanales: puntos redondos. */
+.dots {
+  display: flex;
+  gap: 6px;
 }
-.met .barFill {
-  box-shadow: 0 0 8px var(--accent);
+.dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dots .dotOn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
+  transform: scale(1.12);
 }
 
 .status {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: 12.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.met .status {
-  color: var(--accent);
-  font-weight: 600;
-}
-.over .status {
-  color: var(--hb-reduce);
-}
-.over .bar {
-  box-shadow: inset 0 0 0 2px rgba(255, 138, 92, 0.6);
-}
 
 .actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
-.big,
-.small {
-  display: inline-grid;
-  grid-auto-flow: column;
-  place-items: center;
-  gap: 2px;
-  border: none;
-  cursor: pointer;
-  color: var(--hb-ink);
-  -webkit-tap-highlight-color: transparent;
-}
-.big {
+/* Anillo de progreso alrededor del botón principal. */
+.ring {
   position: relative;
-  min-width: 52px;
-  height: 52px;
-  padding: 0 10px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, var(--accent), var(--accent-deep));
-  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
-  transition: transform 0.08s steps(2, end);
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
 }
-.big:active {
-  transform: translateY(3px);
-  box-shadow: var(--hb-pixel-edge), 0 1px 0 2px var(--hb-ink);
+.ringSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
 }
-.big svg {
-  width: 22px;
-  height: 22px;
+.ringTrack,
+.ringFill {
+  fill: none;
   stroke-width: 3;
 }
-.bigDone {
-  background: var(--hb-surface-3);
-  color: var(--text-muted);
-  animation: checkPop 0.45s steps(6, end);
+.ringTrack {
+  stroke: rgba(255, 255, 255, 0.08);
 }
-/* Chispas de píxel al completar. */
+.ringFill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent));
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+}
+
+.big {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent-deep) 22%, transparent));
+  color: var(--accent);
+  cursor: pointer;
+  transition: background 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
+}
+.big svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+.big:focus-visible,
+.small:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.step {
+  margin-top: -2px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.bigDone {
+  background: linear-gradient(145deg, var(--accent), var(--accent-deep));
+  color: var(--hb-ink);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.bigDone svg {
+  animation: morph 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* Estallido suave de luz al cumplir. */
 .bigDone::after {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin: -3px 0 0 -3px;
-  background: var(--accent);
-  box-shadow: 0 -30px 0 var(--accent), 0 30px 0 var(--accent), -30px 0 0 var(--hb-gold), 30px 0 0 var(--hb-gold), -22px -22px 0 var(--hb-flame),
-    22px -22px 0 var(--hb-flame), -22px 22px 0 #fff, 22px 22px 0 #fff;
-  opacity: 0;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
   pointer-events: none;
-  animation: checkBurst 0.6s steps(8, end);
-}
-@keyframes checkPop {
-  0% {
-    transform: scale(0.8);
-    filter: brightness(2);
-  }
-  60% {
-    transform: scale(1.15);
-  }
-  100% {
-    transform: scale(1);
-    filter: none;
-  }
-}
-@keyframes checkBurst {
-  0% {
-    opacity: 1;
-    transform: scale(0.3);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bigDone,
-  .bigDone::after {
-    animation: none;
-  }
-  .barFill {
-    transition: none;
-  }
-}
-.step {
-  font-family: var(--hb-pixel-font);
-  font-size: var(--fs-md);
-  font-weight: 700;
+  animation: burst 0.8s ease-out forwards;
 }
 
 .small {
-  width: 40px;
-  height: 40px;
-  border-radius: 3px;
-  background: var(--hb-surface-3);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text-muted);
-  box-shadow: var(--hb-pixel-edge), 0 3px 0 2px var(--hb-ink);
+  cursor: pointer;
+  transition: background 0.25s ease, opacity 0.25s ease;
 }
-.small:active:not(:disabled) {
-  transform: translateY(2px);
+.small:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
 }
 .small:disabled {
   opacity: 0.35;
   cursor: default;
 }
 .small svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes morph {
+  from { transform: rotate(-70deg) scale(0.3); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes burst {
+  from { transform: scale(1); opacity: 0.8; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: 12px 12px;
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bigDone,
+  .bigDone svg,
+  .bigDone::after {
+    animation: none;
+  }
+  .barFill,
+  .ringFill,
+  .dots span {
+    transition: none;
+  }
 }

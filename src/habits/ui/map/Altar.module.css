@@ -43,49 +43,10 @@
   animation-delay: calc(var(--i) * -0.9s);
 }
 
-.head {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  z-index: 2;
-}
-
-.head h2 {
-  margin: 0;
-  font-family: Silkscreen, monospace;
-  font-size: 18px;
-  color: #8a5a00;
-  text-shadow: 2px 2px 0 #fff;
-  letter-spacing: 1px;
-}
-
-.head p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: #a5741a;
-}
-
-.back {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  background: #fffaf0;
-  color: #8a5a00;
-  box-shadow: 0 0 0 2px #d4a537, 2px 2px 0 2px #8a5a00;
-  cursor: pointer;
-}
-
 .temple {
   position: absolute;
   left: 50%;
-  bottom: 16%;
+  bottom: 22%;
   transform: translateX(-50%);
   display: flex;
   align-items: flex-end;
@@ -132,62 +93,64 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 150px;
-  height: 52px;
-  background: linear-gradient(#fffdf6, #efe2bd);
+  width: 190px;
+  height: 64px;
+  margin-top: 6px;
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(#fffdf6, #eadcb2);
   box-shadow:
-    0 -6px 0 0 #ffd24a,
-    0 -8px 0 0 #c99a3c,
-    -12px 10px 0 -2px #f4e8c6,
-    12px 10px 0 -2px #f4e8c6,
-    0 14px 0 4px #d9c48a,
-    4px 18px 0 4px rgba(138, 90, 0, 0.25);
+    inset 0 3px 0 #ffd24a,
+    inset 0 -6px 12px rgba(176, 122, 16, 0.25),
+    0 10px 0 -2px #e2cf98,
+    0 18px 24px rgba(138, 90, 0, 0.3);
 }
 
-.altar b {
-  font-family: Silkscreen, monospace;
-  font-size: 20px;
-  color: #b07a10;
-  text-shadow: 1px 1px 0 #fff;
-}
-
-.reward {
+/* Sello dorado con el nivel: medallón con anillo de runas que gira y el número grabado en oro. */
+.seal {
   position: absolute;
-  left: 50%;
-  bottom: calc(16% - 70px);
-  transform: translateX(-50%);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 10px;
-  width: min(92%, 380px);
-  z-index: 2;
+  top: -42px;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbe6 0%, #ffe27a 35%, #e0a526 70%, #9a6408 100%);
+  box-shadow:
+    0 0 0 3px #fff6d8,
+    0 0 0 6px #c99a3c,
+    0 0 28px 6px rgba(255, 214, 90, 0.75),
+    inset 0 -6px 10px rgba(122, 76, 0, 0.45);
 }
 
-.reward span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+.ring {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.85);
+  animation: spin 18s linear infinite;
+}
+
+.seal small {
+  position: absolute;
+  top: 18px;
+  font-size: 9px;
   font-weight: 800;
-  font-size: 12px;
-  color: #1d6b3d;
-  background: #f4fff6;
-  box-shadow: 0 0 0 2px #5ccf8a, 2px 2px 0 2px #1d6b3d;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #7a4c00;
 }
 
-.reward .boss {
-  color: #7a1426;
-  background: #fff1f3;
-  box-shadow: 0 0 0 2px #ff5a7a, 2px 2px 0 2px #7a1426;
-}
-
-.reward small {
-  width: 100%;
-  text-align: center;
-  color: #8a5a00;
-  font-size: 11px;
-  font-weight: 600;
+.seal b {
+  margin-top: 8px;
+  font-family: Silkscreen, monospace;
+  font-size: 30px;
+  line-height: 1;
+  background: linear-gradient(#fffdf3 0%, #fff2b0 40%, #b8780a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #7a4c00) drop-shadow(0 0 6px rgba(255, 255, 255, 0.8));
+  animation: stamp 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 
 @keyframes spin {
@@ -206,10 +169,15 @@
   50% { transform: scale(1.08); opacity: 0.8; }
 }
 
+@keyframes stamp {
+  from { transform: scale(1.8); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 @keyframes float {
   50% { transform: translateY(-8px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rays, .clouds i, .motes i, .halo, .beast { animation: none; }
+  .rays, .clouds i, .motes i, .halo, .beast, .ring, .seal b { animation: none; }
 }

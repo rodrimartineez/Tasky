@@ -14,12 +14,13 @@
 
 .title {
   margin: 0;
-  font-family: var(--hb-pixel-font);
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--hb-gold);
-  text-shadow: 0 3px 0 var(--hb-ink);
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #fff, var(--hb-gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .section {
@@ -28,86 +29,58 @@
   gap: var(--space-3);
 }
 
+/* Cabecera de sección: título, meta en píldora y barra de progreso suave. */
 .sectionHeader {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--hb-border);
-  box-shadow: 0 2px 0 var(--hb-ink);
+  padding: 0 4px;
 }
-
 .sectionTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0;
-  font-family: var(--hb-pixel-font);
   font-size: var(--fs-lg);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
-/* Rombo de píxel delante del título. */
-.sectionTitle::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  background: var(--hb-gold);
-  box-shadow: 0 0 0 2px var(--hb-ink), inset -2px -2px 0 var(--hb-gold-deep);
-  transform: rotate(45deg) scale(0.8);
-}
-
 .sectionMeta {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 2px;
-  background: var(--hb-surface-2);
-  box-shadow: 0 0 0 2px var(--hb-ink);
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  font-family: var(--hb-pixel-font);
-  font-size: var(--fs-sm);
 }
-
-/* Progreso del día: 10 segmentos que se encienden. */
 .sectionBar {
   --p: 0;
-  position: relative;
-  flex-basis: 100%;
-  height: 10px;
-  background: var(--hb-ink);
-  border-radius: 2px;
+  flex: 1;
+  min-width: 80px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
 }
-.sectionBar > span {
-  position: absolute;
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) * var(--p));
-  background: linear-gradient(180deg, var(--hb-gold), var(--hb-gold-deep));
-  transition: width 0.4s steps(10, end);
+.sectionBar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--hb-gold-deep), var(--hb-gold));
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.5);
+  transform: scaleX(var(--p));
+  transform-origin: left;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.sectionBar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--hb-ink) calc(10% - 2px) 10%);
-}
-.sectionDone > span {
-  background: linear-gradient(180deg, var(--hb-build), var(--hb-build-deep));
-  box-shadow: 0 0 10px var(--hb-build);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sectionBar > span {
-    transition: none;
-  }
+.sectionDone span {
+  background: linear-gradient(90deg, var(--hb-build-deep), var(--hb-build));
+  box-shadow: 0 0 12px rgba(94, 224, 138, 0.5);
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .empty {
@@ -117,14 +90,14 @@
   gap: var(--space-3);
   padding: var(--space-7) var(--space-5);
   text-align: center;
-  background: linear-gradient(180deg, var(--hb-surface-2), var(--hb-surface-1));
-  border-radius: 3px;
-  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: radial-gradient(400px 160px at 50% 0, rgba(251, 146, 60, 0.12), transparent 70%), var(--hb-surface-1);
 }
 .emptyTitle {
   margin: 0;
-  font-family: var(--hb-pixel-font);
   font-size: var(--fs-lg);
+  font-weight: 700;
   color: var(--hb-gold);
 }
 .emptyText {
@@ -132,11 +105,16 @@
   max-width: 420px;
   color: var(--text-muted);
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 @media (max-width: 640px) {
   .title {
-    font-size: 24px;
+    font-size: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sectionBar span {
+    transition: none;
   }
 }

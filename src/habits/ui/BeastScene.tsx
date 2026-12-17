@@ -15,7 +15,8 @@ export const formName = (form: FormId, egg: EggColor = 'fire') =>
   form === 'egg' ? 'Huevo' : form === 'cria' ? 'Cría' : GROWN_NAMES[egg][form === 'joven' ? 0 : 1];
 
 /** Unidades de diseño libres alrededor de la bestia para que el aura y las llamas no se corten. */
-const MARGIN = 12;
+// Margen amplio: las alas del ave eléctrica adulta, al batir, salen mucho de las 96 unidades de diseño.
+const MARGIN = 24;
 const SPAN = 96 + 2 * MARGIN;
 /**
  * Evolución (s): la forma actual se va llenando de luz poco a poco (GLOW), un destello la tapa (FLASH) y la nueva

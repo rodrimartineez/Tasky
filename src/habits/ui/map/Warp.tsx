@@ -27,7 +27,7 @@ interface Bit {
  * Transición al entrar en un mundo: un remolino de rayos y partículas de su elemento gira desde el centro, la luz del
  * mundo lo cubre (ahí se cambia de pantalla), aparece su nombre y todo se abre dejando las partículas volando hacia fuera.
  */
-export function Warp({ egg, tint, name }: { egg: EggKind; tint: string; name: string }) {
+export function Warp({ egg, tint }: { egg: EggKind; tint: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = canvas.current;
@@ -145,23 +145,10 @@ export function Warp({ egg, tint, name }: { egg: EggKind; tint: string; name: st
         }
         ctx.restore();
       }
-      // Nombre del mundo, que aparece con el cambio de pantalla.
-      const nameA = Math.min(1, Math.max(0, (u - 0.25) * 5), Math.max(0, (0.92 - u) * 8));
-      if (nameA > 0) {
-        ctx.globalAlpha = nameA;
-        ctx.font = `${Math.round(Math.min(W / 9, 44) * (0.85 + 0.15 * nameA))}px var(--hb-pixel-font, monospace)`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = '#0a0a10';
-        ctx.strokeText(name, cx, cy);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(name, cx, cy);
-      }
       ctx.globalAlpha = 1;
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [egg, tint, name]);
+  }, [egg, tint]);
   return <canvas ref={canvas} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 30, pointerEvents: 'none' }} />;
 }

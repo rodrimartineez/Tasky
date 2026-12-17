@@ -14,6 +14,8 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
   const build = habit.kind === 'build';
   const single = build && target === habit.step; // un solo toque completa el periodo
   const archived = habit.archivedAt !== null;
+  const ratio = target / habit.step;
+  const portions = build && habit.period === 'weekly' && Number.isInteger(ratio) && ratio >= 2 && ratio <= 10 ? ratio : 0;
 
   const status = build
     ? met
@@ -35,7 +37,7 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
           <h3 className={styles.name}>{habit.name}</h3>
           {streak > 0 && (
             <span className={styles.streak} title={`Racha: ${streak} ${habit.period === 'daily' ? 'días' : 'semanas'}`}>
-              <FlameIcon /> {streak}
+              <FlameIcon size={13} /> {streak}
               {shield && <ShieldIcon size={12} />}
             </span>
           )}
@@ -54,15 +56,24 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
             </span>
           )}
         </div>
-        <div className={styles.bar} aria-hidden="true">
-          <span className={styles.barFill} />
-        </div>
+        {portions > 0 ? (
+          <div className={styles.dots} aria-hidden="true">
+            {Array.from({ length: portions }, (_, i) => (
+              <span key={i} className={i < Math.floor(amount / habit.step + 1e-6) ? styles.dotOn : ''} />
+            ))}
+          </div>
+        ) : (
+          <div className={styles.bar} aria-hidden="true">
+            <span className={styles.barFill} />
+          </div>
+        )}
         <p className={styles.status}>{status}</p>
       </Link>
 
       {!archived && (
         <div className={styles.actions}>
           {single ? (
+            <Ring fill={fill}>
             <motion.button
               type="button"
               whileTap={{ scale: 0.9 }}
@@ -72,6 +83,7 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
             >
               {met ? <Undo2 /> : <Check />}
             </motion.button>
+            </Ring>
           ) : (
             <>
               {/* Deshacer: en los de reducción devuelve una unidad al límite disponible (+), en los positivos resta (−). */}
@@ -85,10 +97,11 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
                 {build ? <Minus /> : <Plus />}
               </button>
               {/* Registrar: en los de reducción cada ocurrencia gasta límite disponible (−). */}
+              <Ring fill={fill}>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.9 }}
-                className={styles.big}
+                className={`${styles.big} ${met ? styles.bigDone : ''}`}
                 onClick={() => log(habit.id, 1)}
                 aria-label={
                   build ? `Registrar ${withUnit(habit.step, habit.unit)} en «${habit.name}»` : `Registrar una vez «${habit.name}» (resta ${withUnit(habit.step, habit.unit)})`
@@ -97,10 +110,24 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
                 {build ? <Plus /> : <Minus />}
                 <span className={styles.step}>{formatAmount(habit.step)}</span>
               </motion.button>
+              </Ring>
             </>
           )}
         </div>
       )}
     </motion.article>
+  );
+}
+
+/** Anillo de progreso (0-1) alrededor del botón principal; se rellena con una transición suave. */
+function Ring({ fill, children }: { fill: number; children: ReactNode }) {
+  return (
+    <span className={styles.ring}>
+      <svg className={styles.ringSvg} viewBox="0 0 44 44" aria-hidden="true">
+        <circle className={styles.ringTrack} cx="22" cy="22" r="19" />
+        <circle className={styles.ringFill} cx="22" cy="22" r="19" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - Math.min(1, Math.max(0, fill))} />
+      </svg>
+      {children}
+    </span>
   );
 }

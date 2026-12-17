@@ -190,7 +190,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
     demo: false,
     devGrowth: null,
     setDevGrowth: (devGrowth) => set({ devGrowth }),
-    devMap: { extra: [0, 0, 0, 0, 0, 0], beaten: [0, 0, 0, 0, 0, 0], unlocked: 1 },
+    devMap: { extra: [0, 0, 0, 0, 0, 0, 0], beaten: [0, 0, 0, 0, 0, 0, 0], unlocked: 1 },
     setDevMap: (devMap) => set({ devMap }),
     setActiveWorld: (world, before) =>
       commit((d) => setActiveWorld(d, world, before ?? economyOf(d, todayIn(d), releaseFor(false)).steps.get(todayIn(d)) ?? 0, now())),

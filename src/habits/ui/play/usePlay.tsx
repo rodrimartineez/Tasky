@@ -61,14 +61,14 @@ export function usePlay() {
   const begin = (stage: string) => {
     const island = stage === ISLAND_STAGE;
     const index = Math.max(0, map.worlds.findIndex((w) => w.stage === stage));
-    const here = map.progress[testMode ? index : map.active];
+    const here = island ? map.isle : map.progress[testMode ? index : map.active];
     if (!testMode) {
       if (!hatched) return toast(choice === null ? 'Elige tu huevo en la pestaña Bestia.' : 'Tu huevo aún no se ha abierto.', 'error');
       if (!island && here.depth >= FINAL_BOSS) return toast('Ya has completado este mundo: elige otro en el mapa.', 'error');
-      if (!island && here.toward < here.cost) return toast(`Te faltan ${fmt(here.cost - here.toward)} pasos para llegar al siguiente nivel.`, 'error');
+      if (here.toward < here.cost) return toast(`Te faltan ${fmt(here.cost - here.toward)} pasos para llegar al siguiente nivel.`, 'error');
     }
     try {
-      const started = startRun(island ? (eco.passedByStage.get(ISLAND_STAGE) ?? 0) + 1 : here.depth + 1, testMode ? stage : undefined, island);
+      const started = startRun(here.depth + 1, testMode ? stage : undefined, island);
       if (started.level <= 0) return;
       const egg = shown.egg;
       const sprite = egg ? beastSpriteId(beast.stage === 'egg' ? 'cria' : beast.stage, egg) : null;

@@ -14,12 +14,20 @@ import { GAME_RELEASE, type GameRelease } from './release';
  *   mundo siguiente y se encuentra su huevo. Los niveles 7 y 14 son santuarios. Mientras no haya combates, los jefes
  *   se superan con pasos.
  * - Cada mundo termina en el 21. Al vencer al jefe del sexto se abre la Isla del Infinito (`island`): un altar de
- *   999 niveles que se juegan sin pasos, cada uno en un mundo al azar (src/game/content/island.ts).
- * - Con un solo mundo abierto, ese es el activo; con más, el jugador elige cuál.
+ *   999 niveles, cada uno en un mundo al azar (src/game/content/island.ts). Desde entonces todos los pasos van al
+ *   altar (`isle`), y las partidas se juegan allí.
+ * - Con un solo mundo abierto, ese es el activo; con más, el jugador elige cuál. Al abrirse uno nuevo con el activo
+ *   ya completado, los pasos pasan solos al nuevo.
  */
 
 export const FINAL_BOSS = 21;
 export const WORLD_COUNT = EGG_KINDS.length;
+/** Escenario de las partidas del altar de la Isla del Infinito (no es un mundo). */
+export const ISLAND_STAGE = 'isla';
+/** Último nivel del altar. */
+export const ISLAND_MAX = 999;
+/** Pasos para el nivel `d` del altar: 10.000 y 20 más por nivel. */
+export const isleCost = (d: number) => 10_000 + 20 * d;
 
 export const isBossDepth = (d: number) => d === FINAL_BOSS;
 export const isSpecialDepth = (d: number) => d > 0 && d < FINAL_BOSS && d % 7 === 0;
@@ -84,11 +92,13 @@ export interface MapState {
   stage: string;
   /** Huevos encontrados al abrir mundos, en orden (sin contar el elegido). */
   eggs: EggKind[];
-  /** Isla del Infinito abierta (jefe del sexto mundo vencido). */
+  /** Isla del Infinito abierta (jefe del sexto mundo vencido): desde entonces los pasos van a su altar. */
   island: boolean;
+  /** Progreso del altar (niveles superados y pasos hacia el siguiente). */
+  isle: WorldProgress;
 }
 
-/** Ayudas del modo desarrollador: niveles superados y pasos de más por mundo, y mundos abiertos a la fuerza. */
+/** Ayudas del modo desarrollador: niveles superados y pasos de más por mundo (el 7.º puesto, el altar), y mundos abiertos. */
 export interface MapCheat {
   extra: number[];
   beaten: number[];
@@ -156,7 +166,19 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
       if (depth[active] >= FINAL_BOSS) active = unlocked - 1;
     }
   };
-  const walk = (w: number, n: number) => depth[w] < FINAL_BOSS && (toward[w] = Math.min(nodeCost(w, depth[w] + 1), toward[w] + Math.max(0, n)));
+  let isleDepth = 0;
+  let isleToward = 0;
+  const islandOpen = () => depth[WORLD_COUNT - 1] >= FINAL_BOSS;
+  const walk = (w: number, n: number) => {
+    if (islandOpen()) {
+      if (isleDepth < ISLAND_MAX) isleToward = Math.min(isleCost(isleDepth + 1), isleToward + Math.max(0, n));
+    } else if (depth[w] < FINAL_BOSS) toward[w] = Math.min(nodeCost(w, depth[w] + 1), toward[w] + Math.max(0, n));
+  };
+  const beatIsle = (level: number) => {
+    if (level !== isleDepth + 1 || level > ISLAND_MAX || !islandOpen()) return;
+    isleDepth = level;
+    isleToward = 0;
+  };
   const beat = (w: number, level: number) => {
     if (level !== depth[w] + 1 || level > FINAL_BOSS) return;
     depth[w] = level;
@@ -171,7 +193,8 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
     const events: Event[] = switchesOf(data, release).map((s) => ({ ...s, apply: () => active = s.world < unlocked ? s.world : active }));
     for (const r of eco.runs) {
       const w = worlds.findIndex((x) => x.stage === r.stage);
-      if (w >= 0 && r.result?.won) events.push({ day: dateInZone(new Date(r.startedAt), tz), at: r.startedAt, before: r.steps, apply: () => beat(w, r.level) });
+      if (r.stage === ISLAND_STAGE && r.result?.won) events.push({ day: dateInZone(new Date(r.startedAt), tz), at: r.startedAt, before: r.steps, apply: () => beatIsle(r.level) });
+      else if (w >= 0 && r.result?.won) events.push({ day: dateInZone(new Date(r.startedAt), tz), at: r.startedAt, before: r.steps, apply: () => beat(w, r.level) });
     }
     events.sort((a, b) => a.at.localeCompare(b.at));
     const days = new Set<LocalDate>([...eco.steps.keys()].filter((d) => d >= since));
@@ -195,16 +218,20 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
     cheat.beaten.forEach((n, w) => {
       for (let i = 0; i < n && w < WORLD_COUNT; i++) beat(w, depth[w] + 1);
     });
-    cheat.extra.forEach((x, w) => w < WORLD_COUNT && walk(w, x));
+    for (let i = 0; i < (cheat.beaten[WORLD_COUNT] ?? 0); i++) beatIsle(isleDepth + 1);
+    cheat.extra.forEach((x, w) => {
+      if (w < WORLD_COUNT ? !islandOpen() : islandOpen()) walk(w, x);
+    });
   }
   return {
     worlds,
     progress: worlds.map((_, w) => ({ depth: depth[w], toward: toward[w], cost: nodeCost(w, depth[w] + 1) })),
     unlocked,
     active,
-    stage: worlds[active].stage,
+    stage: islandOpen() ? ISLAND_STAGE : worlds[active].stage,
     eggs: choice ? worlds.slice(1, unlocked).map((w) => w.egg) : [],
-    island: depth[WORLD_COUNT - 1] >= FINAL_BOSS,
+    island: islandOpen(),
+    isle: { depth: isleDepth, toward: isleToward, cost: isleCost(isleDepth + 1) },
   };
 }
 

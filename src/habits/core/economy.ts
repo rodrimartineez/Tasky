@@ -2,7 +2,7 @@ import type { LocalDate, Timestamp } from '../../core/model';
 import { isBossLevel, WORLD_BOSS_LEVEL } from '../../game/content/bosses';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import { beastChoiceOf } from './beast';
-import { FINAL_BOSS, mapOf } from './map';
+import { FINAL_BOSS, ISLAND_MAX, ISLAND_STAGE, mapOf } from './map';
 import { amountIn, amountsOf, isMet, targetFor } from './habits';
 import { addDays, periodEnd, periodKey } from './periods';
 import type { HabitsData, LedgerEntry } from './model';
@@ -26,10 +26,7 @@ import { GAME_RELEASE, type GameRelease } from './release';
 
 /** ADN por superar un nivel de un mundo: 2; los especiales (7 y 14), 7; el del jefe del mundo (21), 17. */
 export const levelDna = (level: number) => 2 + (isBossLevel(level) ? 5 : 0) + (level === WORLD_BOSS_LEVEL ? 10 : 0);
-/** Escenario de las partidas del altar de la Isla del Infinito (no es un mundo: no lleva pasos). */
-export const ISLAND_STAGE = 'isla';
-/** Último nivel del altar. */
-export const ISLAND_MAX = 999;
+export { ISLAND_MAX, ISLAND_STAGE } from './map';
 /** ADN de los cofres que cuenta una partida, como mucho (una partida trucada no puede dar más). */
 export const CHEST_DNA_MAX = 15;
 /**
@@ -341,16 +338,15 @@ export function startRun(
   const map = mapOf(eco, data, choice);
   const level = (eco.passedByStage.get(stage) ?? 0) + 1;
   if (stage === ISLAND_STAGE) {
-    // El altar no pide pasos: solo que se haya vencido al jefe del sexto mundo.
     if (!map.island) throw new EconomyError('La Isla del Infinito se abre al vencer al jefe del sexto mundo.');
     if (level > ISLAND_MAX) throw new EconomyError('Has completado los 999 niveles del altar.');
   } else {
     if (stage !== map.stage) throw new EconomyError('Las partidas se juegan en la zona del mapa donde está tu bestia.');
     if (level > FINAL_BOSS) throw new EconomyError('Ya has completado este mundo.');
   }
-  // Cada nivel de un mundo se juega cuando la bestia ha caminado hasta él en el mapa.
-  const here = map.progress[map.active];
-  if (stage !== ISLAND_STAGE && choice && here.toward < here.cost) throw new EconomyError(`Te faltan ${here.cost - here.toward} pasos en el mapa para poder jugar el nivel ${level}.`);
+  // Cada nivel se juega cuando la bestia ha caminado hasta él (en el altar, con los pasos del altar).
+  const here = stage === ISLAND_STAGE ? map.isle : map.progress[map.active];
+  if (choice && here.toward < here.cost) throw new EconomyError(`Te faltan ${here.cost - here.toward} pasos en el mapa para poder jugar el nivel ${level}.`);
   const attempt = eco.attemptsUsed + 1;
   const details: Record<string, string | number> = { stage, level, steps: eco.steps.get(today) ?? 0 };
   if (comeback > 0) details.comeback = Math.round(comeback * 100) / 100;
