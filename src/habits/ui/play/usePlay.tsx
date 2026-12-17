@@ -4,7 +4,7 @@ import { beastSpriteId } from '../../../game/beast/runSprite';
 import type { RunConfig, RunResult, World } from '../../../game/sim/types';
 import { ConfirmDialog } from '../../../ui/components/ConfirmDialog';
 import { toast } from '../../../ui/components/Toaster';
-import { EconomyError, ENERGY_MAX, ISLAND_STAGE } from '../../core/economy';
+import { EconomyError, ISLAND_STAGE } from '../../core/economy';
 import { FINAL_BOSS } from '../../core/map';
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
@@ -106,7 +106,7 @@ export function usePlay() {
     void saveRunSnapshot(null, test);
   };
 
-  const label = session ? 'Cargando…' : open ? (resumable ? 'Continuar' : 'Cerrar partida') : testMode ? 'Jugar' : `Jugar · energía ${eco.energy}/${ENERGY_MAX}`;
+  const label = session ? 'Cargando…' : open ? (resumable ? 'Continuar' : 'Cerrar partida') : 'Jugar';
 
   const element = (
     <>

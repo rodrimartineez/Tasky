@@ -65,17 +65,6 @@ export function HabitsLayout() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  // Bestia y Mapa se desplazan por dentro: la página de detrás queda fija para que el gesto no se lo quede ella
-  // (en iOS, con la barra del navegador cambiando de alto, a veces el scroll se iba al documento y la pantalla no se movía).
-  useEffect(() => {
-    if (!immersive) return;
-    const { style } = document.documentElement;
-    const previous = style.overflow;
-    style.overflow = 'hidden';
-    return () => {
-      style.overflow = previous;
-    };
-  }, [immersive]);
 
   return (
     <div className={`${styles.shell} ${immersive ? styles.immersive : ''}`}>

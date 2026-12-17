@@ -256,7 +256,7 @@ export function MapPage() {
       </header>
 
       <button type="button" className={styles.play} disabled={busy} onClick={() => play(altar || map.island ? ISLAND_STAGE : world && (index === map.active || dev) ? world.stage : active.stage)}>
-        <Play size={16} /> {label}
+        <Play size={18} /> {label}
       </button>
       {element}
 

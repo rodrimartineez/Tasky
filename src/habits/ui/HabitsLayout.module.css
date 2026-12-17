@@ -149,8 +149,11 @@
 }
 
 /* Pestaña Bestia: la escena llena todo el espacio bajo las pestañas. */
+/* Bestia y Mapa: fijas a los cuatro bordes de la pantalla (hasta las esquinas curvas del iPhone) y se desplazan por
+   dentro, así el gesto nunca se lo queda el documento de detrás. */
 .immersive {
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
 }
 .immersive .main {
   display: flex;
