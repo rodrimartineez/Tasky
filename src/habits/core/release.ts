@@ -31,8 +31,8 @@ export interface GameRelease {
  * publicar se pasa a la 1, que empieza de cero.
  */
 export const GAME_BUILD = {
-  // Publicado: sin modo desarrollador (ni menú Dev, ni catálogo de sprites, ni paneles de pruebas).
-  devTools: false,
+  // Desarrollo: modo desarrollador activo (menú Dev, catálogo de sprites y paneles de pruebas).
+  devTools: true,
   // Temporada 2 (2026-12-17): la 1 ya traía un huevo elegido; se empieza otra vez desde la elección del huevo.
   season: 2,
   startsOn: null as LocalDate | null,
