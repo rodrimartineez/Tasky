@@ -530,11 +530,11 @@ export type ProjKind =
   | 'fuse'
   /** Espejo de la Égida: arco alrededor del jugador que refleja los proyectiles enemigos (`orbitR` = radio). */
   | 'mirror'
-  /** Aliento de Brasa: chorro de fuego en cono que sigue a la bestia (`angle` = rumbo, `orbitR` = alcance, `sx` = duración total, `tx` = mitad del ángulo del cono). */
-  | 'breath'
+  /** Meteoros de Brasa: cae de (sx, sy) a (tx, ty) y estalla en `radius` px, dejando un cráter de lava (`splash`, `orbitR` s) y brasas. */
+  | 'emberfall'
   /** Gran Ola: frente de agua que cruza hacia `angle` (`orbitR` = mitad de su anchura, `sx` = duración total); arrastra lo que lleva dentro. */
   | 'tide'
-  /** Jaula Tesla: `pierce` pilones sobre un círculo de radio `orbitR` alrededor de (sx, sy), unidos por vallas de rayos; giran a `vx` rad/s. */
+  /** Jaula Tesla: anillo de rayos de radio `orbitR` alrededor de (sx, sy) con `pierce` puntos de descarga; gira a `vx` rad/s. */
   | 'cage'
   /** Espinas de Cuarzo: una línea de cristales desde (sx, sy) hacia `angle` que brotan tramo a tramo (`orbitR` = alcance, `vx` = segundos por tramo). */
   | 'quartz'

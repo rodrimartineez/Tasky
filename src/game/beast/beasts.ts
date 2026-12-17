@@ -1,3 +1,4 @@
+import { auraFx } from './aura';
 import type { EggColor, Form, FormState } from './forms';
 import { ellipse, furry, heart, PixelCanvas, tri, tube, type PartOptions, type Ramp } from './pixel';
 
@@ -271,7 +272,10 @@ const water: Beast = (g) => (pc, t, s) => {
   const { lift, breath, sway, tilt } = p;
   const rise = g * 1.5;
   const a = g === 2 ? auraLevel(s) : 0;
-  if (a) waterAura(pc, t, a);
+  if (a) {
+    auraFx(pc, t, a, 'water', auraRamp('water', a), s.still);
+    waterAura(pc, t, a);
+  }
   // cola de pez (detrás), que se mece, con su aleta en abanico (más grande con la edad)
   const [fx, fy] = [80 + sway * 2.5 + g * 2, 70 - g * 5 + lift];
   const fs = 1 + g * 0.3;
@@ -449,7 +453,10 @@ const electric: Beast = (g) => (pc, t, s) => {
   // corriendo no rebota ni anda: vuela, y el cuerpo sube y baja con el aleteo
   const lift = s.run === undefined ? p.lift : -p.wing * 1.5;
   const a = g === 2 ? auraLevel(s) : 0;
-  if (a) electricAura(pc, t, a);
+  if (a) {
+    auraFx(pc, t, a, 'electric', auraRamp('electric', a), s.still);
+    electricAura(pc, t, a);
+  }
   const crackle = p.happy || t % 2.6 < 0.3;
   const flick = crackle ? Math.floor(t * 9) : Math.floor(t * 1.5);
   const by = 70 - g * 2 + lift + breath * 0.4;
@@ -566,7 +573,10 @@ const stone: Beast = (g) => (pc, t, s) => {
   const p = poseOf(t, s);
   const { lift, breath, sway, tilt } = p;
   const a = g === 2 ? auraLevel(s) : 0;
-  if (a) stoneAura(pc, t, a, false);
+  if (a) {
+    auraFx(pc, t, a, 'stone', auraRamp('stone', a), s.still);
+    stoneAura(pc, t, a, false);
+  }
   const glow = g === 2 ? CRYSTAL[3] : null;
   const by = 72 - g * 1.5 + lift + breath * 0.25;
   // cola corta acabada en maza de roca (de adulto, con un cristal)
@@ -678,7 +688,10 @@ const plant: Beast = (g) => (pc, t, s) => {
   const p = poseOf(t, s);
   const { lift, breath, sway, tilt } = p;
   const a = g === 2 ? auraLevel(s) : 0;
-  if (a) plantAura(pc, t, a);
+  if (a) {
+    auraFx(pc, t, a, 'plant', auraRamp('plant', a), s.still);
+    plantAura(pc, t, a);
+  }
   // cola: pompón con una flor (dos de adulto)
   const [tx, ty] = [67 + sway + g, 72 - g * 2 + lift];
   P.part(furry(tx, ty, 6 + g * 0.6, 5.5 + g * 0.6, 0, Math.PI * 2, 8, 1.6), MOSS, { cx: tx, cy: ty, r: 6 });
@@ -798,7 +811,10 @@ const wind: Beast = (g) => (pc, t, s) => {
   const p = poseOf(t, s);
   const { breath, sway, tilt } = p;
   const a = g === 2 ? auraLevel(s) : 0;
-  if (a) windAura(pc, t, a);
+  if (a) {
+    auraFx(pc, t, a, 'wind', auraRamp('wind', a), s.still);
+    windAura(pc, t, a);
+  }
   // flota: sube y baja despacio; la nube va un poco por detrás
   const bob = (Math.sin(t * 1.6) - 1) * 1.8 + p.lift - g * 1.5;
   const cb = bob * 0.4;

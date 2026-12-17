@@ -8,15 +8,6 @@
   background: #07070a;
 }
 
-.empty {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  padding: 48px 16px;
-  text-align: center;
-  color: var(--text-muted);
-}
-
 .canvas {
   position: absolute;
   inset: 0;

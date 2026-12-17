@@ -1658,79 +1658,62 @@ ON_HIT.cataract = (_w, e) => void (e.sap = Math.max(0.2, (e.sap ?? 1) * 0.95));
 // ── Ataques de bestia (propios: no copian ninguna arma del catálogo) ───────────────────────────────
 
 const TAU = Math.PI * 2;
-/** Gira `a` hacia `b` como mucho `max` radianes. */
-function turnToward(a: number, b: number, max: number) {
-  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-  return a + Math.max(-max, Math.min(max, diff));
-}
 /** ¿Es un enemigo al que se puede inmovilizar o arrastrar? (la Muerte no) */
 const movable = (e: Enemy) => e.def.ai !== 'reaper';
 
 /**
- * Aliento de Brasa / del Volcán: chorro de fuego continuo (`breath`) pegado a la bestia que gira hacia el grupo más
- * cercano. Daña en el cono cada `tick` s (media apertura `half`, `halfVolcano` en el Volcán) y deja brasas en el suelo
- * (`patch`: segundos entre ellas; `patchLife`, `patchTick` y `patchDamage` × el daño del tick). Al apagarse, el Volcán
- * hace brotar `tongues` lenguas de lava en el extremo, de daño `tongueDamage` × el del tick.
+ * Meteoros de Brasa / Lluvia de Cometas: `amount` meteoros (`emberfall`) caen en diagonal desde el cielo sobre los
+ * enemigos más cercanos (a `range` px; sin enemigos, junto a la bestia) y tardan `fall` s en llegar. Al impactar estallan
+ * en `radius` px, dejan un cráter de lava (`splash` px, `orbitR` s) que quema cada `craterTick` s por `crater` × su daño
+ * y lanzan brasas: `embers` ascuas con `emberDamage` × el daño en `emberRadius` × el radio del impacto. La Lluvia de
+ * Cometas es más grande y sus ascuas son más y más fuertes. `sx`, `sy` = punto de partida (en el cielo); `tx`, `ty` = impacto.
  */
-export const BREATH = { tick: 0.12, half: 0.4, halfVolcano: 0.5, turn: 4, patch: 0.4, patchLife: 2, patchTick: 0.4, patchDamage: 0.7, tongues: 5, tongueDamage: 4, tongueRadius: 20 };
-const breath: Fire = (w, ws, index, n) => {
+export const EMBERFALL = { range: 190, fall: 0.7, stagger: 0.1, dropX: 80, dropY: 190, crater: 0.3, craterTick: 0.5, embers: 4, evoEmbers: 5, emberDamage: 0.5, emberRadius: 0.55, emberReach: 1.6 };
+const emberfall: Fire = (w, ws, index, n) => {
   const { player } = w;
-  const volcano = ws.id === 'beast_fire_evo';
-  const aim = aimAngle(w, 160);
+  const skip: number[] = [];
   for (let i = 0; i < n; i++) {
-    const p = spawnProjectile(w, 'breath', 'px', index, player.x, player.y);
-    p.sy = (i / n) * TAU; // desfase respecto al grupo más cercano (los siguientes alientos, hacia otros lados)
-    p.angle = aim + p.sy;
-    p.orbitR = ws.stats.area * player.stats.area;
-    p.life = p.sx = ws.stats.duration * player.stats.duration;
+    const target = nearestEnemy(w, player.x, player.y, EMBERFALL.range, skip);
+    const a = rand(w) * TAU;
+    const d = 40 + rand(w) * 70;
+    const p = spawnProjectile(w, 'emberfall', 'x_magma', index, 0, 0);
+    if (target) skip.push(target.uid);
+    p.tx = target ? target.x : player.x + Math.cos(a) * d;
+    p.ty = target ? target.y : player.y + Math.sin(a) * d;
+    p.sx = p.tx + EMBERFALL.dropX;
+    p.sy = p.ty - EMBERFALL.dropY;
+    p.x = p.sx;
+    p.y = p.sy;
+    p.total = p.life = EMBERFALL.fall + i * EMBERFALL.stagger;
     p.damage = ws.stats.damage;
+    p.radius = ws.stats.area * player.stats.area;
+    p.splash = p.radius * 0.85;
+    p.orbitR = ws.stats.duration * player.stats.duration;
     p.knockback = ws.stats.knockback;
-    p.tx = volcano ? BREATH.halfVolcano : BREATH.half;
-    p.total = 0;
     p.color = tint(ws, 0xff7a24);
   }
 };
 
-/** Daño del chorro en su cono y, de vez en cuando, una brasa en el suelo bajo él. */
-function breathTick(w: World, p: Projectile) {
-  const { player } = w;
-  const reach = p.orbitR;
-  const [dx, dy] = [Math.cos(p.angle), Math.sin(p.angle)];
-  const count = queryNear(player.x + dx * reach * 0.5, player.y + dy * reach * 0.5, reach * 0.62);
-  const targets = near.slice(0, count);
-  for (const e of targets) {
-    const ex = e.x - player.x;
-    const ey = e.y - player.y;
-    const d = Math.hypot(ex, ey) || 1;
-    if (d > reach + e.radius) continue;
-    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(ey, ex) - p.angle), Math.cos(Math.atan2(ey, ex) - p.angle)));
-    if (off > p.tx + Math.atan2(e.radius, d)) continue;
-    damageEnemy(w, e, p.damage, p.weapon, dx * p.knockback, dy * p.knockback);
-    if (rand(w) < 0.25) hitFx(w, p, e.x, e.y);
-  }
-  if (rand(w) < BREATH.tick / BREATH.patch) {
-    const a = p.angle + (rand(w) - 0.5) * p.tx * 1.3;
-    const r = reach * (0.4 + rand(w) * 0.55);
-    const { weapon, damage } = p;
-    const [x, y] = [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r];
-    deferred.push(() => pool(w, weapon, 'x_magma', x, y, 11 + reach * 0.07, damage * BREATH.patchDamage, BREATH.patchLife, BREATH.patchTick, 0xff5a1f));
-  }
-}
-
-/** Lenguas de lava del Aliento del Volcán al apagarse. */
-function lavaTongues(w: World, p: Projectile) {
-  const { player } = w;
-  const radius = BREATH.tongueRadius * Math.sqrt(player.stats.area);
-  for (let k = 0; k < BREATH.tongues; k++) {
-    const a = p.angle + (k / (BREATH.tongues - 1) - 0.5) * p.tx * 1.7;
-    const r = p.orbitR * (0.7 + (k % 2) * 0.28);
-    const [x, y, damage, weapon] = [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, p.damage * BREATH.tongueDamage, p.weapon];
-    deferred.push(() => {
-      blast(w, x, y, radius, damage, weapon, 40, 0xff5a1f, 0.4, true);
-      pool(w, weapon, 'x_magma', x, y, radius * 0.8, damage * 0.15, 2.4, 0.4, 0xff5a1f);
-    });
-  }
-  emit(w, { type: 'shake', power: 1.6 });
+function emberfallStep(w: World, p: Projectile, dt: number) {
+  const t = 1 - Math.max(0, p.life) / p.total;
+  p.x = p.sx + (p.tx - p.sx) * t;
+  p.y = p.sy + (p.ty - p.sy) * t;
+  p.angle += dt * 9;
+  if (p.life > 0) return;
+  const evo = weaponOf(w, p) === 'beast_fire_evo';
+  const { tx: x, ty: y, radius, damage, weapon, knockback, orbitR, splash } = p;
+  const color = p.color ?? 0xff7a24;
+  deferred.push(() => {
+    blast(w, x, y, radius, damage, weapon, knockback, color, 0.7);
+    pool(w, weapon, 'x_magma', x, y, splash ?? radius, damage * EMBERFALL.crater, orbitR, EMBERFALL.craterTick, 0xff5a1f);
+    const embers = evo ? EMBERFALL.evoEmbers : EMBERFALL.embers;
+    const start = rand(w) * TAU;
+    for (let k = 0; k < embers; k++) {
+      const a = start + (k / embers) * TAU;
+      const reach = radius * EMBERFALL.emberReach;
+      blast(w, x + Math.cos(a) * reach, y + Math.sin(a) * reach * 0.8, radius * EMBERFALL.emberRadius, damage * EMBERFALL.emberDamage, weapon, knockback * 0.5, 0xffb347, 0, true);
+    }
+  });
 }
 
 /**
@@ -1803,10 +1786,10 @@ function tideStep(w: World, p: Projectile, dt: number) {
 }
 
 /**
- * Jaula Tesla / de Tormenta: planta `amount` pilones (`pierce`) en círculo de radio `orbitR` alrededor de la bestia (`sx`,
- * `sy`: el centro, que la sigue despacio a `follow` por segundo) unidos por vallas de rayos. Cada `tick` s, lo que toca
- * una valla (`fence` px) recibe el daño y se frena `chill` s. Al acabar, cada pilón descarga (`discharge` × el daño en
- * `radius` px). El Tormenta gira a `speed` rad/s. `ty` = duración total, para el dibujo.
+ * Jaula Tesla / de Tormenta: un anillo de rayos de radio `orbitR` alrededor de la bestia (`sx`, `sy`: el centro, que la
+ * sigue despacio a `follow` por segundo) con `amount` puntos de descarga (`pierce`) repartidos por él. Cada `tick` s, lo
+ * que toca el anillo (`fence` px de grosor) recibe el daño y se frena `chill` s. Al acabar, cada punto descarga
+ * (`discharge` × el daño en `radius` px). El Tormenta gira a `speed` rad/s. `ty` = duración total, para el dibujo.
  */
 export const CAGE = { tick: 0.25, fence: 7, chill: 0.7, follow: 1.5, discharge: 3, evoDischarge: 5, radius: 30, charge: 0.6 };
 const cage: Fire = (w, ws, index) => {
@@ -1820,7 +1803,7 @@ const cage: Fire = (w, ws, index) => {
   p.pierce = Math.max(3, Math.round(ws.stats.amount));
   p.vx = ws.stats.speed;
   p.damage = ws.stats.damage;
-  p.color = tint(ws, 0xffe14a);
+  p.color = tint(ws, 0x5ad2ff);
   if (!live) {
     p.sx = player.x;
     p.sy = player.y;
@@ -1831,7 +1814,7 @@ const cage: Fire = (w, ws, index) => {
   }
 };
 
-/** Posición de cada pilón de una jaula. */
+/** Posición de cada punto de descarga de una jaula. */
 const cagePylons = (p: Projectile) => Array.from({ length: p.pierce }, (_, i) => [p.sx + Math.cos(p.angle + (i / p.pierce) * TAU) * p.orbitR, p.sy + Math.sin(p.angle + (i / p.pierce) * TAU) * p.orbitR] as const);
 
 function cageStep(w: World, p: Projectile, dt: number) {
@@ -1846,17 +1829,8 @@ function cageStep(w: World, p: Projectile, dt: number) {
   p.total -= dt;
   if (p.total <= 0) {
     p.total += CAGE.tick;
-    const zapped = new Set<Enemy>();
-    for (let i = 0; i < nodes.length; i++) {
-      const [ax, ay] = nodes[i];
-      const [bx, by] = nodes[(i + 1) % nodes.length];
-      const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
-      const len = Math.hypot(bx - ax, by - ay) || 1;
-      for (const e of near.slice(0, queryNear(mx, my, len / 2 + CAGE.fence + 8))) {
-        const u = Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / (len * len)));
-        if (Math.hypot(e.x - (ax + (bx - ax) * u), e.y - (ay + (by - ay) * u)) <= CAGE.fence + e.radius * 0.6) zapped.add(e);
-      }
-    }
+    // Anillo de rayos: lo que toca la banda de `fence` px alrededor del círculo de radio `orbitR`.
+    const zapped = near.slice(0, queryNear(p.sx, p.sy, p.orbitR + CAGE.fence + 24)).filter((e) => Math.abs(Math.hypot(e.x - p.sx, e.y - p.sy) - p.orbitR) <= CAGE.fence + e.radius * 0.6);
     for (const e of zapped) {
       damageEnemy(w, e, p.damage, p.weapon, 0, 0);
       if (movable(e)) e.chill = Math.max(e.chill ?? 0, CAGE.chill);
@@ -1869,10 +1843,10 @@ function cageStep(w: World, p: Projectile, dt: number) {
     const { damage, weapon, color } = p;
     nodes.forEach(([x, y], i) => {
       const [nx, ny] = nodes[(i + 1) % nodes.length];
-      emit(w, { type: 'line', x, y: y - 9, x2: nx, y2: ny - 9, color: color ?? 0xffe14a });
-      deferred.push(() => blast(w, x, y, radius, damage * (evo ? CAGE.evoDischarge : CAGE.discharge), weapon, 20, color ?? 0xffe14a, 0.4, true));
+      emit(w, { type: 'line', x, y, x2: nx, y2: ny, color: color ?? 0x5ad2ff });
+      deferred.push(() => blast(w, x, y, radius, damage * (evo ? CAGE.evoDischarge : CAGE.discharge), weapon, 20, color ?? 0x5ad2ff, 0.4, true));
     });
-    emit(w, { type: 'flash', color: color ?? 0xffe14a, power: 0.18 });
+    emit(w, { type: 'flash', color: color ?? 0x5ad2ff, power: 0.18 });
     emit(w, { type: 'shake', power: 1.8 });
   }
 }
@@ -2116,7 +2090,7 @@ const FIRE: Record<string, Fire> = {
   chain: chainArc,
   quake,
   vortex: singularity,
-  beast_fire: breath,
+  beast_fire: emberfall,
   beast_water: tide,
   beast_electric: cage,
   beast_stone: quartz,
@@ -2751,18 +2725,9 @@ export function updateProjectiles(w: World, dt: number) {
         }
         break;
       }
-      case 'breath': {
-        p.x = player.x;
-        p.y = player.y;
-        p.angle = turnToward(p.angle, aimAngle(w, 160) + p.sy, BREATH.turn * dt);
-        p.total -= dt;
-        if (p.total <= 0) {
-          p.total += BREATH.tick;
-          breathTick(w, p);
-        }
-        if (p.life <= 0 && weaponOf(w, p) === 'beast_fire_evo') lavaTongues(w, p);
+      case 'emberfall':
+        emberfallStep(w, p, dt);
         break;
-      }
       case 'tide':
         tideStep(w, p, dt);
         break;

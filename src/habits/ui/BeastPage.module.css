@@ -410,10 +410,11 @@
 .picker {
   flex: 1;
   display: grid;
-  align-content: center;
+  /* "safe": si el contenido no cabe, empieza arriba en vez de quedar cortado por encima (el título se veía como un punto). */
+  align-content: safe center;
   justify-items: center;
   gap: 16px;
-  padding: 24px 16px;
+  padding: 32px 16px 24px;
   overflow-y: auto;
   text-align: center;
   background: radial-gradient(circle at 50% 60%, #2e1f15, #060504 70%);
@@ -421,9 +422,16 @@
 
 .picker h1 {
   margin: 0;
+  flex-shrink: 0;
   font-family: var(--hb-pixel-font);
-  color: var(--hb-gold);
-  text-shadow: 0 3px 0 var(--hb-ink);
+  font-size: clamp(28px, 7vw, 44px);
+  line-height: 1.15;
+  letter-spacing: 1px;
+  color: #ffd9a0;
+  text-shadow:
+    0 3px 0 #b45309,
+    0 6px 0 var(--hb-ink),
+    0 0 24px rgba(251, 146, 60, 0.55);
 }
 
 .picker p {

@@ -73,9 +73,11 @@ export function HabitPage() {
             <circle className={styles.ringFill} cx="60" cy="60" r="52" pathLength={1} />
           </svg>
           <div className={styles.ringText}>
-            <FlameIcon size={20} />
+            <span className={styles.flame}>
+              <FlameIcon size={24} />
+            </span>
             <b>{streak}</b>
-            <small>{streak === 1 ? unitWord.replace(/s$/, '') : unitWord} de racha</small>
+            <small>{streak === 1 ? unitWord.replace(/s$/, '') : unitWord}</small>
           </div>
         </div>
         <div className={styles.stats}>

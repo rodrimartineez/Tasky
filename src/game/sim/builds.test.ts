@@ -1204,7 +1204,7 @@ describe('ataques de bestia', () => {
   };
 
   it('cada ataque tiene su proyectil propio, distinto al de las armas del catálogo', () => {
-    const kinds = ['breath', 'tide', 'cage', 'quartz', 'roots', 'eye'];
+    const kinds = ['emberfall', 'tide', 'cage', 'quartz', 'roots', 'eye'];
     ['fire', 'water', 'electric', 'stone', 'plant', 'wind'].forEach((el, i) => {
       for (const id of [`beast_${el}`, `beast_${el}_evo`]) {
         const { w } = beastWorld(id);
@@ -1214,14 +1214,18 @@ describe('ataques de bestia', () => {
     });
   });
 
-  it('Aliento de Brasa daña en cono y deja brasas en el suelo; no a quien está a la espalda', () => {
-    const { w, e } = beastWorld('beast_fire');
-    const behind = dummy(w, w.player.x - 40, w.player.y);
-    run(w, 1);
+  it('Meteoros de Brasa caen sobre el enemigo, lo dañan y dejan un cráter de lava; la Lluvia de Cometas lanza más brasas', () => {
+    const { w, e } = beastWorld('beast_fire', 90);
+    until(w, 'emberfall');
+    const rocks = w.projectiles.filter((p) => p.kind === 'emberfall');
+    expect(rocks).toHaveLength(3);
+    expect(Math.hypot(rocks[0].tx - e.x, rocks[0].ty - e.y)).toBeLessThan(2);
+    run(w, 1.2);
     expect(e.hp).toBeLessThan(e.maxHp);
-    expect(behind.hp).toBe(behind.maxHp);
-    run(w, 0.4);
     expect(w.projectiles.some((p) => p.kind === 'cloud')).toBe(true);
+    const evo = beastWorld('beast_fire_evo', 90);
+    until(evo.w, 'emberfall');
+    expect(evo.w.projectiles.filter((p) => p.kind === 'emberfall')).toHaveLength(5);
   });
 
   it('Gran Ola arrastra al enemigo hacia delante; el Maremoto lo frena', () => {
@@ -1235,20 +1239,17 @@ describe('ataques de bestia', () => {
     expect(evo.e.chill ?? 0).toBeGreaterThan(0);
   });
 
-  it('Jaula Tesla planta tres pilones y daña y frena a lo que cruza sus vallas; la de Tormenta, cuatro que giran', () => {
+  it('Anillo Tesla daña y frena a lo que cruza su borde (no a lo que está dentro); el de Tormenta tiene cuatro puntos que giran', () => {
     const { w } = beastWorld('beast_electric', 500);
     until(w, 'cage');
     const cage = w.projectiles.find((p) => p.kind === 'cage')!;
     expect(cage.pierce).toBe(3);
-    const fence = dummy(w, cage.sx, cage.sy);
-    // Se coloca justo sobre la valla entre el pilón 0 y el 1.
-    const [ax, ay] = [cage.sx + Math.cos(cage.angle) * cage.orbitR, cage.sy + Math.sin(cage.angle) * cage.orbitR];
-    const [bx, by] = [cage.sx + Math.cos(cage.angle + TWO_PI / 3) * cage.orbitR, cage.sy + Math.sin(cage.angle + TWO_PI / 3) * cage.orbitR];
-    fence.x = (ax + bx) / 2;
-    fence.y = (ay + by) / 2;
+    const rim = dummy(w, cage.sx + cage.orbitR, cage.sy);
+    const inside = dummy(w, cage.sx, cage.sy + 10);
     rebuildGrid(w);
     run(w, 0.6);
-    expect(fence.hp).toBeLessThan(fence.maxHp);
+    expect(rim.hp).toBeLessThan(rim.maxHp);
+    expect(inside.hp).toBe(inside.maxHp);
     const evo = beastWorld('beast_electric_evo', 500);
     until(evo.w, 'cage');
     const storm = evo.w.projectiles.find((p) => p.kind === 'cage')!;
@@ -1306,4 +1307,3 @@ describe('ataques de bestia', () => {
     for (const el of ['fire', 'water', 'electric', 'stone', 'plant', 'wind']) expect(WEAPON_BY_ID.get(`beast_${el}`)!.base.damage).toBeLessThan(WEAPON_BY_ID.get('whip')!.base.damage);
   });
 });
-const TWO_PI = Math.PI * 2;

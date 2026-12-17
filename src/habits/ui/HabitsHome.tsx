@@ -20,7 +20,6 @@ import { useMediaQuery } from '../../ui/components/useMediaQuery';
 import { BeastMini } from './BeastMini';
 import { HabitCard } from './HabitCard';
 import { HabitFormDialog } from './HabitFormDialog';
-import { SwordIcon } from './icons';
 import { useHabitViews, type HabitView } from './view';
 import cardStyles from './HabitCard.module.css';
 import styles from './HabitsHome.module.css';
@@ -54,15 +53,41 @@ export function HabitsHome() {
 
       {activeViews.length === 0 ? (
         <div className={styles.empty}>
-          <SwordIcon size={40} />
-          <p className={styles.emptyTitle}>Empieza tu aventura</p>
+          <div className={styles.emptyArt} aria-hidden="true">
+            <span className={styles.emptyGlow} />
+            <svg viewBox="0 0 120 140" className={styles.emptyEgg}>
+              <defs>
+                <linearGradient id="hb-egg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#ffe08a" />
+                  <stop offset="0.55" stopColor="#ff9f3a" />
+                  <stop offset="1" stopColor="#c4502a" />
+                </linearGradient>
+              </defs>
+              <path d="M60 6C36 6 14 58 14 88c0 28 20 46 46 46s46-18 46-46C106 58 84 6 60 6z" fill="url(#hb-egg)" />
+              <path d="M18 84l16-12 14 14 12-16 14 14 14-12 14 12" fill="none" stroke="#2a1608" strokeOpacity="0.55" strokeWidth="4" strokeLinejoin="round" />
+              <ellipse cx="42" cy="46" rx="9" ry="16" fill="#fff" fillOpacity="0.28" transform="rotate(18 42 46)" />
+            </svg>
+            <span className={`${styles.spark} ${styles.s1}`} />
+            <span className={`${styles.spark} ${styles.s2}`} />
+            <span className={`${styles.spark} ${styles.s3}`} />
+          </div>
+          <p className={styles.emptyTitle}>Tu bestia espera su primer hábito</p>
           <p className={styles.emptyText}>
-            Crea un hábito para hacer más (leer, caminar…) o uno para hacer menos (mirar el móvil…). Cada hábito cumplido da energía para
-            jugar y ADN para hacer más fuerte a tu bestia.
+            Cada hábito cumplido da energía para jugar y ADN para hacer más fuerte a tu bestia. Empieza con uno pequeño: en un minuto
+            lo tienes.
           </p>
           <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
-            Crear el primer hábito
+            Crear mi primer hábito
           </Button>
+          <ul className={styles.chips} aria-label="Ideas para empezar">
+            {['Beber agua', 'Leer 20 min', 'Menos móvil'].map((idea) => (
+              <li key={idea}>
+                <button type="button" className={styles.chip} onClick={() => setCreating(true)}>
+                  {idea}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : (
         <>

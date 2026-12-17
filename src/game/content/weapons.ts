@@ -582,8 +582,8 @@ const TUNA_EXTRAS: WeaponDef[] = [
  * comportamiento y su dibujo propios (sim/weapons.ts y render/renderer.ts, claves `beast_<elemento>`); la forma adulta
  * trae la versión evolucionada (`beast_<elemento>_evo`), más grande y potente, sin niveles. No se ofrecen al subir de
  * nivel salvo a su bestia. Su daño base ya lleva el ×0,8 de ajuste frente a un arma base buena del mismo nivel.
- * - Fuego: aliento en llamas continuo que barre un cono y deja el suelo ardiendo. Agua: ola gigante que arrastra.
- * - Electricidad: jaula de pilones con vallas de rayos. Piedra: líneas de cristal que brotan en abanico.
+ * - Fuego: meteoros que caen sobre los enemigos y dejan cráteres. Agua: ola gigante que arrastra.
+ * - Electricidad: anillo de rayos irregular a su alrededor. Piedra: líneas de cristal que brotan en abanico.
  * - Planta: raíces que atrapan y drenan vida. Viento: cúpula que repele y, al cerrarse, implosiona.
  */
 const BEAST_DEFS: {
@@ -600,24 +600,24 @@ const BEAST_DEFS: {
 }[] = [
   {
     element: 'fire',
-    name: 'Aliento de Brasa',
-    description: 'Exhala un chorro de fuego en cono hacia el grupo más cercano: quema a todos y deja el suelo ardiendo.',
-    attack: 'Cono de fuego continuo',
+    name: 'Meteoros de Brasa',
+    description: 'Meteoros en llamas caen del cielo sobre los enemigos más cercanos: estallan, dejan un cráter de lava ardiendo y lanzan brasas.',
+    attack: 'Meteoros que caen y dejan cráteres',
     color: 0xff7a24,
-    base: s({ damage: 6, cooldown: 1.7, area: 70, duration: 1, knockback: 8 }),
+    base: s({ damage: 18, cooldown: 2, amount: 3, area: 28, duration: 2, knockback: 14 }),
     levels: [
-      L('+20 % de alcance', { area: 14 }),
-      L('+2 de daño', { damage: 2 }),
-      L('El aliento dura más', { duration: 0.25 }),
-      L('+2 de daño y respira más a menudo', { damage: 2, cooldown: -0.2 }),
-      L('+20 % de alcance', { area: 14 }),
-      L('+2 de daño', { damage: 2 }),
-      L('Un segundo aliento a tu espalda y +2 de daño', { amount: 1, damage: 2 }),
+      L('+20 % de radio de impacto', { area: 6 }),
+      L('+5 de daño', { damage: 5 }),
+      L('Los cráteres arden 0,5 s más', { duration: 0.5 }),
+      L('+5 de daño y caen más a menudo', { damage: 5, cooldown: -0.2 }),
+      L('+20 % de radio de impacto', { area: 6 }),
+      L('+5 de daño', { damage: 5 }),
+      L('Un meteoro más y +5 de daño', { amount: 1, damage: 5 }),
     ],
     evolved: {
-      name: 'Aliento del Volcán',
-      description: 'Un cono larguísimo de lava incandescente; al apagarse, lenguas de lava estallan en su extremo.',
-      base: s({ damage: 15, cooldown: 1.5, area: 110, duration: 1.3, knockback: 12 }),
+      name: 'Lluvia de Cometas',
+      description: 'Cometas enormes de cola dorada y azul: cada impacto es más grande, deja un cráter que arde más y lanza una corona de brasas.',
+      base: s({ damage: 36, cooldown: 1.9, amount: 5, area: 40, duration: 3, knockback: 20 }),
     },
   },
   {
@@ -645,23 +645,23 @@ const BEAST_DEFS: {
   },
   {
     element: 'electric',
-    name: 'Jaula Tesla',
-    description: 'Planta tres pilones a tu alrededor unidos por vallas de rayos que dañan y frenan a quien las cruce; al final descargan.',
-    attack: 'Pilones con vallas de rayos',
-    color: 0xffe14a,
+    name: 'Anillo Tesla',
+    description: 'Un anillo de voltaje, irregular y con picos afilados, rodea a la bestia: daña y frena a quien lo cruce y, al final, descarga.',
+    attack: 'Anillo de rayos',
+    color: 0x5ad2ff,
     base: s({ damage: 10, cooldown: 5.5, amount: 3, area: 66, duration: 4, knockback: 0 }),
     levels: [
       L('+15 % de radio', { area: 10 }),
       L('+4 de daño', { damage: 4 }),
-      L('La jaula dura 1 s más', { duration: 1 }),
+      L('El anillo dura 1 s más', { duration: 1 }),
       L('+4 de daño y se levanta antes', { damage: 4, cooldown: -0.5 }),
       L('+15 % de radio', { area: 10 }),
       L('+4 de daño', { damage: 4 }),
-      L('La jaula dura 1 s más y +4 de daño', { duration: 1, damage: 4 }),
+      L('El anillo dura 1 s más y +4 de daño', { duration: 1, damage: 4 }),
     ],
     evolved: {
-      name: 'Jaula de Tormenta',
-      description: 'Cuatro pilones en cuadrado que giran sin parar, con vallas más fuertes y una descarga final enorme.',
+      name: 'Anillo de Tormenta',
+      description: 'Un anillo mayor y más furioso, con más picos que giran sin parar y una descarga final enorme.',
       base: s({ damage: 24, cooldown: 5, amount: 4, area: 88, speed: 0.9, duration: 5, knockback: 0 }),
     },
   },

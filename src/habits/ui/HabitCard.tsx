@@ -17,19 +17,25 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
   const ratio = target / habit.step;
   const portions = build && habit.period === 'weekly' && Number.isInteger(ratio) && ratio >= 2 && ratio <= 10 ? ratio : 0;
 
+  const bonus = build && over > 0;
+  const overflow = !build && over > 0;
+  // Fracción del tramo extra: en la barra de reducción, la parte de lo registrado que excede el límite.
+  const overShare = overflow ? over / amount : 0;
+  const ringOver = Math.min(1, over / target);
+
   const status = build
     ? met
-      ? '¡Cumplido!'
+      ? `${formatAmount(amount)} / ${withUnit(target, habit.unit)}${bonus ? ' · ¡de más!' : ' · ¡Cumplido!'}`
       : `${formatAmount(amount)} / ${withUnit(target, habit.unit)}`
-    : over > 0
-      ? `Límite superado (+${withUnit(over, habit.unit)})`
+    : overflow
+      ? `${formatAmount(amount)} / ${withUnit(target, habit.unit)} · +${withUnit(over, habit.unit)}`
       : `${formatAmount(remaining)} / ${withUnit(target, habit.unit)} disponibles`;
 
   return (
     <motion.article
       layout={!handle}
-      className={`${styles.card} ${build ? styles.build : styles.reduce} ${met ? styles.met : ''} ${over > 0 ? styles.over : ''}`}
-      style={{ '--fill': fill } as CSSProperties}
+      className={`${styles.card} ${build ? styles.build : styles.reduce} ${met ? styles.met : ''} ${overflow ? styles.over : ''} ${bonus ? styles.bonus : ''}`}
+      style={{ '--fill': overflow ? 1 : fill, '--over': overShare } as CSSProperties}
     >
       {handle}
       <Link to={`/habits/habit/${habit.id}`} className={styles.main}>
@@ -65,15 +71,19 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
         ) : (
           <div className={styles.bar} aria-hidden="true">
             <span className={styles.barFill} />
+            {overflow && <span className={styles.barOver} />}
           </div>
         )}
-        <p className={styles.status}>{status}</p>
+        <p className={styles.status}>
+          {status}
+          {bonus && <span className={styles.bonusBadge}>+{formatAmount(over)}</span>}
+        </p>
       </Link>
 
       {!archived && (
         <div className={styles.actions}>
           {single ? (
-            <Ring fill={fill}>
+            <Ring fill={overflow ? 1 : fill} over={overflow ? ringOver : 0}>
             <motion.button
               type="button"
               whileTap={{ scale: 0.9 }}
@@ -97,7 +107,7 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
                 {build ? <Minus /> : <Plus />}
               </button>
               {/* Registrar: en los de reducción cada ocurrencia gasta límite disponible (−). */}
-              <Ring fill={fill}>
+              <Ring fill={overflow ? 1 : fill} over={overflow ? ringOver : 0}>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.9 }}
@@ -120,12 +130,13 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
 }
 
 /** Anillo de progreso (0-1) alrededor del botón principal; se rellena con una transición suave. */
-function Ring({ fill, children }: { fill: number; children: ReactNode }) {
+function Ring({ fill, over, children }: { fill: number; over: number; children: ReactNode }) {
   return (
     <span className={styles.ring}>
       <svg className={styles.ringSvg} viewBox="0 0 44 44" aria-hidden="true">
         <circle className={styles.ringTrack} cx="22" cy="22" r="19" />
         <circle className={styles.ringFill} cx="22" cy="22" r="19" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - Math.min(1, Math.max(0, fill))} />
+        {over > 0 && <circle className={styles.ringOver} cx="22" cy="22" r="15.5" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - over} />}
       </svg>
       {children}
     </span>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ArrowLeft, Footprints, Map as MapIcon, Minus, Play, Plus, Skull, Sparkles } from 'lucide-react';
 import { EGG_INFO } from '../core/beast';
 import { FINAL_BOSS, ISLAND_STAGE, stepsToNext, WORLD_COUNT } from '../core/map';
@@ -11,6 +10,7 @@ import { Overview, WORLD_SPOTS } from './map/Overview';
 import { Warp, WARP_MS, WARP_SWAP } from './map/Warp';
 import { WorldMap } from './map/WorldMap';
 import { Altar } from './map/Altar';
+import { NoBeast } from './map/NoBeast';
 import { useBeast } from './useBeast';
 import { useBeasts, useMap } from './useMap';
 import { usePlay } from './play/usePlay';
@@ -163,13 +163,7 @@ export function MapPage() {
     later(5000, () => setReveal(null));
   };
 
-  if (!choice)
-    return (
-      <div className={styles.empty}>
-        <p>Elige tu huevo en la pestaña Bestia para empezar a recorrer el mapa.</p>
-        <Link to="/habits/bestia">Ir a Bestia</Link>
-      </div>
-    );
+  if (!choice) return <NoBeast />;
 
   const active = map.worlds[map.active];
   const activeProgress = map.progress[map.active];

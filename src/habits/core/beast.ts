@@ -23,7 +23,7 @@ export const GOAL_SHARE = 0.6;
 export const WOOD_EVERY = 7;
 export const WOOD_MAX = 2;
 /** Peldaños de crecimiento: cría, joven, forma final y los 4 colores de aura. */
-export const LADDER: readonly number[] = [0, 3, 7, 30, 45, 100, 200, 365];
+export const LADDER: readonly number[] = [0, 3, 7, 30, 50, 100, 200, 400];
 
 export type BeastStage = 'egg' | 'cria' | 'joven' | 'adulto';
 

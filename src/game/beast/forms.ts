@@ -1,3 +1,4 @@
+import { auraFx } from './aura';
 import { ellipse, furry, heart, PixelCanvas, tri, tube, type Ramp } from './pixel';
 import { BEASTS, ELEMENT_AURAS, runOf } from './beasts';
 
@@ -634,6 +635,7 @@ const fireFox =
     // aura: llamaradas detrás del zorro, como una hoguera que sube; cada lengua crece y se encoge a su ritmo, más
     // altas en el centro, y se inclinan un poco hacia fuera. Del color de su nivel.
     if (aura > 0) {
+      auraFx(pc, t, aura, 'fire', fireRamp, s.still);
       const n = 7 + (aura > 2 ? 2 : 0);
       for (let i = 0; i < n; i++) {
         const u = i / (n - 1) - 0.5;

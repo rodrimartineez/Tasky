@@ -38,7 +38,7 @@ import { drawGroundPool, POOL_LOOP, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
 import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
-import { drawBreath } from '../fx/emberBreath';
+import { drawEmberMeteor } from '../fx/emberMeteor';
 import { drawTide } from '../fx/tideWave';
 import { drawCage } from '../fx/teslaCage';
 import { drawQuartzSpike } from '../fx/quartzSpike';
@@ -281,7 +281,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas(), breath: new PixelfxCanvas(), tide: new PixelfxCanvas(), cage: new PixelfxCanvas(), quartz: new PixelfxCanvas(), roots: new PixelfxCanvas(), typhoon: new PixelfxCanvas(), twister: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas(), tide: new PixelfxCanvas(), cage: new PixelfxCanvas(), quartz: new PixelfxCanvas(), roots: new PixelfxCanvas(), typhoon: new PixelfxCanvas(), twister: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -2067,8 +2067,8 @@ export class Renderer {
       case 'dial':
         this.drawTimeDial(pool, shot);
         return;
-      case 'breath':
-        this.drawBreath(pool, shot);
+      case 'emberfall':
+        this.drawEmberfall(pool, shot);
         return;
       case 'tide':
         this.drawGreatWave(pool, shot);
@@ -2597,27 +2597,19 @@ export class Renderer {
     }
   }
 
-  /** Aliento de Brasa / del Volcán: cono de fuego pegado a la bestia, con chispas y destellos de brasa. */
-  private drawBreath(pool: Pool, shot: Projectile) {
-    const reach = Math.max(24, Math.round(shot.orbitR / 6) * 6);
-    const half = shot.tx;
-    const left = shot.life;
-    const options = {
-      reach,
-      half,
-      volcano: shot.tx > 0.45,
-      fade: Math.min(1, (shot.sx - left) / 0.12 + 0.2, left / 0.18),
-      seed: 4,
-    };
-    const E = Math.ceil(reach * Math.tan(half)) + 14;
-    const sprite = this.drawPixelfx(pool, this.pixelfx.breath, shot.x, shot.y - 2, [reach + 24, E * 2, 8, E], (p) => drawBreath(p, this.clock, options));
-    sprite.rotation = shot.angle;
-    sprite.scale.set(shot.orbitR / reach);
-    if (Math.random() < 0.5) {
-      const a = shot.angle + (Math.random() - 0.5) * half * 1.6;
-      const d = shot.orbitR * (0.3 + Math.random() * 0.7);
-      this.spark(shot.x + Math.cos(a) * d, shot.y + Math.sin(a) * d, Math.cos(a) * 30, Math.sin(a) * 30 - 30, 0.5, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
-    }
+  /** Meteoros de Brasa / Lluvia de Cometas: diana de fuego en el suelo y bola de fuego que cae en diagonal con su cola. */
+  private drawEmberfall(pool: Pool, shot: Projectile) {
+    const comet = this.weaponIds[shot.weapon] === 'beast_fire_evo';
+    const t = 1 - Math.max(0, shot.life) / shot.total;
+    this.drawTelegraph(this.floor, shot.tx, shot.ty, shot.radius, 0xff6a2a, t);
+    const frame = Math.floor(this.clock * 12) % 6;
+    const size = comet ? 10 : 7;
+    const painted = this.pixelfx.proj.bake(`ember:${comet}:${frame}`, 110, 120, 45, 105, (p) => drawEmberMeteor(p, frame / 6, { size, comet, seed: 3 }));
+    const rock = pool.next(painted.texture);
+    rock.anchor.set(painted.anchorX, painted.anchorY);
+    rock.position.set(shot.x, shot.y);
+    rock.scale.set(0.5 + 0.5 * t);
+    if (Math.random() < 0.5) this.spark(shot.x + (Math.random() - 0.5) * 8, shot.y + 4, 14, 24, 0.4, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
   }
 
   /** Gran Ola / Maremoto: pared de agua con espuma en la cresta que cruza hacia delante. */
@@ -2637,7 +2629,7 @@ export class Renderer {
     }
   }
 
-  /** Jaula Tesla / de Tormenta: pilones, vallas de rayos y suelo cargado en un solo lienzo centrado en la jaula. */
+  /** Jaula Tesla / de Tormenta: anillo de rayos irregular con sus puntos de descarga, en un solo lienzo centrado en la jaula. */
   private drawTeslaCage(pool: Pool, shot: Projectile) {
     const R = shot.orbitR;
     const left = shot.life;
@@ -2645,7 +2637,7 @@ export class Renderer {
       radius: R,
       n: shot.pierce,
       angle: shot.angle,
-      color: shot.color ?? 0xffe14a,
+      color: shot.color ?? 0x5ad2ff,
       fade: Math.min(1, (shot.ty - left) * 4 + 0.2, left * 3),
       charge: Math.max(0, 1 - left / 0.6),
       storm: this.weaponIds[shot.weapon] === 'beast_electric_evo',
@@ -2653,7 +2645,7 @@ export class Renderer {
     };
     const half = Math.ceil(R) + 24;
     this.drawPixelfx(pool, this.pixelfx.cage, shot.sx, shot.sy, [half * 2, half * 2, half, half], (p) => drawCage(p, this.clock, options));
-    if (Math.random() < 0.4) this.spark(shot.sx + (Math.random() - 0.5) * R * 1.6, shot.sy + (Math.random() - 0.5) * R * 1.6, 0, -20, 0.3, 0xfff27a, { size: 1 });
+    if (Math.random() < 0.4) this.spark(shot.sx + (Math.random() - 0.5) * R * 1.6, shot.sy + (Math.random() - 0.5) * R * 1.6, 0, -20, 0.3, 0xbfeaff, { size: 1 });
   }
 
   /** Espinas de Cuarzo: un racimo de cristal en cada tramo que ya ha brotado (los cristales se pintan una vez por edad). */
