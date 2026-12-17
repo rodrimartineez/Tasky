@@ -137,7 +137,8 @@ export function WorldMap({
   }, `world:${index}:${here}`);
   // Al entrar, la cámara va a la bestia. Lo nuevo desde la última vez que se vio este mundo se anima: un nivel ganado,
   // la bestia lo celebra; un nivel con sus pasos completos, el camino se enciende y la bestia camina hasta él.
-  const advance = useRef<{ from: number; to: number; at: number; landed?: boolean } | null>(null);
+  /** `base`: parte del tramo ya cubierta con pasos cuando empieza el avance (la luz sigue desde ahí). */
+  const advance = useRef<{ from: number; to: number; at: number; base: number; landed?: boolean } | null>(null);
   const cheer = useRef<number | null>(null);
   /** Saltos de la celebración en curso: tres al ganar, uno al llegar a un nivel nuevo. */
   const cheerHops = useRef(3);
@@ -154,7 +155,7 @@ export function WorldMap({
     if (fill.current === null) fill.current = prev && prev.depth === depth ? (prev.frac ?? 0) : 0;
     if (paused) {
       // Con algo encima, la bestia espera en el nivel de antes hasta que se vea el mapa.
-      if (walks && !advance.current) advance.current = { from: here - 1, to: here, at: Infinity };
+      if (walks && !advance.current) advance.current = { from: here - 1, to: here, at: Infinity, base: fill.current ?? 0 };
     } else {
       all[index] = { here, depth, frac };
       try {
@@ -169,7 +170,7 @@ export function WorldMap({
         cheerHops.current = 3;
         delay = 250 + CHEER_MS;
       }
-      if (walks) advance.current = { from: here - 1, to: here, at: now + delay };
+      if (walks) advance.current = { from: here - 1, to: here, at: now + delay, base: fill.current ?? 0 };
     }
     // La cámara, a la bestia (o a donde empieza a caminar), una vez por nivel. Al volver a la pestaña sin novedades,
     // el mapa se queda donde se dejó.
@@ -288,10 +289,12 @@ export function WorldMap({
           ctx.lineCap = 'butt';
         }
         if (lighting) {
-          // La luz recorre el tramo: la calzada se vuelve del color de lo recorrido y en la punta va un destello.
+          // La luz recorre el tramo desde lo que ya estaba cubierto: la calzada se vuelve del color de lo recorrido.
+          const base = adv?.base ?? 0;
+          if (base > 0.001) fillRoad(roadPath(c, c.from, c.from + (c.to - c.from) * base));
           const e = smoothstep(Math.max(0, advMs) / LIGHT_MS);
           if (e > 0.001) {
-            const tip = c.from + (c.to - c.from) * e;
+            const tip = c.from + (c.to - c.from) * (base + (1 - base) * e);
             const part = roadPath(c, c.from, tip);
             ctx.lineCap = 'round';
             fillRoad(part);

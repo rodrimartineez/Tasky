@@ -76,6 +76,8 @@ export function MapPage() {
   const [isle, setIsle] = useState<'up' | 'down' | null>(null);
   /** Transición elemental al entrar en un mundo o salir de él, y la vista que se abre con la pantalla cubierta. */
   const [warp, setWarp] = useState<{ world: number; dir: 'in' | 'out'; to: View } | null>(null);
+  /** Al volver de un mundo, el mapa general se aleja: la cámara de la entrada no se conserva. */
+  const [returning, setReturning] = useState(false);
   const today = useHabits((s) => s.today);
   const eco = useEconomy();
   const todaySteps = eco.steps.get(today) ?? 0;
@@ -234,6 +236,7 @@ export function MapPage() {
           onEnter={enter}
           onIsland={enterAltar}
           camRef={overviewCam}
+          zoomOut={returning}
           className={styles.canvas}
         />
       ) : (
@@ -321,7 +324,7 @@ export function MapPage() {
           egg={map.worlds[warp.world].egg}
           tint={map.worlds[warp.world].tint}
           dir={warp.dir}
-          onSwap={() => setView(warp.to)}
+          onSwap={() => (setView(warp.to), setReturning(warp.dir === 'out'))}
           onDone={() => setWarp(null)}
         />
       )}

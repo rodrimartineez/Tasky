@@ -115,6 +115,7 @@ export function Overview({
   onEnter,
   onIsland,
   camRef: outCamRef,
+  zoomOut = false,
   className,
 }: {
   worlds: WorldDef[];
@@ -126,6 +127,8 @@ export function Overview({
   onIsland?: () => void;
   /** Para que la pantalla pueda acercar la cámara al entrar en un mundo. */
   camRef: React.MutableRefObject<React.MutableRefObject<Cam> | null>;
+  /** Al volver de un mundo: la cámara guardada llega con el zoom de la entrada, así que se aleja a la vista normal. */
+  zoomOut?: boolean;
   className: string;
 }) {
   const terrain = useMemo(() => new Overworld(worlds), [worlds]);
@@ -155,10 +158,13 @@ export function Overview({
   // Al abrir: la cámara mira el mundo activo, un poco alejada para ver alrededor (al revelar uno, viaja hasta él).
   useEffect(() => {
     // Al volver a la pestaña sin cambios, el mapa se queda donde se dejó.
-    if (restored) return;
+    if (restored) {
+      if (zoomOut) camRef.current.s = Math.min(camRef.current.s, 0.45);
+      return;
+    }
     const [x, y] = WORLD_SPOTS[active];
     camRef.current = { x, y: y - 60, s: 0.45 };
-  }, [camRef, active, restored]);
+  }, [camRef, active, restored, zoomOut]);
 
   useEffect(() => {
     const cv = canvas.current;
