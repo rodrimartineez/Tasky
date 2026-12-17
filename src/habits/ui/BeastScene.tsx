@@ -35,6 +35,15 @@ export interface Evolution {
   start: number;
 }
 
+/**
+ * Órdenes que otro bucle de dibujo (el del mapa) le da a la bestia en cada fotograma: `run`, la fase del paso al
+ * caminar (0–1, sin ella quieta); `poke`, segundos desde una «caricia» (salta contenta y le salen corazones).
+ */
+export interface BeastAct {
+  run?: number;
+  poke?: number;
+}
+
 interface Props {
   form: FormId;
   /** Color del huevo (qué bestia es). */
@@ -54,6 +63,8 @@ interface Props {
   crop?: boolean;
   /** Sin fondo, motas ni sombra (sobre otro fondo). */
   bare?: boolean;
+  /** Órdenes desde fuera (caminar, celebrar), leídas en cada fotograma. */
+  act?: React.RefObject<BeastAct>;
   className?: string;
 }
 
@@ -112,11 +123,16 @@ export function BeastScene({
   evolution = null,
   crop = false,
   bare = false,
+  act,
   className,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const state = useRef({ form, egg, res, progress, aura, fit, ground, evolution, crop, bare });
   const pokedAt = useRef(-Infinity);
+  const actRef = useRef(act);
+  useEffect(() => {
+    actRef.current = act;
+  });
   useEffect(() => {
     state.current = { form, egg, res, progress, aura, fit, ground, evolution, crop, bare };
   }, [form, egg, res, progress, aura, fit, ground, evolution, crop, bare]);
@@ -247,7 +263,10 @@ export function BeastScene({
       /** Dibuja la bestia del elemento `k` encogida a `z` (desde su suelo) y con opacidad `a`. */
       const paint = (k: EggColor, z: number, a: number) => {
         pc.clear();
-        FORMS[shown](pc, t, { progress, aura: shownAura, egg: k, poke: t - pokedAt.current });
+        const ext = actRef.current?.current;
+        const own = t - pokedAt.current;
+        const poke = ext?.poke !== undefined && ext.poke < own ? ext.poke : own;
+        FORMS[shown](pc, t, { progress, aura: shownAura, egg: k, poke, run: ext?.run });
         const img = pc.finish();
         ctx.imageSmoothingEnabled = false;
         ctx.globalAlpha = a;

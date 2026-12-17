@@ -1,6 +1,7 @@
 import { seededRandom } from '../../../game/sim/core';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { FINAL_BOSS, isSpecialDepth, type WorldDef, type WorldProgress } from '../../core/map';
+import type { BeastAct } from '../BeastScene';
 import { useCamera } from './camera';
 import { FogField, smooth } from './fog';
 import { bossSprite, CHUNK, drawMotes, layoutWorld, rgba, shrineSprite, Terrain, themeOf, type MapNode, type Mote, type RGB } from './worldArt';
@@ -14,11 +15,63 @@ interface Hole {
 /** Lo que el bucle de dibujo necesita de React (se actualiza en cada render). */
 interface Scene {
   layout: MapNode[];
-  /** Nodo donde está la bestia (0–22) y nivel alcanzado (puede pasar de 22: se cuenta en el contador). */
+  /** Nodo donde está la bestia (0–21) y nivel alcanzado (niveles superados). */
   here: number;
   depth: number;
   holes: Hole[];
 }
+
+/**
+ * Avance de la bestia al completar los pasos de un nivel (ms desde `at`): se ilumina poco a poco el camino hasta el
+ * nodo siguiente, el nodo se enciende y la bestia camina por el camino hasta él.
+ */
+const LIGHT_MS = 1100;
+const IGNITE_MS = 1500;
+const WALK_MS = 1900;
+const ADVANCE_MS = IGNITE_MS + WALK_MS;
+/** Celebración al ganar un nivel: tres saltos de alegría con corazones (como al tocarla). */
+const HOP_S = 1.3;
+const CHEER_MS = HOP_S * 3 * 1000;
+
+/** Lo que este dispositivo ya ha mostrado de cada mundo (dónde estaba la bestia y niveles superados). */
+const WALK_KEY = 'tasky.map.walk';
+type WalkSeen = Record<string, { here: number; depth: number }>;
+const readWalk = (): WalkSeen => {
+  try {
+    return (JSON.parse(localStorage.getItem(WALK_KEY) ?? '{}') as WalkSeen) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+/** Tramo de camino entre el nodo `d` y el siguiente: una curva cuadrática. */
+const curveOf = (layout: MapNode[], d: number) => {
+  const a = layout[d];
+  const b = layout[d + 1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const bend = (d % 2 ? 1 : -1) * 22;
+  const mx = (a.x + b.x) / 2 + ((a.y - b.y) / len) * bend;
+  const my = (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend;
+  const at = (u: number): MapNode => ({
+    x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * mx + u * u * b.x,
+    y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * my + u * u * b.y,
+  });
+  return { len, at, from: d === FINAL_BOSS ? 0.3 : 0.08, to: d + 1 >= FINAL_BOSS ? 0.7 : 0.92 };
+};
+const roadPath = (c: ReturnType<typeof curveOf>, u0: number, u1: number) => {
+  const road = new Path2D();
+  for (let u = u0, i = 0; ; u += 8 / c.len, i++) {
+    const p = c.at(Math.min(u, u1));
+    if (i) road.lineTo(p.x, p.y);
+    else road.moveTo(p.x, p.y);
+    if (u >= u1) break;
+  }
+  return road;
+};
+const smoothstep = (x: number) => {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+};
 
 /**
  * Mapa interior de un mundo: un camino de 21 niveles con el jefe final al fondo y, detrás, el contador (nodo 22) en
@@ -29,19 +82,29 @@ export function WorldMap({
   index,
   world,
   progress,
+  ready,
+  paused,
   beastBox,
+  beastAct,
   className,
 }: {
   className: string;
   index: number;
   world: WorldDef;
   progress: WorldProgress;
+  /** Ya están los pasos del nivel siguiente: la bestia lo espera en su nodo. */
+  ready: boolean;
+  /** Hay algo encima (una partida, una transición): las celebraciones esperan a que se vea el mapa. */
+  paused: boolean;
   /** La bestia (un elemento HTML encima del lienzo): el bucle la coloca sobre su nivel. */
   beastBox: React.RefObject<HTMLDivElement | null>;
+  /** Órdenes para la bestia (caminar, celebrar). */
+  beastAct: React.RefObject<BeastAct>;
 }) {
   const theme = themeOf(world.egg);
   const depth = progress.depth;
-  const here = Math.min(depth, FINAL_BOSS);
+  // La bestia espera en el nivel que puede jugar: el siguiente al último superado en cuanto tiene sus pasos.
+  const here = Math.min(depth + (ready && depth < FINAL_BOSS ? 1 : 0), FINAL_BOSS);
   const layout = useMemo(() => layoutWorld(index, FINAL_BOSS + 1), [index]);
   const terrain = useMemo(() => new Terrain(world.egg, index * 977 + 13), [world.egg, index]);
   const holes = useMemo(() => {
@@ -69,20 +132,47 @@ export function WorldMap({
       return { x0: Math.min(...xs) - 500, x1: Math.max(...xs) + 500, y0: Math.min(...ys) - 500, y1: Math.max(...ys) + 500 };
     },
   }, `world:${index}:${here}`);
-  // Al entrar o avanzar, la cámara va a la bestia; al avanzar, la bestia camina hasta su nuevo nivel.
-  const walk = useRef<{ from: MapNode; at: number } | null>(null);
-  const lastHere = useRef<number | null>(null);
+  // Al entrar, la cámara va a la bestia. Lo nuevo desde la última vez que se vio este mundo se anima: un nivel ganado,
+  // la bestia lo celebra; un nivel con sus pasos completos, el camino se enciende y la bestia camina hasta él.
+  const advance = useRef<{ from: number; to: number; at: number; landed?: boolean } | null>(null);
+  const cheer = useRef<number | null>(null);
+  /** Saltos de la celebración en curso: tres al ganar, uno al llegar a un nivel nuevo. */
+  const cheerHops = useRef(3);
   /** Hacia dónde mira la bestia: 1 a la izquierda (como se dibuja, con la cola a la derecha), -1 a la derecha. */
   const facing = useRef(1);
+  const placedFor = useRef<number | null>(null);
   useEffect(() => {
     const s = scene.current!;
-    const p = standAt(s.layout, s.here);
-    if (lastHere.current !== null && lastHere.current < s.here) walk.current = { from: standAt(s.layout, s.here - 1), at: performance.now() };
-    lastHere.current = s.here;
-    // Al volver a la pestaña sin haber avanzado, el mapa se queda donde se dejó.
-    if (restored) return;
+    const all = readWalk();
+    const prev = all[index];
+    const walks = !!prev && here > prev.here;
+    if (paused) {
+      // Con algo encima, la bestia espera en el nivel de antes hasta que se vea el mapa.
+      if (walks && !advance.current) advance.current = { from: here - 1, to: here, at: Infinity };
+    } else {
+      all[index] = { here, depth };
+      try {
+        localStorage.setItem(WALK_KEY, JSON.stringify(all));
+      } catch {
+        /* sin almacenamiento: solo se pierde la animación */
+      }
+      const now = performance.now();
+      let delay = 450;
+      if (prev && depth > prev.depth) {
+        cheer.current = now + 250;
+        cheerHops.current = 3;
+        delay = 250 + CHEER_MS;
+      }
+      if (walks) advance.current = { from: here - 1, to: here, at: now + delay };
+    }
+    // La cámara, a la bestia (o a donde empieza a caminar), una vez por nivel. Al volver a la pestaña sin novedades,
+    // el mapa se queda donde se dejó.
+    if (placedFor.current === here) return;
+    placedFor.current = here;
+    if (restored && !walks) return;
+    const p = standAt(s.layout, walks ? here - 1 : here);
     camRef.current = { x: p.x, y: p.y - 40, s: camRef.current.s === 1 ? 0.9 : camRef.current.s };
-  }, [here, index, camRef, restored]);
+  }, [here, depth, index, camRef, restored, paused]);
 
   // Bucle de dibujo: terreno, caminos, niveles, niebla, partículas y la bestia.
   useEffect(() => {
@@ -125,36 +215,30 @@ export function WorldMap({
         }
 
       ctx.setTransform(k, 0, 0, k, W / 2 - cx * k, H / 2 - cy * k);
+      // Avance en curso: hasta que se enciende el nodo nuevo, todo se pinta como si la bestia siguiera en el anterior.
+      const adv = advance.current;
+      const advMs = adv ? ms - adv.at : -1;
+      if (adv && advMs > ADVANCE_MS + 400) advance.current = null;
+      const vis = adv && advMs < LIGHT_MS ? adv.from : s.here;
       // Camino: una calzada con borde, relieve y juntas de losas. Lo recorrido está iluminado con la luz del mundo; lo
       // pendiente queda apagado, y el tramo hacia el siguiente nivel se marca con una luz que avanza.
       const glowRgb = hexRgb(theme.glow);
       const pulse = 0.5 + 0.5 * Math.sin(t * 4);
       const sk = theme.node;
       for (let d = 0; d < s.layout.length - 1; d++) {
-        const a = s.layout[d];
-        const b = s.layout[d + 1];
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const bend = (d % 2 ? 1 : -1) * 22;
-        const mx = (a.x + b.x) / 2 + ((a.y - b.y) / len) * bend;
-        const my = (a.y + b.y) / 2 + ((b.x - a.x) / len) * bend;
-        const from = d === FINAL_BOSS ? 0.3 : 0.08;
-        const to = d + 1 >= FINAL_BOSS ? 0.7 : 0.92;
-        const road = new Path2D();
-        for (let u = from, i = 0; u < to + 0.0001; u += 8 / len, i++) {
-          const px = (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * mx + u * u * b.x;
-          const py = (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * my + u * u * b.y;
-          if (i) road.lineTo(px, py);
-          else road.moveTo(px, py);
-        }
-        const lit = d < s.here;
+        const c = curveOf(s.layout, d);
+        const road = roadPath(c, c.from, c.to);
+        // El tramo que se está encendiendo se pinta apagado y la luz lo recorre encima.
+        const lighting = adv !== null && d === adv.from && advMs < LIGHT_MS;
+        const lit = d < vis && !lighting;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        const stroke = (w: number, col: string, dy = 0) => {
+        const stroke = (w: number, col: string, dy = 0, path = road) => {
           ctx.save();
           ctx.translate(0, dy);
           ctx.strokeStyle = col;
           ctx.lineWidth = w;
-          ctx.stroke(road);
+          ctx.stroke(path);
           ctx.restore();
         };
         if (lit) stroke(34, rgba(glowRgb, 0.14 + 0.06 * pulse));
@@ -172,7 +256,7 @@ export function WorldMap({
           ctx.setLineDash([]);
           ctx.lineCap = 'round';
           stroke(4, rgba(glowRgb, 0.55 + 0.25 * pulse));
-        } else if (d === s.here) {
+        } else if (d === vis && !lighting) {
           ctx.setLineDash([4, 14]);
           ctx.lineDashOffset = -t * 24;
           stroke(4, `rgba(255,255,255,${0.45 + 0.4 * pulse})`);
@@ -180,6 +264,28 @@ export function WorldMap({
         }
         ctx.setLineDash([]);
         ctx.lineCap = 'butt';
+        if (lighting) {
+          // La luz recorre el tramo: la calzada se vuelve del color de lo recorrido y en la punta va un destello.
+          const e = smoothstep(Math.max(0, advMs) / LIGHT_MS);
+          if (e > 0.001) {
+            const tip = c.from + (c.to - c.from) * e;
+            const part = roadPath(c, c.from, tip);
+            ctx.lineCap = 'round';
+            stroke(36, rgba(glowRgb, 0.22), 0, part);
+            stroke(22, sk.rim, 0, part);
+            stroke(17, sk.done, 0, part);
+            stroke(3, 'rgba(255,255,255,0.28)', -6, part);
+            stroke(5, rgba(glowRgb, 0.9), 0, part);
+            ctx.lineCap = 'butt';
+            const p = c.at(tip);
+            const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 46);
+            g.addColorStop(0, 'rgba(255,255,255,0.95)');
+            g.addColorStop(0.3, rgba(glowRgb, 0.7));
+            g.addColorStop(1, rgba(glowRgb, 0));
+            ctx.fillStyle = g;
+            ctx.fillRect(p.x - 46, p.y - 46, 92, 92);
+          }
+        }
       }
 
       // Niveles: medallones de piedra con relieve y el número bien grande. Los superados, dorados y con su marca verde;
@@ -285,10 +391,30 @@ export function WorldMap({
       for (let d = 0; d < FINAL_BOSS; d++) {
         const p = s.layout[d];
         const special = isSpecialDepth(d);
-        const st: NodeState = d < s.here ? 'done' : d === s.here ? 'current' : d === s.here + 1 ? 'next' : 'locked';
-        medallion(p, special ? 36 : 29, st, d > 0 ? String(d) : null, special);
+        // Superados: los de antes de la bestia y aquel en el que está si ya lo ganó. Actual: el que va a jugar.
+        const done = d < vis || (d === vis && d === s.depth && d > 0);
+        const st: NodeState = done ? 'done' : d === vis ? 'current' : d === vis + 1 ? 'next' : 'locked';
+        const r = special ? 36 : 29;
+        // Al encenderse, el nodo nuevo late un momento más grande.
+        const ig = adv && d === adv.to && advMs >= LIGHT_MS ? (advMs - LIGHT_MS) / 700 : -1;
+        const pop = ig >= 0 && ig < 1 ? 1 + 0.28 * Math.sin(ig * Math.PI) : 1;
+        medallion(p, r * pop, st, d > 0 ? String(d) : null, special);
         ctx.imageSmoothingEnabled = false;
         if (special) ctx.drawImage(shrine, p.x - 24, p.y - 68, 48, 48);
+      }
+      // Nodo que se enciende: una onda de luz que se abre y un destello.
+      if (adv && advMs >= LIGHT_MS && advMs < LIGHT_MS + 900) {
+        const u = (advMs - LIGHT_MS) / 900;
+        const p = s.layout[adv.to];
+        glowAt(p, 60 + 90 * u, 0.7 * (1 - u), '#ffffff');
+        for (const [lag, w] of [[0, 6], [0.18, 3]] as const) {
+          const v = u - lag;
+          if (v <= 0) continue;
+          ctx.strokeStyle = rgba(glowRgb, Math.max(0, 1 - v) * 0.9);
+          ctx.lineWidth = w;
+          ell(p.x, p.y, 30 + 110 * smoothstep(v), (30 + 110 * smoothstep(v)) * 0.6);
+          ctx.stroke();
+        }
       }
 
       // Jefe final: una arena con pilares, un círculo de runas que gira, una columna de luz y el jefe flotando en
@@ -435,17 +561,48 @@ export function WorldMap({
         }
       }
 
-      // La bestia, sobre su nivel (caminando si acaba de avanzar).
+      // La bestia, sobre su nivel: celebra si acaba de ganar y camina por el camino si acaba de avanzar.
       const b = beastBox.current;
+      const act = beastAct.current;
       if (b) {
         let p = standAt(s.layout, s.here);
-        const w = walk.current;
-        if (w) {
-          if (Math.abs(p.x - w.from.x) > 4) facing.current = p.x > w.from.x ? -1 : 1;
-          const u = Math.min(1, (ms - w.at) / 1200);
-          const e = u * u * (3 - 2 * u);
-          p = { ...p, x: w.from.x + (p.x - w.from.x) * e, y: w.from.y + (p.y - w.from.y) * e - Math.abs(Math.sin(u * Math.PI * 4)) * 8 };
-          if (u >= 1) walk.current = null;
+        act.run = undefined;
+        if (adv) {
+          const c = curveOf(s.layout, adv.from);
+          const end = adv.to === FINAL_BOSS ? BOSS_STAND : 1;
+          const wu = (advMs - IGNITE_MS) / WALK_MS;
+          if (wu < 0) p = standAt(s.layout, adv.from);
+          else if (wu < 1) {
+            // Arranca y frena suave, a paso constante en medio; las patas al ritmo de lo que avanza.
+            const e = smoothstep(wu) * 0.5 + wu * 0.5;
+            p = c.at(e * end);
+            const q = c.at(Math.min(1, e * end + 0.02));
+            if (Math.abs(q.x - p.x) > 0.2) facing.current = q.x > p.x ? -1 : 1;
+            act.run = ((advMs - IGNITE_MS) / 1000) * 2.4;
+            // La cámara la sigue sin tirones.
+            const cam = camRef.current;
+            cam.x += (p.x - cam.x) * Math.min(1, dt * 3);
+            cam.y += (p.y - 40 - cam.y) * Math.min(1, dt * 3);
+          } else if (!adv.landed) {
+            // Llega: un saltito de alegría.
+            adv.landed = true;
+            cheer.current = ms;
+            cheerHops.current = 1;
+          }
+        }
+        // Celebración: saltos con corazones y confeti de la luz del mundo alrededor.
+        const ch = cheer.current;
+        act.poke = undefined;
+        if (ch !== null && ms >= ch) {
+          const el = (ms - ch) / 1000;
+          const hops = cheerHops.current;
+          if (el < HOP_S * hops) {
+            act.poke = el % HOP_S;
+            if (hops > 1) drawConfetti(ctx, toScreen, p, el, k, theme.glow);
+          } else {
+            cheer.current = null;
+            cheerHops.current = 3;
+          }
         }
         const [bx, by] = toScreen(p.x, p.y);
         b.style.transform = `translate(${bx}px, ${by}px) translate(-50%, -88%) scale(${Math.max(0.6, k) * facing.current}, ${Math.max(0.6, k)})`;
@@ -453,12 +610,62 @@ export function WorldMap({
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [index, world.egg, theme, terrain, camRef, beastBox]);
+  }, [index, world.egg, theme, terrain, camRef, beastBox, beastAct]);
 
   return <canvas ref={canvas} className={className} {...handlers} />;
 }
 
+/** En el nodo del jefe final la bestia se planta delante de la arena (en esta parte del último tramo). */
+const BOSS_STAND = 0.62;
+
 /** Dónde se planta la bestia en el nivel `d`. */
-const standAt = (layout: MapNode[], d: number): MapNode => layout[d];
+const standAt = (layout: MapNode[], d: number): MapNode => (d === FINAL_BOSS ? curveOf(layout, FINAL_BOSS - 1).at(BOSS_STAND) : layout[d]);
+
+/** Confeti y estrellitas que saltan alrededor de la bestia al celebrar (`el`: segundos desde que empezó). */
+function drawConfetti(
+  ctx: CanvasRenderingContext2D,
+  toScreen: (x: number, y: number) => readonly [number, number],
+  p: MapNode,
+  el: number,
+  k: number,
+  glow: string,
+) {
+  const cols = ['#ffffff', '#ffd24a', '#ff7aa8', glow, '#7ae0ff'];
+  const [sx, sy] = toScreen(p.x, p.y - 60);
+  const z = Math.max(0.6, k);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let burst = 0; burst < 3; burst++) {
+    const u = el - burst * HOP_S;
+    if (u < 0 || u > 1.6) continue;
+    for (let i = 0; i < 26; i++) {
+      const h = Math.sin(i * 91.7 + burst * 13.1) * 43758.5453;
+      const r = h - Math.floor(h);
+      const a = -Math.PI / 2 + (r - 0.5) * 2.6;
+      const v = (140 + 160 * ((r * 7) % 1)) * z;
+      const x = sx + Math.cos(a) * v * u;
+      const y = sy + Math.sin(a) * v * u + 260 * z * u * u;
+      const life = 1 - u / 1.6;
+      ctx.globalAlpha = Math.max(0, life);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(u * 8 + i);
+      if (i % 3 === 0) {
+        // Estrellita de cuatro puntas.
+        const s = 5 * z;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(0, 0, s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, s);
+        ctx.quadraticCurveTo(0, 0, -s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -s);
+        ctx.fill();
+      } else ctx.fillRect(-3 * z, -1.5 * z, 6 * z, 3 * z);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 
 const hexRgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];

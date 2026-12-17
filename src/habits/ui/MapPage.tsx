@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Footprints, Map as MapIcon, Minus, Play, Plus, Skull, Sparkles } from 'lucide-react';
 import { EGG_INFO } from '../core/beast';
-import { FINAL_BOSS, ISLAND_STAGE, stepsToNext, WORLD_COUNT } from '../core/map';
+import { FINAL_BOSS, ISLAND_STAGE, levelReady, stepsToNext, WORLD_COUNT } from '../core/map';
 import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
-import { BeastScene } from './BeastScene';
+import { BeastScene, type BeastAct } from './BeastScene';
 import { forgetCamera, type Cam } from './map/camera';
 import { Overview, WORLD_SPOTS } from './map/Overview';
-import { Warp, WARP_MS, WARP_SWAP } from './map/Warp';
+import { Warp, WARP_COVER } from './map/Warp';
 import { WorldMap } from './map/WorldMap';
 import { Altar } from './map/Altar';
 import { NoBeast } from './map/NoBeast';
@@ -76,7 +76,8 @@ export function MapPage() {
   const [veil, setVeil] = useState<string | null>(null);
   /** Tránsito de la Isla del Infinito: sube entre nubes doradas al altar o baja de ellas al archipiélago. */
   const [isle, setIsle] = useState<'up' | 'down' | null>(null);
-  const [warp, setWarp] = useState<number | null>(null);
+  /** Transición elemental al entrar en un mundo o salir de él, y la vista que se abre con la pantalla cubierta. */
+  const [warp, setWarp] = useState<{ world: number; dir: 'in' | 'out'; to: View } | null>(null);
   const today = useHabits((s) => s.today);
   const eco = useEconomy();
   const todaySteps = eco.steps.get(today) ?? 0;
@@ -91,6 +92,8 @@ export function MapPage() {
   const [pendingUnlock, setPendingUnlock] = useState<number | null>(() => readSeen()?.unlocked ?? null);
   const overviewCam = useRef<React.MutableRefObject<Cam> | null>(null);
   const beastBox = useRef<HTMLDivElement>(null);
+  /** Lo que el mapa del mundo le pide a la bestia: caminar (fase del paso) o celebrar. */
+  const beastAct = useRef<BeastAct>({});
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms));
@@ -147,16 +150,14 @@ export function MapPage() {
       const from = { ...camRef.current };
       const start = performance.now();
       const step = () => {
-        const u = Math.min(1, (performance.now() - start) / WARP_SWAP);
-        const e = u * u;
+        const u = Math.min(1, (performance.now() - start) / WARP_COVER);
+        const e = u * u * (3 - 2 * u);
         camRef.current = { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e, s: from.s * (1 + e * 3) };
         if (u < 1) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     }
-    setWarp(i);
-    later(WARP_SWAP, () => setView({ kind: 'world', index: i }));
-    later(WARP_MS, () => setWarp(null));
+    setWarp({ world: i, dir: 'in', to: { kind: 'world', index: i } });
   };
   const enterAltar = () => {
     setIsle('up');
@@ -164,15 +165,15 @@ export function MapPage() {
     later(ISLE_MS, () => setIsle(null));
   };
   const back = () => {
+    if (warp !== null) return;
     if (view.kind === 'altar') {
       setIsle('down');
       later(ISLE_SWAP, () => setView({ kind: 'overview' }));
       later(ISLE_MS, () => setIsle(null));
       return;
     }
-    setVeil(world?.tint ?? '#0a0a10');
-    later(300, () => setView({ kind: 'overview' }));
-    later(450, () => setVeil(null));
+    if (index === null) return;
+    setWarp({ world: index, dir: 'out', to: { kind: 'overview' } });
   };
   const closeVictory = () => {
     const v = victory!;
@@ -239,9 +240,19 @@ export function MapPage() {
         />
       ) : (
         <>
-          <WorldMap key={index} index={index} world={world} progress={progress} beastBox={beastBox} className={styles.canvas} />
+          <WorldMap
+            key={index}
+            index={index}
+            world={world}
+            progress={progress}
+            ready={levelReady(progress)}
+            paused={busy || warp !== null}
+            beastBox={beastBox}
+            beastAct={beastAct}
+            className={styles.canvas}
+          />
           <div ref={beastBox} className={styles.beast}>
-            <BeastScene form={beast.stage} egg={shown.egg} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} crop bare />
+            <BeastScene form={beast.stage} egg={shown.egg} aura={beast.aura} progress={beast.stage === 'egg' ? beast.progress : 0} act={beastAct} crop bare />
           </div>
         </>
       )}
@@ -307,7 +318,15 @@ export function MapPage() {
         </div>
       )}
       {veil && <div className={styles.veil} style={{ background: veil }} />}
-      {warp !== null && <Warp egg={map.worlds[warp].egg} tint={map.worlds[warp].tint} />}
+      {warp !== null && (
+        <Warp
+          egg={map.worlds[warp.world].egg}
+          tint={map.worlds[warp.world].tint}
+          dir={warp.dir}
+          onSwap={() => setView(warp.to)}
+          onDone={() => setWarp(null)}
+        />
+      )}
       {toast && (
         <div className={styles.toast} role="status">
           <Footprints size={14} /> {toast}

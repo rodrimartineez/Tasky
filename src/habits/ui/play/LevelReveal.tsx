@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { EggKind } from '../../core/beast';
-import { createWipe } from '../map/elementWipe';
+import { createWipe, fitCanvas } from '../map/elementWipe';
 
 /** Lo que dura la apertura de la partida (ms). */
 const REVEAL_MS = 1000;
@@ -15,9 +15,8 @@ export function LevelReveal({ egg, go }: { egg: EggKind; go: boolean }) {
   useEffect(() => {
     const cv = canvas.current;
     if (!cv || done.current) return;
-    const W = (cv.width = cv.clientWidth);
-    const H = (cv.height = cv.clientHeight);
     const ctx = cv.getContext('2d')!;
+    const { W, H } = fitCanvas(cv, ctx);
     const wipe = createWipe(egg, W, H);
     if (!go) {
       wipe(ctx, 0, 'reveal', '#060504');
@@ -27,7 +26,7 @@ export function LevelReveal({ egg, go }: { egg: EggKind; go: boolean }) {
     let raf = 0;
     const step = (now: number) => {
       const k = Math.min(1, (now - start) / REVEAL_MS);
-      wipe(ctx, k, 'reveal', '#060504');
+      wipe(ctx, k, 'reveal', '#060504', (now - start) / 1000);
       if (k < 1) raf = requestAnimationFrame(step);
       else done.current = true;
     };
@@ -35,5 +34,5 @@ export function LevelReveal({ egg, go }: { egg: EggKind; go: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [egg, go]);
   if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-  return <canvas ref={canvas} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', imageRendering: 'pixelated' }} />;
+  return <canvas ref={canvas} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />;
 }
