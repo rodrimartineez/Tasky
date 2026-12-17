@@ -1,71 +1,75 @@
 import { describe, expect, it } from 'vitest';
 import type { BeastChoice } from './beast';
 import { emptyHabitsData } from './data';
-import type { Economy, RunRecord } from './economy';
+import type { Economy } from './economy';
 import { ensureProfile } from './habits';
-import { chooseRoute, lanesAt, MAP_NODES, mapOf, nextLanes, nodeCost, routeChoicesOf, routeOf, WORLD_NODES, worldsFor, ZONE_NODES } from './map';
+import {
+  FINAL_BOSS,
+  isBossDepth,
+  isSpecialDepth,
+  mapOf,
+  nodeCost,
+  setActiveWorld,
+  worldsFor,
+} from './map';
 
 const SINCE = '2026-12-01';
 const data = ensureProfile(emptyHabitsData(), 'UTC', SINCE);
-const choice: BeastChoice = { egg: 'fire', name: 'Foxy', share: 1, since: SINCE };
+const choice: BeastChoice = { egg: 'fire', name: 'Foxy', share: 1, since: SINCE, shown: 'fire', names: {}, switches: [] };
 const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
-const won = (n: number, stage: string): RunRecord => ({
-  attempt: n,
-  level: 1,
-  mods: { infinite: false, mirror: false },
-  character: 'wanderer',
-  stage,
-  arcana: [],
-  startedAt: `${day(n)}T12:00:00.000Z`,
-  result: { gold: 0, time: 900, kills: 0, won: true, xpLevel: 1 },
-});
-const eco = (steps: [number, number][], runs: RunRecord[] = []) =>
+const at = (n: number, h = 12) => `${day(n)}T${String(h).padStart(2, '0')}:00:00.000Z`;
+/** Victoria en el nivel `level` del escenario `stage`, el día `n`, con `steps` pasos ya hechos ese día. */
+const win = (stage: string, level: number, n: number, steps: number, h = 12) => ({ stage, level, startedAt: at(n, h), steps, result: { won: true } });
+const eco = (steps: [number, number][], runs: ReturnType<typeof win>[] = []) =>
   ({ steps: new Map(steps.map(([n, s]) => [day(n), s])), runs }) as unknown as Economy;
-/** Pasos justos para llegar a la casilla `to` desde la 0. */
-const upTo = (to: number) => Array.from({ length: to }, (_, i) => nodeCost(i + 1)).reduce((a, b) => a + b, 0);
 
-describe('mapa por pasos', () => {
-  it('cada mundo va de 2.000 + 1.000 por mundo a 10.000 más, y la bruma sigue subiendo', () => {
-    expect([nodeCost(0), nodeCost(WORLD_NODES - 1), nodeCost(WORLD_NODES)]).toEqual([2_000, 12_000, 3_000]);
-    expect(nodeCost(MAP_NODES + 1)).toBeGreaterThan(nodeCost(MAP_NODES));
-  });
-
-  it('un mundo por huevo, empezando por el elegido, y la bruma al final', () => {
+describe('los seis mundos', () => {
+  it('seis mundos, empezando por el del huevo elegido, cada uno con su escenario', () => {
     const worlds = worldsFor('water');
-    expect(worlds.map((w) => w.egg)).toEqual(['water', 'fire', 'electric', 'light', 'shadow', null]);
-    expect(worlds[0].stages[0]).toBe('withered_woods');
+    expect(worlds.map((w) => w.egg)).toEqual(['water', 'fire', 'electric', 'stone', 'plant', 'wind']);
+    expect(worlds[0].stage).toBe('w_water');
   });
 
-  it('los pasos de antes de elegir el huevo no cuentan', () => {
-    const m = mapOf(eco([[0, 50_000], [2, 2_500]]), data, choice);
-    expect([m.walked, m.node, m.toward]).toEqual([2_500, 1, 2_500 - nodeCost(1)]);
-    expect(mapOf(eco([[2, 50_000]]), data, null).node).toBe(0);
+  it('jefe final en el 21, y santuarios en el 7 y el 14', () => {
+    expect([7, 14].every(isSpecialDepth)).toBe(true);
+    expect(isBossDepth(FINAL_BOSS)).toBe(true);
+    expect(isBossDepth(14) || isBossDepth(28)).toBe(false);
+    expect(nodeCost(0, FINAL_BOSS)).toBeGreaterThan(nodeCost(0, FINAL_BOSS + 1));
+    expect(nodeCost(5, 1)).toBeGreaterThan(nodeCost(0, 1));
   });
 
-  it('el jefe para a la bestia hasta ganarle una partida en su zona; entonces gasta los pasos guardados', () => {
-    const boss = ZONE_NODES - 1;
-    const steps: [number, number][] = [[2, upTo(boss) + 10_000]];
-    let m = mapOf(eco(steps), data, choice);
-    expect([m.node, m.atBoss, m.stage]).toEqual([boss, true, 'withered_woods']);
-    // Ganar en otra zona no vale.
-    expect(mapOf(eco(steps, [won(3, 'gloom_bog')]), data, choice).atBoss).toBe(true);
-    m = mapOf(eco(steps, [won(3, 'withered_woods')]), data, choice);
-    expect([m.atBoss, m.bossesBeaten, m.zone, m.stage]).toEqual([false, 1, 1, 'gloom_bog']);
-    expect(m.node).toBeGreaterThan(boss);
+  it('los pasos llenan el nivel siguiente y se paran ahí hasta superarlo en una partida', () => {
+    const c1 = nodeCost(0, 1);
+    // Los de antes de elegir el huevo no cuentan; los que sobran del nivel listo se pierden.
+    let m = mapOf(eco([[0, 50_000], [2, c1 + 5_000]]), data, choice);
+    expect([m.active, m.progress[0].depth, m.progress[0].toward]).toEqual([0, 0, c1]);
+    // Gana el nivel 1 a mitad del día 3 (llevaba 1.000): lo de después va al nivel 2.
+    m = mapOf(eco([[2, c1 + 5_000], [3, 4_000]], [win('w_fire', 1, 3, 1_000)]), data, choice);
+    expect([m.progress[0].depth, m.progress[0].toward]).toEqual([1, 3_000]);
+    // Una victoria que no es del nivel siguiente no cuenta.
+    m = mapOf(eco([[2, c1]], [win('w_fire', 2, 3, 0)]), data, choice);
+    expect(m.progress[0].depth).toBe(0);
   });
 
-  it('el guardián de cada mundo abre el siguiente y da su huevo', () => {
-    const m = mapOf(eco([[2, upTo(WORLD_NODES + 2)]]), data, choice, { steps: 0, bosses: true });
-    expect([m.world, m.node, m.eggs]).toEqual([1, WORLD_NODES + 2, ['water']]);
+  it('el jefe final abre el mundo siguiente y su huevo; los niveles después del 21 se ignoran', () => {
+    const runs = Array.from({ length: FINAL_BOSS + 2 }, (_, i) => ({ ...win('w_fire', i + 1, 2, 0), startedAt: `${day(2)}T00:00:${String(i).padStart(2, '0')}.000Z` }));
+    const m = mapOf(eco([], runs), data, choice);
+    expect([m.unlocked, m.eggs, m.progress[0].depth]).toEqual([2, ['water'], FINAL_BOSS]);
   });
 
-  it('los caminos se abren y se juntan ante cada jefe, y se sigue el elegido', () => {
-    for (let k = 0; k < WORLD_NODES; k += ZONE_NODES) expect([lanesAt(0, k), lanesAt(0, k + ZONE_NODES - 1)]).toEqual([1, 1]);
-    for (let k = 0; k < WORLD_NODES - 1; k++)
-      for (let l = 0; l < lanesAt(2, k); l++) expect(nextLanes(2, k, l).length, `${k}:${l}`).toBeGreaterThan(0);
-    const fork = Array.from({ length: 9 }, (_, k) => k).find((k) => nextLanes(0, k, routeOf(0, k, new Map())[k]).length > 1)!;
-    const options = nextLanes(0, fork, routeOf(0, fork, new Map())[fork]);
-    const d = chooseRoute(data, 0, fork + 1, options.at(-1)!, '2026-12-02T10:00:00.000Z');
-    expect(routeOf(0, fork + 1, routeChoicesOf(d))[fork + 1]).toBe(options.at(-1));
+  it('los pasos solo avanzan en el mundo activo; un cambio a mitad de día reparte los de ese día', () => {
+    let d = setActiveWorld(data, 1, 1_000, at(3, 14));
+    // Cambiar a un mundo cerrado no cuenta.
+    d = setActiveWorld(d, 4, 0, at(2));
+    const m = mapOf(eco([[3, 5_000], [4, 2_000]]), d, choice, { extra: [0, 0, 0, 0, 0, 0], beaten: [0, 0, 0, 0, 0, 0], unlocked: 2 });
+    expect(m.active).toBe(1);
+    expect([m.progress[0].toward, m.progress[1].toward]).toEqual([1_000, nodeCost(1, 1)]);
+    expect(m.stage).toBe('w_water');
   });
+
+  it('el modo desarrollador abre mundos, supera niveles y suma pasos', () => {
+    const m = mapOf(eco([]), data, choice, { extra: [0, 0, 0, 500, 0, 0], beaten: [0, 0, 0, 2, 0, 0], unlocked: 6 });
+    expect([m.unlocked, m.progress[3].depth, m.progress[3].toward]).toEqual([6, 2, 500]);
+  });
+
 });

@@ -15,7 +15,7 @@ export function useBeast() {
   const today = useHabits((s) => s.today);
   const choice = useMemo(() => beastChoiceOf(data), [data]);
   const share = choice?.share ?? GOAL_SHARE;
-  const real = useMemo(() => beastOf(data, today, share, choice?.since ?? null), [data, today, share, choice?.since]);
+  const real = useMemo(() => beastOf(data, today, share, choice?.since ?? null, choice ?? undefined), [data, today, share, choice]);
   const sim = useHabits((s) => (GAME_BUILD.devTools && s.testMode ? s.devGrowth : null));
   const beast = useMemo(() => (sim === null ? real : { ...real, ...ladderOf(sim) }), [real, sim]);
   return { choice, beast, real, share, sim };

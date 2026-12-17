@@ -22,8 +22,6 @@ export interface RunModifier {
   enemySize?: number;
   /** Multiplicador del ritmo de aparición. */
   density?: number;
-  /** Multiplicador del oro de las monedas. */
-  gold?: number;
   /** Empieza con un cofre a los pies. */
   chest?: boolean;
   /** Radio de visión (px del mundo alrededor del jugador) con niebla. */
@@ -31,7 +29,7 @@ export interface RunModifier {
 }
 
 export const MODIFIERS: RunModifier[] = [
-  { id: 'bloodmoon', name: 'Luna de sangre', text: 'Los enemigos hacen un 30 % más de daño, pero sueltan un 50 % más de oro.', enemyDamage: 1.3, gold: 1.5 },
+  { id: 'bloodmoon', name: 'Luna de sangre', text: 'Los enemigos hacen un 30 % más de daño, pero ganas un 30 % más de experiencia.', enemyDamage: 1.3, stats: (s) => void (s.growth *= 1.3) },
   {
     id: 'fog',
     name: 'Niebla',
@@ -117,7 +115,6 @@ export interface ShrineOffer {
 export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'arsenal', name: 'Pacto de sangre', text: 'Un arma nueva al azar que no ocupa hueco, pero −20 % de vida máxima.' },
   { id: 'cursed', name: 'Cofre maldito', text: 'Un cofre dorado ahora, pero +15 % de maldición (enemigos más duros) el resto de la partida.' },
-  { id: 'offering', name: 'Ofrenda', text: 'Entrega la mitad del oro de la partida a cambio de un cofre dorado.' },
   { id: 'wisdom', name: 'Sabiduría prohibida', text: 'Sube 2 niveles al momento, pero −10 % de vida máxima.' },
   { id: 'wind', name: 'Viento veloz', text: '+20 % de velocidad, pero −10 % de área de las armas.' },
   { id: 'spring', name: 'Fuente sagrada', text: 'Cura toda la vida y +15 % de vida máxima, pero −10 % de daño.' },
@@ -127,7 +124,6 @@ export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'cadence', name: 'Ritmo de guerra', text: 'Las armas atacan un 20 % más rápido, pero −10 % de daño.' },
   { id: 'bulwark', name: 'Coraza de roble', text: '+1 de armadura y +10 % de vida máxima, pero −10 % de velocidad.' },
   { id: 'reach', name: 'Alcance largo', text: '+20 % de área, pero −10 % de velocidad de proyectiles.' },
-  { id: 'treasure', name: 'Tesoro escondido', text: 'Ganas 5000 de oro al momento, pero +10 % de maldición.' },
   { id: 'eye', name: 'Ojo certero', text: '+10 % de probabilidad de crítico, pero −10 % de vida máxima.' },
   { id: 'might', name: 'Filo afilado', text: '+15 % de daño, pero −10 % de vida máxima.' },
   { id: 'vigor', name: 'Sangre vigorosa', text: '+25 % de vida máxima, pero −15 % de daño.' },
@@ -136,7 +132,6 @@ export const SHRINE_OFFERS: ShrineOffer[] = [
   { id: 'bonusweapon', name: 'Arsenal oculto', text: 'Eliges un arma nueva que no ocupa hueco en tu inventario.', rare: 0.07 },
   { id: 'bonusevo', name: 'Pergamino de evolución', text: 'Eliges una evolución cualquiera: se añade en un hueco extra, sin necesitar el arma ni sus pasivas.', rare: 0.02 },
   { id: 'thirst', name: 'Sed de sangre', text: 'Recuperas un 3 % del daño causado como vida, pero −10 % de velocidad.' },
-  { id: 'fever', name: 'Fiebre del oro', text: '+40 % de oro, pero +10 % de maldición.' },
   { id: 'scholar', name: 'Mente aguda', text: '+25 % de experiencia, pero −15 % de área.' },
   { id: 'phoenix', name: 'Pluma de fénix', text: 'Una resurrección extra, pero −20 % de vida máxima.' },
   { id: 'magnet', name: 'Imán antiguo', text: '+60 % de radio de recogida, pero −10 % de daño.' },
@@ -158,7 +153,7 @@ export const SHRINE_BY_ID = new Map(SHRINE_OFFERS.map((o) => [o.id, o]));
  * encadenen, tras un jefe con variante (o mientras siga vivo uno) el siguiente sale siempre normal.
  */
 export const BOSS_VARIANTS = {
-  enraged: { chance: 0.17, speed: 1.3, cooldown: 0.6, hp: 1.2, gold: 2 },
+  enraged: { chance: 0.17, speed: 1.3, cooldown: 0.6, hp: 1.2 },
   escort: { chance: 0.17, count: 6, distance: 34 },
 };
 

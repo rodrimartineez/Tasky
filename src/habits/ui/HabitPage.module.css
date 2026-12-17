@@ -67,47 +67,88 @@
   overflow-wrap: anywhere;
 }
 
-.archived {
-  margin: 0;
-  color: var(--text-faint);
-  font-size: var(--fs-sm);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
 }
 
+/* Panel de estadística de videojuego: cifra grande y borde de color. */
 .stat {
+  --tone: var(--hb-gold);
+  --tone-deep: var(--hb-gold-deep);
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: var(--space-3);
-  background: var(--hb-surface-1);
-  border-radius: var(--radius);
-  box-shadow: var(--hb-pixel-edge);
+  gap: 6px;
+  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + 4px);
+  background: linear-gradient(180deg, var(--hb-surface-2), var(--hb-surface-1));
+  border-radius: 3px;
+  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
+}
+.stat::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: linear-gradient(180deg, var(--tone), var(--tone-deep));
+  box-shadow: 2px 0 0 var(--hb-ink);
+}
+.toneFlame {
+  --tone: var(--hb-flame);
+  --tone-deep: var(--hb-gold-deep);
+}
+.toneGold {
+  --tone: var(--hb-gem);
+  --tone-deep: #6b4bd6;
+}
+.toneBuild {
+  --tone: var(--hb-build);
+  --tone-deep: var(--hb-build-deep);
 }
 .statLabel {
   color: var(--text-faint);
+  font-family: var(--hb-pixel-font);
   font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 .statValue {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
   font-family: var(--hb-pixel-font);
-  font-size: 26px;
+  font-size: 34px;
+  line-height: 1;
   font-weight: 700;
+  color: var(--tone);
+  text-shadow: 0 3px 0 var(--hb-ink);
 }
 .statValue svg {
   align-self: center;
+  image-rendering: pixelated;
 }
 .statValue small {
   font-family: var(--font);
   font-size: var(--fs-xs);
   font-weight: 450;
   color: var(--text-faint);
+  text-shadow: none;
+}
+.statPct {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.statPct .calBar {
+  flex: 1;
+}
+.statPct b {
+  font-family: var(--hb-pixel-font);
+  font-size: var(--fs-sm);
+  color: var(--tone);
 }
 
 .historySection {
@@ -117,24 +158,44 @@
 }
 
 .sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--hb-border);
+  box-shadow: 0 2px 0 var(--hb-ink);
   font-family: var(--hb-pixel-font);
   font-size: var(--fs-lg);
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sectionTitle::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--hb-gold);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset -2px -2px 0 var(--hb-gold-deep);
+  transform: rotate(45deg) scale(0.8);
 }
 
-/* Historial diario: calendario de pared (filas = semanas) con el número del día. */
+/* Historial: panel de juego con una baldosa de píxel por día; intensidad por lo logrado, hoy resaltado. */
 .calWrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  max-width: 420px;
+  gap: var(--space-4);
+  max-width: 460px;
+  padding: var(--space-4);
+  background: linear-gradient(180deg, var(--hb-surface-2), var(--hb-surface-1));
+  border-radius: 3px;
+  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
 }
 .calSummary {
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-areas: 'text pct' 'bar bar';
-  gap: 6px var(--space-3);
+  gap: 8px var(--space-3);
   align-items: baseline;
   color: var(--text-muted);
   font-size: var(--fs-sm);
@@ -150,27 +211,43 @@
 .calPct {
   grid-area: pct;
   font-family: var(--hb-pixel-font);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
+  line-height: 1;
   color: var(--hb-gold);
+  text-shadow: 0 3px 0 var(--hb-ink);
+}
+/* Barra segmentada de 20 tramos. */
+.calBar,
+.segBar {
+  position: relative;
+  display: block;
+  height: 12px;
+  background: var(--hb-ink);
+  border-radius: 2px;
+  overflow: hidden;
 }
 .calBar {
   grid-area: bar;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--hb-surface-2);
-  box-shadow: inset 0 0 0 1px var(--hb-ink);
-  overflow: hidden;
 }
-.calBar span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--hb-build-deep), var(--hb-build));
-  box-shadow: 0 0 8px rgba(94, 224, 138, 0.6);
+.calBar span,
+.segBar span {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  max-width: calc(100% - 4px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px), linear-gradient(180deg, var(--hb-build), var(--hb-build-deep));
+}
+.calBar::after,
+.segBar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), var(--hb-ink) calc(5% - 2px) 5%);
 }
 .cal {
   display: grid;
   grid-template-columns: 30px repeat(7, 1fr);
-  gap: 5px;
+  gap: 6px;
+  padding: 2px;
 }
 .calHead {
   text-align: center;
@@ -182,89 +259,117 @@
   align-self: center;
   font-family: var(--hb-pixel-font);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
-  text-transform: capitalize;
+  color: var(--hb-gold);
+  text-transform: uppercase;
 }
 .day {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border-radius: 7px;
-  background: var(--hb-surface-2);
+  border-radius: 2px;
+  background: var(--hb-surface-3);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 2px 0 rgba(255, 255, 255, 0.05), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
   font-family: var(--hb-pixel-font);
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-faint);
 }
+/* Cumplido: tres intensidades de verde. */
 .day.met {
-  background: linear-gradient(160deg, #8ff0ad, var(--hb-build) 45%, var(--hb-build-deep));
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25), 0 0 10px rgba(94, 224, 138, 0.45);
+  background: var(--hb-build);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 var(--hb-build-deep);
   color: var(--hb-ink);
   font-weight: 700;
+}
+.day.met.lv1 {
+  background: #3fae69;
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 0 #23703f;
+}
+.day.met.lv3 {
+  background: #a8f5c0;
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 2px 0 #fff, inset 0 -3px 0 var(--hb-build), 0 0 10px rgba(94, 224, 138, 0.6);
 }
 /* Tira que une un día con el siguiente de la racha. */
 .day.joinNext::after {
   content: '';
   position: absolute;
-  top: 32%;
-  right: -6px;
-  width: 7px;
-  height: 36%;
+  top: 34%;
+  right: -8px;
+  width: 8px;
+  height: 32%;
   background: var(--hb-build);
+  box-shadow: 0 -2px 0 var(--hb-ink), 0 2px 0 var(--hb-ink);
   z-index: 1;
 }
 .day.shielded {
-  background: linear-gradient(160deg, #3c5aa6, #24356e);
-  box-shadow: inset 0 0 0 2px #6bc5ff, 0 0 8px rgba(107, 197, 255, 0.4);
+  background: #2c4a94;
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 0 0 2px #6bc5ff, inset 0 -3px 0 rgba(0, 0, 0, 0.35);
   color: #cfeaff;
 }
 .day.shielded.joinNext::after {
   background: #6bc5ff;
 }
 .day.missed {
-  background: #241a35;
-  box-shadow: inset 0 0 0 1px #4a2a48;
-  color: #8a5a7a;
-  text-decoration: line-through;
-  text-decoration-color: rgba(229, 72, 77, 0.6);
+  background: #22171f;
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 -3px 0 rgba(0, 0, 0, 0.4);
+  color: #7a4f68;
+  background-image: linear-gradient(135deg, transparent 46%, rgba(229, 72, 77, 0.45) 46% 54%, transparent 54%);
 }
 .day.open {
   background: var(--hb-surface-3);
-  box-shadow: inset 0 0 0 2px var(--hb-gold);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 0 0 2px var(--hb-gold);
   color: var(--hb-gold);
 }
 .day.met.open {
-  box-shadow: inset 0 0 0 2px var(--hb-gold), 0 0 10px rgba(251, 146, 60, 0.5);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 0 0 2px var(--hb-gold), 0 0 10px rgba(251, 146, 60, 0.5);
 }
+/* Hoy: marco dorado que late y marca de esquina. */
 .day.today {
-  animation: todayPulse 1.6s ease-in-out infinite;
+  z-index: 2;
+  outline: 3px solid var(--hb-gold);
+  outline-offset: 1px;
+  animation: todayPulse 1.2s steps(2, end) infinite;
+}
+.day.today::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  background: var(--hb-gold);
+  box-shadow: 0 0 0 2px var(--hb-ink);
+  transform: rotate(45deg);
 }
 @keyframes todayPulse {
   50% {
-    transform: scale(1.08);
+    outline-color: #ffd9a8;
   }
 }
 .day.none {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--hb-surface-2);
-  opacity: 0.4;
+  box-shadow: inset 0 0 0 1px var(--hb-surface-3);
+  opacity: 0.35;
 }
 .dayBadge {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -5px;
+  right: -5px;
   display: grid;
   place-items: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
   background: #6bc5ff;
   box-shadow: 0 0 0 2px var(--hb-ink);
-  z-index: 2;
+  color: var(--hb-ink);
+  z-index: 3;
 }
 .day.future {
   background: transparent;
-  border: 1px dashed var(--hb-surface-3);
+  box-shadow: inset 0 0 0 2px var(--hb-surface-2);
+  opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
   .day.today {
@@ -276,17 +381,18 @@
 .weekCal {
   display: grid;
   grid-template-columns: 30px 1fr;
-  gap: 6px 5px;
+  gap: 10px 6px;
   align-items: center;
+  padding: 2px;
 }
 .weekRow {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  gap: 6px;
 }
 .day.weekCell {
   aspect-ratio: auto;
-  height: 46px;
+  height: 48px;
   grid-template-rows: auto auto;
   align-content: center;
   gap: 1px;
@@ -299,52 +405,56 @@
   opacity: 0.8;
 }
 
-.none {
+/* Colores de la leyenda (las baldosas usan .day.*). */
+.legend .none {
   background: var(--hb-surface-1);
+}
+.legend .met {
+  background: var(--hb-build);
+}
+.legend .shielded {
+  background: #2c4a94;
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 0 0 2px #6bc5ff;
+}
+.legend .missed {
+  background: #3a2240;
+}
+.legend .open {
+  background: var(--hb-surface-3);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 0 0 2px var(--hb-gold);
+}
+.none {
   opacity: 0.5;
 }
-.future {
-  background: transparent;
-}
-.met {
-  background: var(--hb-build);
-  box-shadow: inset 0 -2px 0 var(--hb-build-deep), 0 0 6px rgba(94, 224, 138, 0.4);
-}
-.shielded {
-  background: #3a2a1e;
-  box-shadow: inset 0 0 0 2px #6bc5ff;
-}
-.missed {
-  background: #3a2240;
-  box-shadow: inset 0 0 0 1px #5a2f4a;
-}
-.open {
-  background: var(--hb-surface-3);
-  box-shadow: inset 0 0 0 2px var(--hb-gold);
-}
-
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-4);
   color: var(--text-faint);
   font-size: var(--fs-xs);
 }
 .legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .legend i {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--hb-ink);
 }
 
 @media (max-width: 640px) {
   .stats {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .stat:first-child {
+    grid-column: 1 / -1;
+  }
+  .calWrap {
+    padding: var(--space-3);
   }
   .title {
     font-size: 24px;
@@ -385,15 +495,9 @@
 }
 .evoBar {
   grid-area: bar;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--hb-surface-2);
-  overflow: hidden;
 }
 .evoBar span {
-  display: block;
-  height: 100%;
-  background: var(--hb-build);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px), linear-gradient(180deg, var(--hb-gold), var(--hb-gold-deep));
 }
 .evoText {
   grid-area: text;

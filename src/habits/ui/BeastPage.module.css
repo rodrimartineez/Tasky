@@ -439,13 +439,13 @@
   justify-content: center;
   align-items: flex-end;
   gap: 8px 4px;
-  width: min(100%, 980px);
+  width: min(100%, 1040px);
   padding-top: 28px;
 }
 
 .eggs button {
   position: relative;
-  width: clamp(96px, 16vw, 170px);
+  width: clamp(96px, 14vw, 150px);
   aspect-ratio: 3 / 4;
   padding: 0;
   background: none;
@@ -481,4 +481,37 @@
   .eggs button {
     width: 29vw;
   }
+}
+
+/* Selector de bestia: las que tienes (la elegida y las de los huevos encontrados). */
+.beasts {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.beasts button {
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s, transform 0.15s, border-color 0.15s;
+}
+
+.beasts button:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+.beasts button[aria-checked='true'] {
+  opacity: 1;
+  border-color: var(--hb-gold);
 }

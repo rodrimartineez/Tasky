@@ -1,34 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_BY_ID } from '../content/enemies';
-import { WITHERED_WOODS } from '../content/stages';
+import { WORLD_ENEMIES, WORLD_STAGES } from '../content/worlds';
 import { WEAPONS } from '../content/weapons';
 import { botPlay } from './bot';
-import { championChance, damageScale, hpScale, hurtPlayer, killEnemy, RAMP, spawnEnemy, timeHpScale } from './core';
-import { runDamage, runGold, runHp } from './difficulty';
-import { BASE_STATS, RUN_SECONDS, type RunConfig, type Stats, type World } from './types';
+import { championChance, damageEnemy, damageScale, hpScale, hurtPlayer, killEnemy, near, queryNear, RAMP, rebuildGrid, spawnEnemy, timeHpScale } from './core';
+import { BASE_STATS, RUN_SECONDS, type RunConfig, type EnemyDef, type Stats, type World } from './types';
 import { weaponStatsAt } from './upgrades';
-import { chooseUpgrade, createWorld, purgeItems, runResult, step, xpForLevel } from './world';
+import { chooseUpgrade, createWorld, FOE_AI, purgeItems, runResult, step, xpForLevel } from './world';
 
 const DT = 1 / 60;
 const config = (seed: number, stats: Stats = BASE_STATS, weapon = 'spark'): RunConfig => ({
   seed,
   level: 1,
-  stage: WITHERED_WOODS,
+  stage: WORLD_STAGES.fire,
   stats,
   startingWeapon: weapon,
   sprite: 'hero',
 });
 
+/** Perseguidor sencillo (los valores del antiguo «Brote», que ahora se embosca). */
+const PLAIN: EnemyDef = { ...ENEMY_BY_ID.get('pl_larva')!, hp: 8, speed: 32, damage: 6, radius: 5 };
+
 const play = (w: World, seconds: number) => botPlay(w, seconds, DT);
 
 const finite = (w: World) =>
-  [w.player.x, w.player.y, w.player.hp, w.gold, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
+  [w.player.x, w.player.y, w.player.hp, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
 
 describe('simulación', () => {
   it('Corazón volátil: los enemigos abatidos estallan y dañan a los de alrededor, sin reacción en cadena', () => {
     const w = createWorld(config(3, { ...BASE_STATS, volatile: 1 }));
     w.player.weapons = [];
-    const slime = ENEMY_BY_ID.get('slime')!;
+    const slime = PLAIN;
     const victim = spawnEnemy(w, slime, w.player.x + 80, w.player.y);
     const neighbour = spawnEnemy(w, slime, w.player.x + 90, w.player.y);
     neighbour.hp = neighbour.maxHp = 1e6;
@@ -46,7 +48,7 @@ describe('simulación', () => {
 
   it('los enemigos no se montan encima del jugador: se quedan pegados a él', () => {
     const w = createWorld(config(3));
-    const e = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x, w.player.y);
+    const e = spawnEnemy(w, PLAIN, w.player.x, w.player.y);
     for (let i = 0; i < 120; i++) step(w, DT, 0, 0);
     expect(Math.hypot(e.x - w.player.x, e.y - w.player.y)).toBeGreaterThanOrEqual((e.radius + 5) * 0.85 - 0.01);
   });
@@ -92,7 +94,7 @@ describe('simulación', () => {
     });
     play(strong, RUN_SECONDS);
     expect(strong.time).toBeGreaterThan(weak.time);
-    expect(runResult(strong).gold).toBeGreaterThan(runResult(weak).gold);
+    expect(runResult(strong).kills).toBeGreaterThan(runResult(weak).kills);
   }, 60_000);
 
   it('al minuto 30 llega La Muerte, que acaba la partida sin remedio: el nivel queda superado', () => {
@@ -103,47 +105,16 @@ describe('simulación', () => {
     expect(w.phase).toBe('dead');
     expect(w.player.stats.revival).toBe(0);
     const r = runResult(w);
-    expect([r.won, r.completed, r.mods]).toEqual([true, true, { infinite: false, mirror: false }]);
+    expect([r.won, r.completed]).toEqual([true, true]);
   });
 
-  it('morir antes del minuto 30 no supera el nivel, pero el oro se conserva en el resultado', () => {
+  it('morir antes del minuto 30 no supera el nivel', () => {
     const w = createWorld({ ...config(3), difficultyScale: 6 });
     play(w, RUN_SECONDS);
     expect(w.phase).toBe('dead');
     const r = runResult(w);
     expect([r.won, r.completed]).toEqual([false, false]);
-    expect(r.gold).toBe(Math.floor(w.gold) + r.survivalBonus);
   }, 60_000);
-
-  it('modo infinito: sin La Muerte, la partida sigue y siguen apareciendo enemigos; el minuto 30 supera el nivel', () => {
-    const w = createWorld({ ...config(4, { ...BASE_STATS, maxHp: 1e12, might: 200 }), infinite: true });
-    w.time = RUN_SECONDS - 1;
-    play(w, 60);
-    expect(w.phase).not.toBe('dead');
-    expect(w.completed).toBeFalsy();
-    expect(w.enemies.some((e) => e.def.ai === 'reaper')).toBe(false);
-    expect(w.enemies.length).toBeGreaterThan(0);
-    expect(runResult(w).won).toBe(true);
-    const early = createWorld({ ...config(4), infinite: true });
-    early.time = RUN_SECONDS - 5;
-    expect(runResult(early).won).toBe(false);
-  });
-
-  it('modificador reflejo: vida y daño ×2 y doble de oro; llegar al minuto 15 supera el nivel; se combina con el infinito', () => {
-    const mirror = createWorld({ ...config(5), mirror: true });
-    expect(runHp(mirror.config)).toBeCloseTo(runHp(config(5)) * 2, 10);
-    expect(runDamage(mirror.config)).toBeCloseTo(runDamage(config(5)) * 2, 10);
-    expect(runGold(mirror.config)).toBeCloseTo(runGold(config(5)) * 2, 10);
-    mirror.player.hp = mirror.player.stats.maxHp = 1e12;
-    mirror.time = RUN_SECONDS - 1;
-    play(mirror, 20);
-    expect(runResult(mirror).completed).toBe(true);
-    expect(runResult(mirror).won).toBe(true);
-    const both = createWorld({ ...config(5), mirror: true, infinite: true });
-    both.time = RUN_SECONDS;
-    expect(runResult(both).mods).toEqual({ infinite: true, mirror: true });
-    expect(runResult(both).won).toBe(true);
-  });
 
   it('todas las armas funcionan como arma inicial', () => {
     for (const weapon of WEAPONS) {
@@ -242,10 +213,104 @@ describe('escalada dentro de la partida', () => {
     expect(championChance(at(7.5))).toBeGreaterThan(0);
     expect(championChance(at(15))).toBeCloseTo(RAMP.champion.share, 5);
     const w = at(12);
-    const normal = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, 0, 0);
-    const champion = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, 0, 0, false, true);
+    const normal = spawnEnemy(w, PLAIN, 0, 0);
+    const champion = spawnEnemy(w, PLAIN, 0, 0, false, true);
     expect(champion.champion).toBe(true);
     expect(champion.maxHp).toBeCloseTo(normal.maxHp * RAMP.champion.hp, 5);
     expect(champion.damage).toBeGreaterThan(normal.damage);
+  });
+});
+
+describe('mecánicas propias de los enemigos', () => {
+  /** Mundo sin armas ni apariciones, con el jugador inmortal y un enemigo de los mundos junto a él. */
+  const lone = (id: string, dx: number, elite = false) => {
+    const w = createWorld({ ...config(3, { ...BASE_STATS, maxHp: 1e9 }), stage: { ...WORLD_STAGES.fire, spawns: [], events: [], boss: 'none' } });
+    w.player.weapons = [];
+    const e = spawnEnemy(w, ENEMY_BY_ID.get(id)!, w.player.x + dx, w.player.y, elite);
+    return { w, e };
+  };
+  const steps = (w: World, seconds: number, mx = 0, my = 0) => {
+    for (let t = 0; t < seconds; t += DT) step(w, DT, mx, my);
+  };
+
+  it('la chispa de ceniza se para, avisa con un círculo y estalla sola', () => {
+    const { w, e } = lone('f_cinder', 20);
+    step(w, DT, 0, 0);
+    expect(e.state).toBe(1);
+    expect(w.hazards?.some((h) => (h.kind ?? 'blast') === 'blast' && h.at > w.time)).toBe(true);
+    steps(w, FOE_AI.fuse + 0.1);
+    expect(w.enemies.includes(e)).toBe(false);
+    expect(w.player.hp).toBeLessThan(w.player.stats.maxHp);
+  });
+
+  it('la gotita y el escarabajo hoja se parten en dos crías al morir', () => {
+    for (const [id, child] of [['wa_droplet', 'wa_dropling'], ['pl_beetle', 'pl_larva']]) {
+      const { w, e } = lone(id, 80);
+      killEnemy(w, e);
+      expect(w.enemies.filter((x) => x.def.id === child), id).toHaveLength(2);
+    }
+  });
+
+  it('oculto (tiburón sumergido, tortuga en su caparazón) no recibe daño ni lo encuentran las armas', () => {
+    const shark = lone('wa_shark', 80, true);
+    shark.e.t1 = 0;
+    step(shark.w, DT, 0, 0);
+    expect(shark.e.hidden).toBe(true);
+    const hp = shark.e.hp;
+    damageEnemy(shark.w, shark.e, 1000, -1, 0, 0, true);
+    expect(shark.e.hp).toBe(hp);
+    rebuildGrid(shark.w);
+    queryNear(shark.e.x, shark.e.y, 30);
+    expect(near.includes(shark.e)).toBe(false);
+
+    const turtle = lone('wa_turtle', 80, true);
+    step(turtle.w, DT, 0, 0);
+    damageEnemy(turtle.w, turtle.e, turtle.e.maxHp * (FOE_AI.shellAt + 0.05), -1, 0, 0, true);
+    step(turtle.w, DT, 0, 0);
+    expect(turtle.e.hidden).toBe(true);
+    steps(turtle.w, FOE_AI.shellTime + 0.1);
+    expect(turtle.e.hidden).toBe(false);
+  });
+
+  it('la plumilla lanza plumas que vuelven, la nubecilla empuja y la planta carnívora atrae', () => {
+    const feather = lone('wi_feather', 110);
+    feather.e.t1 = 0;
+    step(feather.w, DT, 0, 0);
+    const shot = feather.w.projectiles.find((p) => p.back);
+    expect(shot).toBeDefined();
+    const vx0 = shot!.vx;
+    steps(feather.w, 2.5);
+    expect(Math.sign(shot!.vx)).toBe(-Math.sign(vx0));
+
+    const puff = lone('wi_puff', 6);
+    puff.e.t2 = 0;
+    const x0 = puff.w.player.x;
+    steps(puff.w, 0.3);
+    expect(Math.abs(puff.w.player.x - x0)).toBeGreaterThan(15);
+
+    const trap = lone('pl_flytrap', 100, true);
+    steps(trap.w, 1);
+    expect(trap.w.player.x).toBeGreaterThan(10);
+  });
+
+  it('todos los enemigos de los mundos juegan 20 s sin números inválidos; sus avisos y disparos no se repiten', () => {
+    const classic: string[] = [];
+    const shots = new Map<string, string>();
+    for (const def of WORLD_ENEMIES.filter((d) => d.ai !== 'boss')) {
+      const { w } = lone(def.id, 60, def.hp >= 100);
+      for (let i = 0; i < 20 / DT; i++) {
+        step(w, DT, Math.cos(i / 50), Math.sin(i / 70));
+        for (const h of w.hazards ?? []) if ((h.kind ?? 'blast') === 'blast' && !h.look && !classic.includes(def.id)) classic.push(def.id);
+        for (const p of w.projectiles) {
+          if (p.kind !== 'enemyShot') continue;
+          const key = `${p.sprite}:${p.color}:${p.curve ?? 0}`;
+          expect(shots.get(key) ?? def.id, key).toBe(def.id);
+          shots.set(key, def.id);
+        }
+      }
+      expect(finite(w), def.id).toBe(true);
+    }
+    // Solo la chispa de ceniza avisa con el círculo clásico; los demás, con la forma de su elemento.
+    expect(classic).toEqual(['f_cinder']);
   });
 });

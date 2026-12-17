@@ -1,72 +1,80 @@
+import { FOE_ART } from '../foes/art';
 import { describe, expect, it } from 'vitest';
-import { survivalBonus } from '../sim/difficulty';
 import { botPlay, firstPick } from '../sim/bot';
 import { BASE_STATS, MAX_PASSIVES, MAX_WEAPONS, type World } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { SPRITES } from '../sprites/data';
-import { CHARACTERS } from './characters';
-import { ENEMY_BY_ID, ENEMIES } from './enemies';
+import { CYCLE_BOSS_BY_ID, cycleBossFor } from './bosses';
+import { ENEMY_BY_ID } from './enemies';
 import { PASSIVES } from './passives';
 import { buildRunConfig } from './run';
-import { STAGES } from './stages';
-import { WEAPON_BY_ID, WEAPONS } from './weapons';
+import { WORLD_ENEMIES, WORLD_STAGES } from './worlds';
+import { runHp } from '../sim/difficulty';
+import { BEAST_ATTACKS, BEAST_EVOLUTIONS, WEAPON_BY_ID, WEAPONS } from './weapons';
 
 const finite = (w: World) =>
-  [w.player.x, w.player.y, w.player.hp, w.gold, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
+  [w.player.x, w.player.y, w.player.hp, ...w.enemies.flatMap((e) => [e.x, e.y, e.hp])].every(Number.isFinite);
 
 describe('contenido', () => {
-  it('hay un personaje por arma (25), uno de arma libre y 4 legendarios con precios crecientes, armas y sprites que existen', () => {
-    expect(CHARACTERS).toHaveLength(30);
-    expect(CHARACTERS.filter((c) => c.legendary)).toHaveLength(4);
-    expect(CHARACTERS[0].price).toBe(0);
-    const prices = CHARACTERS.map((c) => c.price);
-    expect(prices.every((p, i) => i === 0 || p > prices[i - 1])).toBe(true);
-    expect(prices.at(-1)).toBe(10_000_000);
-    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(30);
-    expect(new Set(CHARACTERS.map((c) => c.sprite)).size).toBe(30);
-    // Cada personaje normal empieza con un arma distinta (los legendarios quedan fuera de esta regla).
-    // Una sola arma inicial, distinta para cada uno, salvo el de arma libre (el más caro de los normales).
-    const normals = CHARACTERS.filter((c) => !c.legendary);
-    const free = normals.filter((c) => c.pickStart);
-    expect(free.map((c) => c.pickStart)).toEqual([{ count: 1, from: 'weapons' }]);
-    expect(free[0].price).toBe(Math.max(...normals.map((c) => c.price)));
-    for (const c of normals) expect(c.bonusWeapons, c.name).toBeUndefined();
-    const normal = normals.filter((c) => !c.pickStart).map((c) => c.weapon);
-    expect(new Set(normal).size).toBe(normal.length);
-    expect(new Set(normal)).toEqual(new Set(WEAPONS.map((w) => w.id)));
-    for (const c of CHARACTERS) {
-      for (const w of [c.weapon, ...(c.bonusWeapons ?? [])]) expect(WEAPON_BY_ID.has(w), `${c.name}: arma ${w}`).toBe(true);
-      expect(SPRITES[`${c.sprite}_0`], `${c.name}: fotograma 0`).toBeDefined();
-      expect(SPRITES[`${c.sprite}_1`], `${c.name}: fotograma 1`).toBeDefined();
+  it('cada bestia empieza solo con su ataque propio (evolucionado si es adulta), más fuerte con forma y esencias', () => {
+    const attacks = Object.values(BEAST_ATTACKS);
+    expect(attacks).toHaveLength(6);
+    expect(new Set(attacks.map((a) => a.name)).size).toBe(6);
+    for (const [beast, def] of Object.entries(BEAST_ATTACKS)) {
+      expect(SPRITES[def.icon], def.icon).toBeDefined();
+      expect(WEAPONS.some((w) => w.id === def.id)).toBe(false);
+      const world = createWorld(buildRunConfig(1, 'w_fire', {}, { beast }));
+      expect(world.player.weapons.map((w) => [w.id, w.level, w.beast])).toEqual([[def.id, 1, true]]);
+      const adult = createWorld(buildRunConfig(1, 'w_fire', {}, { beast, form: 'adulto' }));
+      expect(adult.player.weapons[0].id).toBe(BEAST_EVOLUTIONS[beast].id);
+    }
+    const weak = createWorld(buildRunConfig(1, 'w_fire', {}, { beast: 'water' }));
+    const strong = createWorld(buildRunConfig(1, 'w_fire', {}, { beast: 'water', form: 'joven' }));
+    expect(strong.player.weapons[0].stats.damage / weak.player.weapons[0].stats.damage).toBeCloseTo(1.2);
+  });
+
+  it('cada mundo tiene 3 normales, 2 élites, jefe de nivel, de hito y del mundo, más fuertes en ese orden', () => {
+    for (const stage of Object.values(WORLD_STAGES)) {
+      const normals = [...new Set(stage.spawns.map((r) => r.enemy))].map((id) => ENEMY_BY_ID.get(id)!);
+      const elites = [...new Set(stage.events.filter((e) => e.kind === 'elite').map((e) => e.enemy))].map((id) => ENEMY_BY_ID.get(id)!);
+      const level = ENEMY_BY_ID.get(stage.boss)!;
+      const milestone = CYCLE_BOSS_BY_ID.get(stage.cycleBoss!)!;
+      const top = CYCLE_BOSS_BY_ID.get(stage.worldBoss!)!;
+      expect(elites).toHaveLength(2);
+      const small = normals.filter((e) => !elites.includes(e));
+      expect(small).toHaveLength(3);
+      for (const e of [...small, ...elites, level, milestone, top]) expect(FOE_ART[e.id], e.sprite).toBeDefined();
+      expect(Math.max(...small.map((e) => e.hp))).toBeLessThan(Math.min(...elites.map((e) => e.hp)));
+      expect(Math.max(...elites.map((e) => e.hp))).toBeLessThan(level.hp);
+      expect(level.hp).toBeLessThan(milestone.hp);
+      expect(milestone.hp).toBeLessThan(top.hp);
+      // Jefe de hito en el 7, 14, 28…; el del mundo solo en el 21.
+      expect(cycleBossFor(7, stage)?.id).toBe(milestone.id);
+      expect(cycleBossFor(21, stage)).toEqual({ id: top.id, round: 1 });
+      expect(cycleBossFor(28, stage)?.id).toBe(milestone.id);
+      expect(cycleBossFor(22, stage)).toBeNull();
     }
   });
 
-  it('el Tormentario empieza con cuatro armas y el Eclipsado revive dos veces', () => {
-    const storm = createWorld(buildRunConfig(1, 'collector', 'withered_woods', {}));
-    expect(storm.player.weapons.map((w) => w.id)).toEqual(['storm', 'phaser', 'ember', 'spark']);
-    const eclipse = createWorld(buildRunConfig(1, 'sun_avatar', 'withered_woods', {}, { weapons: ['pyre'] }));
-    expect(eclipse.player.stats.revival).toBe(2);
+  it('cada enemigo normal o élite de los mundos tiene su mecánica propia, y las crías en que se parten existen', () => {
+    const spawned = Object.values(WORLD_STAGES).flatMap((s) => [...s.spawns.map((r) => r.enemy), ...s.events.map((e) => e.enemy)]);
+    const foes = [...new Set(spawned)].map((id) => ENEMY_BY_ID.get(id)!);
+    expect(foes).toHaveLength(30);
+    expect(new Set(foes.map((e) => e.ai)).size).toBe(30);
+    const splits = WORLD_ENEMIES.filter((e) => e.splitsInto);
+    expect(splits.map((e) => e.id).sort()).toEqual(['pl_beetle', 'wa_droplet']);
+    for (const e of splits) expect(ENEMY_BY_ID.get(e.splitsInto!)!.hp, e.id).toBeLessThan(e.hp);
   });
 
-  it('el Cronomante elige dos armas y el Eclipsado una evolución, que empieza al nivel máximo', () => {
-    const chrono = buildRunConfig(1, 'chronomancer', 'withered_woods', {}, { weapons: ['whip', 'axe'] });
-    expect(createWorld(chrono).player.weapons.map((w) => w.id)).toEqual(['whip', 'axe']);
-    const eclipse = createWorld(buildRunConfig(1, 'sun_avatar', 'withered_woods', {}, { weapons: ['pyre'] }));
-    expect(eclipse.player.weapons.map((w) => [w.id, w.level])).toEqual([['pyre', 8]]);
+  it('cada mundo, en el orden en que se abre, es más duro: el segundo el doble y el sexto seis veces', () => {
+    const hp = (world: number) => runHp(buildRunConfig(5, 'w_fire', {}, { world }));
+    expect(hp(1) / hp(0)).toBeCloseTo(2);
+    expect(hp(5) / hp(0)).toBeCloseTo(6);
   });
 
-  it('el sprite del personaje elegido llega a la configuración de la partida', () => {
-    for (const c of CHARACTERS) {
-      const config = buildRunConfig(1, c.id, 'withered_woods', {});
-      expect(config.sprite).toBe(c.sprite);
-      expect(config.startingWeapon).toBe(c.weapon);
-      expect(createWorld(config).player.weapons[0].id).toBe(c.weapon);
-    }
-  });
-
-  it('hay 5 escenarios con precios crecientes, enemigos, jefes y decoración que existen', () => {
-    expect(STAGES.map((s) => s.price)).toEqual([0, 4_500, 25_000, 75_000, 150_000]);
-    for (const stage of STAGES) {
+  it('hay 6 escenarios con enemigos, jefes y decoración que existen', () => {
+    expect(Object.values(WORLD_STAGES)).toHaveLength(6);
+    for (const stage of Object.values(WORLD_STAGES)) {
       for (const name of stage.props) expect(SPRITES[name], `${stage.name}: ${name}`).toBeDefined();
       for (const rule of stage.spawns) expect(ENEMY_BY_ID.has(rule.enemy), `${stage.name}: ${rule.enemy}`).toBe(true);
       expect(ENEMY_BY_ID.get(stage.boss)?.ai, `${stage.name}: jefe ${stage.boss}`).toBe('boss');
@@ -76,21 +84,21 @@ describe('contenido', () => {
   });
 
   it('todos los enemigos, armas y objetos tienen sprite', () => {
-    for (const e of ENEMIES) expect(SPRITES[e.sprite], e.name).toBeDefined();
+    for (const e of WORLD_ENEMIES) expect(FOE_ART[e.id], e.name).toBeDefined();
     for (const w of WEAPONS) expect(SPRITES[w.icon], w.name).toBeDefined();
     for (const p of PASSIVES) expect(SPRITES[p.icon], p.name).toBeDefined();
   });
 
-  it('hay 6 huecos de armas y de pasivas y variedad de armas y pasivas', () => {
-    expect(MAX_WEAPONS).toBe(6);
-    expect(MAX_PASSIVES).toBe(6);
+  it('hay 4 huecos de armas y de pasivas y variedad de armas y pasivas', () => {
+    expect(MAX_WEAPONS).toBe(4);
+    expect(MAX_PASSIVES).toBe(4);
     expect(WEAPONS.length).toBeGreaterThanOrEqual(12);
     expect(PASSIVES.length).toBeGreaterThanOrEqual(10);
   });
 });
 
 describe('escenarios', () => {
-  for (const stage of STAGES) {
+  for (const stage of Object.values(WORLD_STAGES)) {
     it(`${stage.name}: 120 s de partida con el bot sin números inválidos`, () => {
       const stats = { ...BASE_STATS, maxHp: 1e5 };
       const w = createWorld({ seed: 5, level: 1, stage, stats, startingWeapon: 'spark', sprite: 'hero' });
@@ -102,7 +110,7 @@ describe('escenarios', () => {
   }
 
   it('los jefes de cada escenario aparecen a los 10 minutos', () => {
-    for (const stage of STAGES) {
+    for (const stage of Object.values(WORLD_STAGES)) {
       const w = createWorld({ seed: 9, level: 1, stage, stats: { ...BASE_STATS, maxHp: 1e9 }, startingWeapon: 'spark', sprite: 'hero' });
       w.time = 600 - 1;
       botPlay(w, 3);
@@ -123,7 +131,7 @@ describe('equilibrio de armas', () => {
     const w = createWorld({
       seed: 21,
       level: 1,
-      stage: STAGES[0],
+      stage: WORLD_STAGES.fire,
       stats: { ...BASE_STATS, maxHp: 1e6 },
       startingWeapon: weapon,
       sprite: 'hero',
@@ -146,13 +154,4 @@ describe('equilibrio de armas', () => {
       if (!evolved) expect(d, id).toBeLessThan(best * 2.25);
     }
   }, 300_000);
-});
-
-describe('bonificación de oro por supervivencia', () => {
-  it('no existe en el nivel 1 ni antes del minuto 10, y crece con el nivel y los minutos', () => {
-    expect(survivalBonus({ level: 1 }, 1800, 1)).toBe(0);
-    expect(survivalBonus({ level: 500 }, 600, 1)).toBe(0);
-    expect(survivalBonus({ level: 500 }, 1800, 1)).toBeGreaterThan(survivalBonus({ level: 500 }, 1200, 1));
-    expect(survivalBonus({ level: 1000 }, 1800, 1)).toBeGreaterThan(survivalBonus({ level: 500 }, 1800, 1));
-  });
 });

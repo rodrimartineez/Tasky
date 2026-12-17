@@ -2,19 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { EVOLUTIONS, passiveLevelNeeded, type EvolutionDef } from '../content/evolutions';
 import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
-import { WITHERED_WOODS } from '../content/stages';
+import { WORLD_STAGES } from '../content/worlds';
 import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
 import { damageEnemy, hurtPlayer, rebuildGrid, spawnEnemy } from './core';
 import { levelHp } from './difficulty';
-import { BASE_STATS, MAX_WEAPONS, type Stats, type World } from './types';
+import { BASE_STATS, MAX_WEAPONS, type Stats, type EnemyDef, type World } from './types';
 import {
   applyChoice,
-  banishChoice,
   buildComplete,
-  CHEST,
   evolutionReady,
   newWeapon,
   openChest,
@@ -26,12 +24,12 @@ import {
   WEAPON_LEVEL_CAP,
 } from './upgrades';
 import { enemyShot, GALE, RITE, updateWeapons } from './weapons';
-import { chooseUpgrade, createWorld, migrateWorld, purgeItems, skipUpgrade, step, UPGRADE_GRACE } from './world';
+import { chooseUpgrade, createWorld, purgeItems, skipUpgrade, step, UPGRADE_GRACE } from './world';
 
 const config = (weapon = 'spark', stats: Stats = BASE_STATS, seed = 1) => ({
   seed,
   level: 1,
-  stage: WITHERED_WOODS,
+  stage: WORLD_STAGES.fire,
   stats,
   startingWeapon: weapon,
   sprite: 'hero',
@@ -73,7 +71,8 @@ function levelUp(w: World) {
   w.phase = 'levelup';
 }
 
-const slime = () => ENEMY_BY_ID.get('slime')!;
+/** Perseguidor sencillo (los valores del antiguo «Brote», que ahora se embosca). */
+const slime = (): EnemyDef => ({ ...ENEMY_BY_ID.get('pl_larva')!, hp: 8, speed: 32, damage: 6, radius: 5 });
 function dummy(w: World, x: number, y: number) {
   const e = spawnEnemy(w, slime(), x, y);
   e.hp = e.maxHp = 1e6;
@@ -83,10 +82,10 @@ function dummy(w: World, x: number, y: number) {
 
 describe('catálogo cerrado', () => {
   it('solo las armas, evoluciones y pasivas de la lista, cada arma con una única evolución', () => {
-    const bases = ['whip', 'spark', 'lance', 'axe', 'boomerang', 'orbs', 'firewand', 'ember', 'cloud', 'ricochet', 'storm', 'pentagram', 'mana', 'clock', 'laurel', 'vento', 'victory', 'misspell', 'phaser', 'wraith', 'ammo', 'chain', 'quake', 'vortex', 'tuna1'];
+    const bases = ['whip', 'spark', 'lance', 'axe', 'boomerang', 'orbs', 'firewand', 'ember', 'cloud', 'ricochet', 'storm', 'mana', 'clock', 'laurel', 'vento', 'victory', 'misspell', 'phaser', 'wraith', 'ammo', 'chain', 'quake', 'vortex', 'tuna1'];
     expect(WEAPONS.map((x) => x.id)).toEqual(bases);
     expect(TUNA_FORMS.map((x) => x.id)).toEqual(['tuna1', 'tuna2', 'tuna3', 'tuna4', 'tuna5', 'tuna6']);
-    expect(EVOLUTIONS).toHaveLength(24);
+    expect(EVOLUTIONS).toHaveLength(23);
     expect(PASSIVES).toHaveLength(19);
     for (const weapon of WEAPONS.filter((x) => x.id !== 'tuna1'))
       expect(
@@ -112,7 +111,7 @@ describe('catálogo cerrado', () => {
     expect(recipe('plague')).toEqual(['cloud', 'lodestone']);
     expect(recipe('luckyblades')).toEqual(['ricochet', 'scales']);
     expect(recipe('tempest')).toEqual(['storm', 'horn']);
-    expect(recipe('fullmoon')).toEqual(['pentagram', 'tome']);
+    expect(recipe('gunastrophe')).toEqual(['ammo', 'tome', 'max']);
     expect(recipe('cataract')).toEqual(['mana', 'skull']);
     expect(recipe('eternal')).toEqual(['clock', 'silverring', 'goldring', 'max']);
     expect(recipe('thornmail')).toEqual(['laurel', 'medalleft', 'medalright', 'max']);
@@ -121,7 +120,6 @@ describe('catálogo cerrado', () => {
     expect(recipe('muspell')).toEqual(['misspell', 'puzzlebox', 'max']);
     expect(recipe('photonstorm')).toEqual(['phaser', 'hourglass', 'max']);
     expect(recipe('legion')).toEqual(['wraith', 'tiramisu', 'max']);
-    expect(recipe('gunastrophe')).toEqual(['ammo', 'feather', 'max']);
     // Armas propias de Tasky (27/11/2026), con pasivas que ya existían.
     expect(recipe('judgement')).toEqual(['chain', 'horn']);
     expect(recipe('sunquake')).toEqual(['quake', 'scales']);
@@ -140,7 +138,7 @@ describe('catálogo cerrado', () => {
       ...[...WEAPONS, ...TUNA_FORMS].map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
       ...['stinger', 'die', 'magma', 'ram', 'grain', 'flametongue', 'mana', 'vento', 'victory', 'finisher', 'flare', 'ashflame', 'bullet', 'slug', 'tuna', 'bigtuna', 'goldtuna', 'tornado', 'bubble', 'flask'].map((n) => `x_${n}`),
-      ...['w_penshin', 'w_miracle', 'u_reroll', 'u_banish'],
+      ...['w_penshin', 'w_miracle', 'u_reroll'],
     ];
     for (const name of names) expect(SPRITES[name], name).toBeDefined();
   });
@@ -228,7 +226,7 @@ describe('Pez Cambiante', () => {
     expect(evolutionReady(w, w.player.weapons[0])).not.toBeNull();
     openChest(w);
     step(w, 1 / 60, 0, 0);
-    // Solo la primera forma y la siguiente; no se puede repetir ni descartar en esta pantalla.
+    // Solo la primera forma y la siguiente; no se puede repetir en esta pantalla.
     expect(w.choices.map((c) => c.id)).toEqual(['tuna1', 'tuna2']);
     expect(rerollChoices(w)).toBe(false);
     chooseUpgrade(w, 1);
@@ -409,7 +407,7 @@ describe('mecánicas propias de las armas', () => {
   it('Égida Espejo: el empuje se nota, mejora con los niveles y la evolución solo aparta un poco a un élite', () => {
     const at = (w: World) => ({ x: w.player.x + 28, y: w.player.y });
     const normal = (w: World) => spawnEnemy(w, slime(), at(w).x, at(w).y);
-    const elite = (w: World) => spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, at(w).x, at(w).y, true);
+    const elite = (w: World) => spawnEnemy(w, ENEMY_BY_ID.get('el_beetle')!, at(w).x, at(w).y, true);
     const lvl1 = pushDistance('ricochet', 1, normal).far;
     const max = pushDistance('ricochet', maxLevelOf('ricochet'), normal).far;
     const eliteBase = pushDistance('ricochet', maxLevelOf('ricochet'), elite).far;
@@ -428,7 +426,7 @@ describe('mecánicas propias de las armas', () => {
     put(w, 'ricochet').timer = 0;
     w.player.dirX = 1;
     w.player.dirY = 0;
-    const charger = spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, w.player.x + 30, w.player.y, true);
+    const charger = spawnEnemy(w, ENEMY_BY_ID.get('el_beetle')!, w.player.x + 30, w.player.y, true);
     charger.hp = charger.maxHp = 1e6;
     charger.state = 2;
     charger.t1 = 5;
@@ -461,7 +459,7 @@ describe('mecánicas propias de las armas', () => {
     normal.def = { ...normal.def, knockResist: 0 };
     const boss = dummy(w, w.player.x + 40, w.player.y - 30);
     boss.def = { ...boss.def, ai: 'boss', knockResist: 0 };
-    const charger = spawnEnemy(w, ENEMY_BY_ID.get('shroom')!, w.player.x + 25, w.player.y + 3);
+    const charger = spawnEnemy(w, ENEMY_BY_ID.get('el_beetle')!, w.player.x + 25, w.player.y + 3);
     charger.hp = charger.maxHp = 1e6;
     charger.state = 2;
     charger.t1 = 5;
@@ -554,7 +552,7 @@ describe('mecánicas propias de las armas', () => {
     expect(bullet.damage).toBeGreaterThan(damage);
   });
 
-  it('el Círculo Infernal prende a los enemigos, el fuego salta y el que muere ardiendo estalla', () => {
+  it('el Círculo Infernal prende a los enemigos y el fuego salta del que muere ardiendo', () => {
     const w = createWorld(config('spark', tough));
     w.player.weapons = [];
     put(w, 'muspell').timer = 0;
@@ -566,7 +564,7 @@ describe('mecánicas propias de las armas', () => {
     const next = spawnEnemy(w, slime(), w.player.x + 60, w.player.y);
     next.hp = next.maxHp = 1e6;
     next.speed = 0;
-    // Un tercero débil junto a los otros: arde por contagio y su muerte desata la erupción.
+    // Un tercero débil junto a los otros: arde y, al morir, el fuego salta a los de alrededor.
     const weak = spawnEnemy(w, slime(), w.player.x + 50, w.player.y + 10);
     weak.hp = weak.maxHp = 20;
     weak.speed = 0;
@@ -637,20 +635,6 @@ describe('mecánicas propias de las armas', () => {
     expect(closest.x).toBeLessThan(x0);
     expect(Math.abs(closest.y - y0)).toBeGreaterThan(1); // apartado hacia un lado
     expect(farther.hp).toBe(farther.maxHp);
-  });
-
-  it('el Oráculo hace estallar en luz cada carga del Laurel que se rompe; con otro personaje, el Laurel no daña', () => {
-    for (const shieldBurst of [true, false]) {
-      const w = createWorld({ ...config('laurel'), shieldBurst });
-      w.player.weapons[0].timer = 0;
-      run(w, 0.1);
-      expect(w.player.shield).toBeGreaterThanOrEqual(1);
-      const close = dummy(w, w.player.x + 20, w.player.y);
-      rebuildGrid(w);
-      hurtPlayer(w, 10);
-      expect(close.hp < close.maxHp, `shieldBurst=${shieldBurst}`).toBe(shieldBurst);
-      expect(w.player.hp).toBe(w.player.stats.maxHp);
-    }
   });
 
   it('los Dados del Destino caen sobre un enemigo y sacan una cara del 1 al 6', () => {
@@ -827,66 +811,31 @@ describe('pasivas, inmunidad y partidas guardadas', () => {
     hurt(w, 20, false);
     expect(w.player.hp).toBe(hp);
   });
-
-  it('una partida guardada con armas y pasivas retiradas se reanuda con sus sustitutas', () => {
-    const w = createWorld(config('spark'));
-    const old = JSON.parse(JSON.stringify(w)) as World;
-    old.player.weapons.push({ ...newWeapon('spark'), id: 'flask', level: 7 }, { ...newWeapon('spark'), id: 'meteors', level: 3 });
-    old.player.passives = [
-      { id: 'boots', level: 7 },
-      { id: 'whetstone', level: 7 },
-    ];
-    migrateWorld(old);
-    expect(old.player.weapons.map((x) => [x.id, x.level])).toEqual([
-      ['spark', 1],
-      ['firewand', 7],
-    ]);
-    expect(old.player.passives).toEqual([{ id: 'whetstone', level: 5 }]);
-    expect(old.player.stats.might).toBeCloseTo(1.5);
-    for (let i = 0; i < 120; i++) step(old, 1 / 60, 0, 0);
-  });
-
-  it('una partida guardada antes del rediseño de armas toma los valores nuevos y pierde los proyectiles antiguos', () => {
-    const old = JSON.parse(JSON.stringify(createWorld(config('axe')))) as World;
-    const ws = old.player.weapons[0];
-    ws.level = 4;
-    ws.stats = { ...ws.stats, damage: 1, area: 1 };
-    old.projectiles.push({ ...old.projectiles[0], kind: 'axe', sprite: 'x_axe', weapon: 0, dead: false } as never);
-    old.projectiles.push({ kind: 'bolt', burst: { radius: 20, damage: 1, color: 0, shake: 0 } } as never);
-    migrateWorld(old);
-    expect(ws.stats).toEqual(statsAt(WEAPON_BY_ID.get('axe')!, 4));
-    expect(old.projectiles).toHaveLength(0);
-    for (let i = 0; i < 240; i++) step(old, 1 / 60, 0, 0);
-  });
 });
 
-describe('Repetir y Descartar (C1)', () => {
-  const withTools = (rerolls: number, banishes: number) => createWorld(config('spark', { ...BASE_STATS, rerolls, banishes }));
+describe('Repetir (C1)', () => {
+  const withTools = (rerolls: number) => createWorld(config('spark', { ...BASE_STATS, rerolls }));
 
   it('las mejoras permanentes suben las estadísticas y cuestan lo previsto', () => {
-    const stats = withUpgrades(BASE_STATS, { rerolls: 2, banishes: 3 });
-    expect(stats).toMatchObject({ rerolls: 2, banishes: 3 });
-    expect(BASE_STATS).toMatchObject({ rerolls: 0, banishes: 0 });
-    expect([1, 2, 3].map(UPGRADE_BY_ID.get('rerolls')!.cost)).toEqual([37_500, 112_500, 337_500]);
-    expect([1, 2, 3].map(UPGRADE_BY_ID.get('banishes')!.cost)).toEqual([50_000, 150_000, 450_000]);
+    const stats = withUpgrades(BASE_STATS, { revival: 2, beastMight: 5 });
+    expect(stats.revival).toBe(BASE_STATS.revival + 2);
+    expect(stats.beastMight).toBeCloseTo(1.4);
+    expect([1, 2].map(UPGRADE_BY_ID.get('revival')!.cost)).toEqual([120, 480]);
   });
 
-  it('se copian de las estadísticas al empezar y las partidas guardadas sin esos campos no fallan', () => {
-    const w = withTools(2, 1);
-    expect(w.player).toMatchObject({ rerolls: 2, banishes: 1, banished: [] });
+  it('se copian de las estadísticas al empezar y las partidas guardadas sin ese campo no fallan', () => {
+    const w = withTools(2);
+    expect(w.player).toMatchObject({ rerolls: 2 });
     const old = JSON.parse(JSON.stringify(w)) as World;
     delete (old.player as Partial<World['player']>).rerolls;
-    delete (old.player as Partial<World['player']>).banishes;
-    delete (old.player as Partial<World['player']>).banished;
     levelUp(old);
     expect(() => rollChoices(old)).not.toThrow();
     expect(rerollChoices(old)).toBe(false);
-    expect(banishChoice(old, 0)).toBe(false);
   });
 
   it('repetir gasta una repetición, cambia las opciones y es determinista', () => {
-    const a = withTools(2, 0);
-    const b = withTools(2, 0);
+    const a = withTools(2);
+    const b = withTools(2);
     levelUp(a);
     levelUp(b);
     expect(rerollChoices(a)).toBe(true);
@@ -901,31 +850,13 @@ describe('Repetir y Descartar (C1)', () => {
   });
 
   it('solo se puede repetir durante una subida de nivel', () => {
-    const w = withTools(1, 1);
+    const w = withTools(1);
     expect(rerollChoices(w)).toBe(false);
-    expect(banishChoice(w, 0)).toBe(false);
-    expect(w.player).toMatchObject({ rerolls: 1, banishes: 1 });
-  });
-
-  it('descartar gasta un descarte, quita la opción para siempre y es determinista', () => {
-    const a = withTools(0, 2);
-    const b = withTools(0, 2);
-    levelUp(a);
-    levelUp(b);
-    const target = a.choices[0];
-    expect(banishChoice(a, 0)).toBe(true);
-    expect(banishChoice(b, 0)).toBe(true);
-    expect(a.player).toMatchObject({ banishes: 1, banished: [target.id] });
-    expect(a.choices).toEqual(b.choices);
-    for (let i = 0; i < 100; i++) expect(rollChoices(a).map((c) => c.id)).not.toContain(target.id);
-    a.choices = [{ kind: 'gold', id: 'gold', name: '', icon: '', level: 1, text: '' }];
-    expect(banishChoice(a, 0)).toBe(false);
-    expect(banishChoice(a, 5)).toBe(false);
-    expect(a.player.banishes).toBe(1);
+    expect(w.player).toMatchObject({ rerolls: 1 });
   });
 
   it('una partida con repeticiones guardada y reanudada sigue igual', () => {
-    const w = withTools(2, 1);
+    const w = withTools(2);
     levelUp(w);
     const copy = JSON.parse(JSON.stringify(w)) as World;
     rerollChoices(w);
@@ -959,7 +890,7 @@ describe('equilibrio de builds (daño)', () => {
     ws.level = maxLevelOf(id);
     ws.stats = statsAt(def, ws.level);
     w.time = 300;
-    w.nextEvent = WITHERED_WOODS.events.length;
+    w.nextEvent = WORLD_STAGES.fire.events.length;
     w.bossesSpawned = w.bossTimes!.length;
     while (w.time < 390 && w.phase !== 'dead') {
       if (w.phase === 'levelup') {
@@ -1036,37 +967,16 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
     expect(offered(w, 'whetstone')).toBe(false);
   });
 
-  it('un cofre da de 1 a 5 mejoras y oro aleatorio dentro del rango de cada cofre', () => {
+  it('un cofre da de 1 a 5 mejoras', () => {
     const counts = [0, 0, 0, 0, 0];
-    let gold = 0;
     for (let seed = 1; seed <= 600; seed++) {
       const w = createWorld(config('spark', BASE_STATS, seed));
       w.time = 300;
       w.player.passives = ['whetstone', 'hourglass'].map((id) => ({ id, level: 1 }));
-      const before = w.gold;
       openChest(w);
       counts[w.chestRewards.length - 1] += 1;
-      expect(w.gold - before).toBe(w.chestGold);
-      const range = CHEST.gold[w.chestRewards.length - 1];
-      expect(w.chestGold).toBeGreaterThanOrEqual(range.min);
-      expect(w.chestGold).toBeLessThanOrEqual(range.max);
-      gold += w.chestGold ?? 0;
     }
     expect(counts.every((n) => n > 0)).toBe(true);
-    expect(gold / 600).toBeGreaterThan(200);
-    expect(gold / 600).toBeLessThan(3000);
-  });
-
-  it('el cofre de un jefe da más oro que uno de 5 mejoras', () => {
-    expect(CHEST.boss.min).toBeGreaterThan(CHEST.gold[4].max);
-    const w = createWorld(config('spark', BASE_STATS, 1));
-    w.time = 300;
-    openChest(w, true);
-    const normal = createWorld(config('spark', BASE_STATS, 1));
-    normal.time = 300;
-    openChest(normal);
-    expect(normal.chestRewards.length).toBeGreaterThanOrEqual(1);
-    expect(w.chestGold!).toBeGreaterThan(normal.chestGold!);
   });
 
   it('saltar una subida de nivel no da mejora y consume el nivel pendiente', () => {
@@ -1103,82 +1013,6 @@ describe('niveles de armas y pasivas (máximo propio + hasta 999)', () => {
     expect(statsAt(laurel, maxLevelOf('laurel') + 1).cooldown).toBeLessThan(statsAt(laurel, maxLevelOf('laurel')).cooldown);
     expect(statsAt(def, 5000)).toEqual(statsAt(def, WEAPON_LEVEL_CAP));
     expect(statsAt(def, WEAPON_LEVEL_CAP).cooldown).toBeGreaterThan(0.1);
-  });
-});
-
-describe('pentáculo', () => {
-  it('afecta a todos los enemigos visibles, incluidos los jefes de mapa, y la evolución también los daña', () => {
-    for (const id of ['pentagram', 'fullmoon']) {
-      const w = createWorld(config());
-      const ws = put(w, id, id === 'pentagram' ? 1 : maxLevelOf(id));
-      ws.timer = 0;
-      const normal = spawnEnemy(w, slime(), w.player.x + 225, w.player.y);
-      const corner = spawnEnemy(w, slime(), w.player.x + 225, w.player.y + 125);
-      const offScreen = spawnEnemy(w, slime(), w.player.x + 260, w.player.y);
-      const elite = spawnEnemy(w, slime(), w.player.x + 100, w.player.y, true);
-      const mapBoss = spawnEnemy(w, ENEMY_BY_ID.get('elder')!, w.player.x + 200, w.player.y);
-      const eliteHp = elite.hp;
-      const bossHp = mapBoss.hp;
-      w.pickups.push({ kind: 'xp', x: w.player.x, y: w.player.y, value: 1, pulled: false, dead: false });
-      rebuildGrid(w);
-      updateWeapons(w, 0);
-
-      expect(normal.dead).toBe(true);
-      expect(corner.dead).toBe(true);
-      expect(offScreen.dead).toBe(false);
-      expect(elite.hp).toBeLessThan(eliteHp);
-      expect(mapBoss.hp).toBeLessThan(bossHp);
-      if (id === 'fullmoon') expect(w.pickups[0].pulled).toBe(true);
-      else expect(w.pickups[0].dead).toBe(true);
-    }
-  });
-
-  it('conserva experiencia según el nivel y no baja de 40 s ni acelera con modificadores externos', () => {
-    const retainedRanges = new Map([
-      [1, [0, 0]],
-      [3, [180, 320]],
-      [5, [420, 580]],
-      [7, [670, 830]],
-      [8, [1000, 1000]],
-    ]);
-    for (const [level, [minimum, maximum]] of retainedRanges) {
-      const w = createWorld(config());
-      const ws = put(w, 'pentagram', level);
-      ws.timer = 0;
-      w.pickups = Array.from({ length: 1000 }, () => ({
-        kind: 'xp' as const,
-        x: w.player.x,
-        y: w.player.y,
-        value: 1,
-        pulled: false,
-        dead: false,
-      }));
-      rebuildGrid(w);
-      updateWeapons(w, 0);
-      const retained = w.pickups.filter((item) => !item.dead).length;
-      expect(retained).toBeGreaterThanOrEqual(minimum);
-      expect(retained).toBeLessThanOrEqual(maximum);
-    }
-
-    const w = createWorld(config());
-    const ws = put(w, 'pentagram', 1);
-    expect(ws.stats.cooldown).toBe(60);
-    ws.level = 8;
-    ws.stats = statsAt(WEAPON_BY_ID.get('pentagram')!, 8);
-    expect(ws.stats.cooldown).toBe(40);
-    expect(statsAt(WEAPON_BY_ID.get('pentagram')!, 999).cooldown).toBe(40);
-    w.player.stats.cooldown = 0.1;
-    w.player.moving = true;
-    w.config.arcana = ['tragic'];
-    ws.timer = 1;
-    updateWeapons(w, 1);
-    expect(ws.timer).toBe(40);
-    ws.timer = 40;
-    updateWeapons(w, 1);
-    expect(ws.timer).toBe(39);
-
-    const evolved = statsAt(WEAPON_BY_ID.get('fullmoon')!, 8);
-    expect(evolved.cooldown).toBe(40);
   });
 });
 
@@ -1325,7 +1159,7 @@ describe('ajustes de armas (02/12/2026)', () => {
     }
     expect(dirs.size).toBe(8);
     // Un aguijón que sale hacia arriba gira hacia un enemigo a su derecha.
-    const e = spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + 120, w.player.y - 60);
+    const e = spawnEnemy(w, slime(), w.player.x + 120, w.player.y - 60);
     e.speed = 0;
     rebuildGrid(w);
     w.projectiles = [];
@@ -1341,7 +1175,7 @@ describe('ajustes de armas (02/12/2026)', () => {
   it('Gran Jackpot: los dados se reparten entre enemigos distintos y alejados', () => {
     const { w } = only('scythe');
     for (let x = -3; x <= 3; x++)
-      for (let y = -2; y <= 2; y++) spawnEnemy(w, ENEMY_BY_ID.get('slime')!, w.player.x + x * 45, w.player.y + y * 45).speed = 0;
+      for (let y = -2; y <= 2; y++) spawnEnemy(w, slime(), w.player.x + x * 45, w.player.y + y * 45).speed = 0;
     rebuildGrid(w);
     updateWeapons(w, 0);
     const dice = w.projectiles.filter((p) => p.kind === 'die');
@@ -1351,3 +1185,125 @@ describe('ajustes de armas (02/12/2026)', () => {
     expect(closest).toBeGreaterThan(30);
   });
 });
+
+describe('ataques de bestia', () => {
+  /** Partida con el ataque de bestia dado y un muñeco a `dx` px a la derecha, con la vida sin tope. */
+  function beastWorld(id: string, dx = 40) {
+    const w = createWorld(config(id, tough));
+    const e = dummy(w, w.player.x + dx, w.player.y);
+    rebuildGrid(w);
+    return { w, e };
+  }
+  const run = (w: World, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) step(w, 1 / 60, 0, 0);
+  };
+
+  /** Avanza hasta que aparece un proyectil de ese tipo (como mucho 8 s). */
+  const until = (w: World, kind: string) => {
+    for (let i = 0; i < 480 && !w.projectiles.some((p) => p.kind === kind); i++) step(w, 1 / 60, 0, 0);
+  };
+
+  it('cada ataque tiene su proyectil propio, distinto al de las armas del catálogo', () => {
+    const kinds = ['breath', 'tide', 'cage', 'quartz', 'roots', 'eye'];
+    ['fire', 'water', 'electric', 'stone', 'plant', 'wind'].forEach((el, i) => {
+      for (const id of [`beast_${el}`, `beast_${el}_evo`]) {
+        const { w } = beastWorld(id);
+        until(w, kinds[i]);
+        expect(w.projectiles.some((p) => p.kind === kinds[i]), id).toBe(true);
+      }
+    });
+  });
+
+  it('Aliento de Brasa daña en cono y deja brasas en el suelo; no a quien está a la espalda', () => {
+    const { w, e } = beastWorld('beast_fire');
+    const behind = dummy(w, w.player.x - 40, w.player.y);
+    run(w, 1);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(behind.hp).toBe(behind.maxHp);
+    run(w, 0.4);
+    expect(w.projectiles.some((p) => p.kind === 'cloud')).toBe(true);
+  });
+
+  it('Gran Ola arrastra al enemigo hacia delante; el Maremoto lo frena', () => {
+    const { w, e } = beastWorld('beast_water', 70);
+    const x0 = e.x;
+    run(w, 1.2);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(e.x).toBeGreaterThan(x0 + 20);
+    const evo = beastWorld('beast_water_evo', 70);
+    run(evo.w, 0.8);
+    expect(evo.e.chill ?? 0).toBeGreaterThan(0);
+  });
+
+  it('Jaula Tesla planta tres pilones y daña y frena a lo que cruza sus vallas; la de Tormenta, cuatro que giran', () => {
+    const { w } = beastWorld('beast_electric', 500);
+    until(w, 'cage');
+    const cage = w.projectiles.find((p) => p.kind === 'cage')!;
+    expect(cage.pierce).toBe(3);
+    const fence = dummy(w, cage.sx, cage.sy);
+    // Se coloca justo sobre la valla entre el pilón 0 y el 1.
+    const [ax, ay] = [cage.sx + Math.cos(cage.angle) * cage.orbitR, cage.sy + Math.sin(cage.angle) * cage.orbitR];
+    const [bx, by] = [cage.sx + Math.cos(cage.angle + TWO_PI / 3) * cage.orbitR, cage.sy + Math.sin(cage.angle + TWO_PI / 3) * cage.orbitR];
+    fence.x = (ax + bx) / 2;
+    fence.y = (ay + by) / 2;
+    rebuildGrid(w);
+    run(w, 0.6);
+    expect(fence.hp).toBeLessThan(fence.maxHp);
+    const evo = beastWorld('beast_electric_evo', 500);
+    until(evo.w, 'cage');
+    const storm = evo.w.projectiles.find((p) => p.kind === 'cage')!;
+    expect(storm.pierce).toBe(4);
+    const a0 = storm.angle;
+    run(evo.w, 0.5);
+    expect(storm.angle).not.toBeCloseTo(a0);
+  });
+
+  it('Espinas de Cuarzo brotan por tramos y golpean una vez a cada enemigo de la línea', () => {
+    const { w, e } = beastWorld('beast_stone', 64);
+    until(w, 'quartz');
+    const line = w.projectiles.filter((p) => p.kind === 'quartz');
+    expect(line).toHaveLength(3);
+    expect(line[0].tx).toBeLessThan(6);
+    run(w, 1);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    const { w: w2, e: e2 } = beastWorld('beast_stone_evo', 64);
+    until(w2, 'quartz');
+    expect(w2.projectiles.filter((p) => p.kind === 'quartz')).toHaveLength(8);
+    run(w2, 1.6);
+    expect(e2.maxHp - e2.hp).toBeGreaterThan(0);
+  });
+
+  it('Raíces Voraces inmovilizan a los más cercanos, les drenan vida y curan a la bestia', () => {
+    const { w, e } = beastWorld('beast_plant', 50);
+    w.player.hp = 10;
+    w.player.healPool = 100;
+    run(w, 0.8);
+    expect(e.root ?? 0).toBeGreaterThan(0);
+    const [x0, y0] = [e.x, e.y];
+    e.speed = 40;
+    run(w, 0.5);
+    expect(Math.hypot(e.x - x0, e.y - y0)).toBeLessThan(1);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(w.player.hp).toBeGreaterThan(10);
+  });
+
+  it('Ojo del Tifón destruye proyectiles enemigos y aparta a los enemigos; implosiona al cerrarse y el Huracán deja remolinos', () => {
+    const { w, e } = beastWorld('beast_wind', 30);
+    run(w, 0.6);
+    const shot = enemyShot(w, w.player.x + 20, w.player.y, Math.PI, 10, 1);
+    run(w, 0.05);
+    expect(shot.dead).toBe(true);
+    expect(Math.hypot(e.x - w.player.x, e.y - w.player.y)).toBeGreaterThan(30);
+    const hp = e.hp;
+    run(w, 2.2);
+    expect(e.hp).toBeLessThan(hp);
+    const evo = beastWorld('beast_wind_evo', 30);
+    run(evo.w, 3);
+    expect(evo.w.projectiles.filter((p) => p.kind === 'twister').length).toBe(4);
+  });
+
+  it('el daño base de los seis ataques no supera al del Látigo', () => {
+    for (const el of ['fire', 'water', 'electric', 'stone', 'plant', 'wind']) expect(WEAPON_BY_ID.get(`beast_${el}`)!.base.damage).toBeLessThan(WEAPON_BY_ID.get('whip')!.base.damage);
+  });
+});
+const TWO_PI = Math.PI * 2;

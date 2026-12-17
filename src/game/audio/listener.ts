@@ -5,13 +5,13 @@ import { Music } from './music';
 import { play } from './sfx';
 
 /**
- * Sonido de una partida: lo deduce del estado del mundo en cada fotograma (bajas, experiencia, oro, daño
+ * Sonido de una partida: lo deduce del estado del mundo en cada fotograma (bajas, experiencia, daño
  * recibido, fases, jefes, oleadas) y de sus efectos visuales (golpes, rayos, explosiones). La simulación no
  * sabe nada del sonido, así que sigue siendo pura y determinista.
  */
 export class GameAudio {
   private music: Music;
-  private prev: { kills: number; xp: number; level: number; gold: number; hp: number; phase: World['phase']; boss: boolean; wave: boolean; reaper: boolean };
+  private prev: { kills: number; xp: number; level: number; hp: number; phase: World['phase']; boss: boolean; wave: boolean; reaper: boolean };
 
   constructor(w: World) {
     this.music = new Music(w.config.stage.ground);
@@ -25,7 +25,6 @@ export class GameAudio {
       kills: w.kills,
       xp: p.xp,
       level: p.level,
-      gold: Math.floor(w.gold),
       hp: p.hp,
       phase: w.phase,
       boss: w.bossAlive || (w.cycleBoss === 1 && w.enemies.some((e) => !e.dead && e.def.patterns)),
@@ -48,7 +47,6 @@ export class GameAudio {
     const was = this.prev;
     if (now.kills > was.kills) play('kill');
     if (now.xp > was.xp || now.level > was.level) play('xp');
-    if (now.gold > was.gold) play('coin');
     if (now.hp < was.hp - 0.5) play('hurt');
     if (now.phase !== was.phase) {
       if (now.phase === 'levelup') play('levelUp');

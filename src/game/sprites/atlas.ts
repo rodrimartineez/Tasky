@@ -1,4 +1,7 @@
+import { hiCanvas } from '../hires';
+import { foeFrames } from '../foes/art';
 import { PALETTE, SPRITES } from './data';
+import { paintWorldGround, WORLD_PATTERNS, type WorldPattern } from './worldGrounds';
 
 /** Rasteriza los sprites de data.ts a un único lienzo (atlas) para dibujarlos por lotes. */
 
@@ -20,7 +23,7 @@ export const WHITE = '!';
 /** Radio, en píxeles del atlas, de los círculos `ring` y `disc` (se escalan al dibujarlos). */
 export const CIRCLE_RADIUS = 32;
 /** Sprites con luz de borde: personajes, enemigos, jefes, y los iconos de armas y pasivas. */
-const LIT = /^(c_|hero_|e_|b_|w_|p_|a_)/;
+const LIT = /^(c_|e_|b_|w_|p_|a_)/;
 
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mix = (c: string, to: number, amount: number) =>
@@ -119,7 +122,9 @@ export interface GroundStyle {
   accent: string;
   /** Segundo color de detalle (agua, runas, gemas, núcleo de la lava). */
   extra?: string;
-  pattern: 'grass' | 'bog' | 'slabs' | 'rocks' | 'ash';
+  /** Tercer color de detalle (centros de flor, hilos de luz…): solo lo usan los mundos de worldGrounds.ts. */
+  tertiary?: string;
+  pattern: 'grass' | WorldPattern;
 }
 
 /** Baldosa repetible del suelo de un escenario (96×96, sin costuras: todo se dibuja con módulo). */
@@ -164,7 +169,9 @@ export function buildGroundTile(g: GroundStyle): HTMLCanvasElement {
     }
   };
 
-  if (g.pattern === 'grass') {
+  if (WORLD_PATTERNS.includes(g.pattern as WorldPattern)) {
+    paintWorldGround(g, g.pattern as WorldPattern, { size, A, rnd, int, px, patch, wander, motes });
+  } else {
     for (let i = 0; i < 7 * A; i++) patch(int(size), int(size), 6 + int(8), rnd() < 0.5 ? g.light : g.dark);
     // Matas de hierba: dos briznas claras sobre una base oscura.
     for (let i = 0; i < 46 * A; i++) {
@@ -178,125 +185,6 @@ export function buildGroundTile(g: GroundStyle): HTMLCanvasElement {
     }
     for (let i = 0; i < 6 * A; i++) px(int(size), int(size), g.accent);
     motes(50 * A);
-  } else if (g.pattern === 'bog') {
-    // Barro con grandes charcas de agua turbia: orilla oscura, reflejo claro y ondas.
-    const water = g.extra ?? g.dark;
-    for (let i = 0; i < 9 * A; i++) patch(int(size), int(size), 5 + int(7), rnd() < 0.5 ? g.light : g.dark);
-    for (let i = 0; i < 5 * A; i++) {
-      const cx = int(size);
-      const cy = int(size);
-      const rx = 9 + int(8);
-      const ry = 5 + int(4);
-      for (let y = -ry - 1; y <= ry + 1; y++) {
-        for (let x = -rx - 1; x <= rx + 1; x++) {
-          const d = (x * x) / (rx * rx) + (y * y) / (ry * ry);
-          if (d <= 1) px(cx + x, cy + y, water);
-          else if (d <= 1.35) px(cx + x, cy + y, g.dark);
-        }
-      }
-      for (let k = -rx + 4; k < rx - 6; k++) px(cx + k, cy - ry + 2, g.accent);
-      for (let k = 0; k < 6; k++) px(cx - 3 + k, cy + 1, g.light);
-    }
-    // Juncos bajos y burbujas.
-    for (let i = 0; i < 34 * A; i++) {
-      const x = int(size);
-      const y = int(size);
-      px(x, y, g.accent);
-      px(x, y - 1, g.accent);
-      px(x + 1, y - 2, g.light);
-      px(x - 1, y + 1, g.dark);
-    }
-    motes(40 * A);
-  } else if (g.pattern === 'slabs') {
-    // Losas grandes de 32×32 en damero, con bisel, grietas, musgo y un círculo rúnico en el centro.
-    const slab = 32;
-    for (let row = 0; row < size / slab; row++) {
-      for (let col = 0; col < size / slab; col++) {
-        const x0 = col * slab;
-        const y0 = row * slab;
-        ctx.fillStyle = (row + col) % 2 ? g.light : g.base;
-        ctx.fillRect(x0, y0, slab, slab);
-        for (let k = 0; k < slab; k++) {
-          px(x0 + k, y0 + slab - 1, g.dark);
-          px(x0 + slab - 1, y0 + k, g.dark);
-          px(x0 + k, y0, g.light);
-          px(x0, y0 + k, g.light);
-        }
-        for (let k = 1; k < slab - 1; k++) {
-          px(x0 + k, y0 + slab - 2, g.dark);
-          px(x0 + slab - 2, y0 + k, g.dark);
-        }
-        if (rnd() < 0.7) wander(x0 + 6 + int(18), y0 + 3, 12 + int(10), 0, 1, (x, y) => px(x, y, g.dark));
-        if (rnd() < 0.5) patch(x0 + 3 + int(4), y0 + 3 + int(4), 3, g.accent);
-        if (rnd() < 0.4) patch(x0 + slab - 6, y0 + slab - 6, 2, g.accent);
-      }
-    }
-    const rune = g.extra ?? g.accent;
-    for (const [cx, cy] of [
-      [48, 48],
-      [144, 144],
-    ]) {
-      for (let a = 0; a < 64; a++) {
-        const t = (a / 64) * Math.PI * 2;
-        px(Math.round(cx + Math.cos(t) * 11), Math.round(cy + Math.sin(t) * 11), rune);
-        if (a % 2 === 0) px(Math.round(cx + Math.cos(t) * 7), Math.round(cy + Math.sin(t) * 7), g.dark);
-      }
-      for (let k = -5; k <= 5; k++) {
-        px(cx + k, cy, rune);
-        px(cx, cy + k, rune);
-      }
-    }
-    motes(26 * A);
-  } else if (g.pattern === 'rocks') {
-    // Suelo de cueva: placas de roca irregulares y venas de cristal que brillan.
-    for (let i = 0; i < 14 * A; i++) patch(int(size), int(size), 6 + int(8), rnd() < 0.55 ? g.light : g.dark);
-    for (let i = 0; i < 26 * A; i++) {
-      const x = int(size);
-      const y = int(size);
-      const w = 3 + int(5);
-      const h = 2 + int(3);
-      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) px(x + xx, y + yy, g.light);
-      for (let xx = 1; xx <= w; xx++) px(x + xx, y + h, g.dark);
-      for (let yy = 1; yy <= h; yy++) px(x + w, y + yy, g.dark);
-    }
-    for (let i = 0; i < 5 * A; i++) {
-      wander(int(size), int(size), 22 + int(14), rnd() < 0.5 ? 1 : -1, rnd() < 0.5 ? 1 : 0, (x, y, k) => {
-        px(x, y + 1, g.dark);
-        px(x, y, k % 5 === 0 ? (g.extra ?? g.accent) : g.accent);
-      });
-    }
-    for (let i = 0; i < 10 * A; i++) {
-      const x = int(size);
-      const y = int(size);
-      const c = rnd() < 0.5 ? g.accent : (g.extra ?? g.accent);
-      px(x, y, c);
-      px(x - 1, y, g.light);
-      px(x + 1, y, g.light);
-      px(x, y - 1, g.light);
-      px(x, y + 1, g.light);
-    }
-    motes(40 * A);
-  } else {
-    // Páramo volcánico: costra oscura cuarteada, ríos de lava incandescente, brasas y ceniza.
-    for (let i = 0; i < 9 * A; i++) patch(int(size), int(size), 6 + int(8), rnd() < 0.5 ? g.light : g.dark);
-    for (let i = 0; i < 5 * A; i++) {
-      wander(int(size), int(size), 34 + int(18), rnd() < 0.5 ? 1 : -1, rnd() < 0.5 ? 1 : 0, (x, y, k) => {
-        px(x, y - 1, g.dark);
-        px(x, y + 1, g.dark);
-        px(x, y, k % 3 === 0 ? (g.extra ?? g.accent) : g.accent);
-        if (k % 4 === 0) px(x + 1, y, g.accent);
-      });
-    }
-    for (let i = 0; i < 3 * A; i++) {
-      const x = int(size);
-      const y = int(size);
-      patch(x, y, 5, g.dark);
-      patch(x, y, 3, g.accent);
-      px(x, y, g.extra ?? g.accent);
-      px(x - 1, y, g.extra ?? g.accent);
-    }
-    for (let i = 0; i < 70 * A; i++) px(int(size), int(size), rnd() < 0.8 ? g.light : g.dark);
-    for (let i = 0; i < 12 * A; i++) px(int(size), int(size), g.accent);
   }
   return canvas;
 }
@@ -307,6 +195,12 @@ const urlCache = new Map<string, string>();
 export function spriteDataUrl(name: string): string {
   const cached = urlCache.get(name);
   if (cached) return cached;
+  const hi = hiCanvas(name) ?? (name.startsWith('e_') ? (foeFrames(name.slice(2)) ?? [null])[0] : null);
+  if (hi) {
+    const url = hi.toDataURL();
+    urlCache.set(name, url);
+    return url;
+  }
   const rows = SPRITES[name];
   if (!rows) return '';
   const canvas = document.createElement('canvas');

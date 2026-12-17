@@ -23,16 +23,15 @@ const STAT_INFO: Record<keyof Stats, { label: string; format: StatFormat; unit?:
   amount: { label: 'Proyectiles en cada arma', format: 'absolute' },
   pickup: { label: 'Alcance de recogida', format: 'relative' },
   growth: { label: 'Experiencia', format: 'relative' },
-  greed: { label: 'Oro', format: 'relative' },
   critChance: { label: 'Probabilidad de crítico', format: 'fraction' },
   critMult: { label: 'Daño crítico', format: 'multiplier' },
   revival: { label: 'Revivir', format: 'absolute' },
   rerolls: { label: 'Repetir elección', format: 'absolute' },
-  banishes: { label: 'Descartar', format: 'absolute' },
   leech: { label: 'Robo de vida', format: 'fraction' },
   curse: { label: 'Maldición', format: 'relative' },
   volatile: { label: 'Estallido al abatir', format: 'fraction' },
   furyTime: { label: 'Duración de la furia', format: 'relative' },
+  beastMight: { label: 'Daño de la bestia', format: 'relative' },
 };
 
 const num = (n: number, digits = 2) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });

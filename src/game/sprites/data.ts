@@ -46,6 +46,12 @@ export const PALETTE: Record<string, string> = {
   E: '#e8d9b0', // hueso
   F: '#ff6a2a', // llama
   L: '#f0f0ff', // blanco frío
+  // Mundos de elemento: basalto, cian pálido y amatista clara.
+  j: '#3b2c2a',
+  J: '#241a19',
+  i: '#c6ecea',
+  I: '#7fb4ba',
+  N: '#e9c6ff',
 };
 
 /** Todos los sprites: el arte de `art/` y las cifras de daño. */

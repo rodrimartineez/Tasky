@@ -10,7 +10,6 @@ export type Sfx =
   | 'boom'
   | 'kill'
   | 'xp'
-  | 'coin'
   | 'hurt'
   | 'levelUp'
   | 'select'
@@ -18,7 +17,6 @@ export type Sfx =
   | 'chestOpen'
   | 'reward'
   | 'evolution'
-  | 'gold'
   | 'boss'
   | 'wave'
   | 'reaper'
@@ -28,7 +26,7 @@ export type Sfx =
   /** Subida de poder (sobremejora, racha, evolución): arpegio ascendente más largo cuanto mayor es `detail` (1–3). */
   | 'surge';
 
-const GAP: Partial<Record<Sfx, number>> = { surge: 0.25, hit: 0.045, zap: 0.06, boom: 0.09, kill: 0.035, xp: 0.03, coin: 0.06, hurt: 0.18 };
+const GAP: Partial<Record<Sfx, number>> = { surge: 0.25, hit: 0.045, zap: 0.06, boom: 0.09, kill: 0.035, xp: 0.03, hurt: 0.18 };
 const last = new Map<Sfx, number>();
 
 /** Familia de elemento → tono del golpe (content/weapons.ts, hitFxOf). */
@@ -73,10 +71,6 @@ export function play(name: Sfx, detail?: string) {
       audio.tone({ type: 'triangle', freq: note(xpChain, 880), dur: 0.08, vol: 0.07 });
       break;
     }
-    case 'coin':
-      audio.tone({ type: 'square', freq: 1320, dur: 0.05, vol: 0.04, lowpass: 5000 });
-      audio.tone({ type: 'square', freq: 1760, dur: 0.12, vol: 0.04, delay: 0.05, lowpass: 5000 });
-      break;
     case 'hurt':
       audio.tone({ type: 'sawtooth', freq: 160, to: 60, dur: 0.16, vol: 0.12, lowpass: 900 });
       audio.noise({ dur: 0.1, vol: 0.1, filter: 'lowpass', freq: 800 });
@@ -102,9 +96,6 @@ export function play(name: Sfx, detail?: string) {
     case 'evolution':
       [0, 4, 7, 11, 14, 19, 24].forEach((s, i) => audio.tone({ type: 'sawtooth', freq: note(s, 392), dur: 0.7, vol: 0.04, delay: i * 0.07, lowpass: 3500 }));
       audio.noise({ dur: 1, vol: 0.08, filter: 'highpass', freq: 5000 });
-      break;
-    case 'gold':
-      for (let i = 0; i < 6; i++) audio.tone({ type: 'square', freq: 1320 + (i % 3) * 220, dur: 0.06, vol: 0.035, delay: i * 0.06, lowpass: 5000 });
       break;
     case 'boss':
       audio.tone({ type: 'sawtooth', freq: 55, dur: 1.4, vol: 0.14, attack: 0.08, lowpass: 600 });

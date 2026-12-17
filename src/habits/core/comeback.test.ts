@@ -22,11 +22,9 @@ function withDays(days: number[]): HabitsData {
 const run = (n: number): RunRecord => ({
   attempt: n,
   level: n,
-  mods: { infinite: false, mirror: false },
-  character: 'wanderer',
-  arcana: [],
-  stage: 'withered_woods',
+  stage: 'w_fire',
   startedAt: `${day(n)}T18:00:00.000Z`,
+  steps: 0,
   result: null,
 });
 

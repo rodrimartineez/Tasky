@@ -4,9 +4,9 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Columna de la Haz de Maná y el Himno Estelar, con el origen en su centro: un hilo de luz que ondula y se afila en
- * los extremos, cintas que se enroscan a su alrededor, un halo tenue, destellos en cruz que suben y, en la evolución
- * (dorada), una tercera cinta y más destellos. Ligera y calada: nada de bloque macizo. Función pura de `time` (s).
+ * Columna de la Corriente Ascendente y la Tornado Celeste, con el origen en su centro: un hilo de viento que ondula y se
+ * afila en los extremos, rachas que se enroscan a su alrededor, un halo tenue, destellos que suben y, en la evolución
+ * (turquesa intenso), una tercera racha y más destellos. Ligera y calada: nada de bloque macizo. Función pura de `time` (s).
  */
 
 export interface ManaBeamOptions {
@@ -21,7 +21,7 @@ export interface ManaBeamOptions {
 
 export function drawManaBeam(p: Painter, time: number, o: ManaBeamOptions) {
   const { halfWidth: hw, halfHeight: hh, evolved, seed } = o;
-  const base = fromPixi(evolved ? 0xffc86b : 0x8fb8ff);
+  const base = fromPixi(evolved ? 0x4fe0d0 : 0xbff6ee);
   const hot = mix(base, WHITE, 0.6);
   p.fade = o.fade;
   const wave = Math.min(hw, 18);

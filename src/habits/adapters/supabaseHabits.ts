@@ -26,8 +26,6 @@ export const fromRow: { [K in HabitsTable]: (r: Row) => HabitsRecords[K][number]
       id: PROFILE_ID,
       timeZone: r.time_zone,
       startedOn: r.started_on,
-      character: r.character ?? 'wanderer',
-      stage: r.stage ?? 'withered_woods',
       createdAt: ts(r.created_at),
       updatedAt: ts(r.updated_at),
       deletedAt: null,
@@ -74,7 +72,7 @@ export const fromRow: { [K in HabitsTable]: (r: Row) => HabitsRecords[K][number]
 };
 
 const toRow: { [K in HabitsTable]: (r: HabitsRecords[K][number]) => Record<string, unknown> } = {
-  profile: (p) => ({ time_zone: p.timeZone, started_on: p.startedOn, character: p.character, stage: p.stage, created_at: p.createdAt, updated_at: p.updatedAt }),
+  profile: (p) => ({ time_zone: p.timeZone, started_on: p.startedOn, created_at: p.createdAt, updated_at: p.updatedAt }),
   habits: (h) => ({
     id: h.id,
     name: h.name,

@@ -1,13 +1,11 @@
 import { CYCLE_BOSS_WINDOW } from '../content/bosses';
-import { STAGE_BY_ID } from '../content/stages';
 import { ENEMY_BY_ID } from '../content/enemies';
-import { EGG_HATCH, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
-import { championChance, curseOf, detonateVolatile, emit, FURY_ACTIVE, hasArcana, heal, HOOKS, hurtPlayer, maxEnemies, near, normalDensity, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
-import { runDensity, survivalBonus } from './difficulty';
-import { MAX_WEAPONS, RUN_SECONDS, TIMELINE, type Enemy, type Phase, type RunConfig, type RunResult, type World } from './types';
-import { isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
+import { EGG_HATCH, fillCycleBosses, hatchPhoenix, reaperStrike, spawnCycleBoss, spawnReaper, updateBoss, updateHazards } from './bosses';
+import { championChance, curseOf, detonateVolatile, emit, FURY_ACTIVE, heal, hurtPlayer, maxEnemies, near, normalDensity, queryNear, rand, rebuildGrid, ringPoint, seededRandom, seedRoll, spawnEnemy, WAVES, waveFactor } from './core';
+import { runDensity } from './difficulty';
+import { RUN_SECONDS, TIMELINE, type Enemy, type Hazard, type HazardLook, type Phase, type RunConfig, type RunResult, type World } from './types';
 import { PASSIVE_BY_ID } from '../content/passives';
-import { applyChoice, applyForm, formChoices, newWeapon, openChest, recomputeStats, rollChoices, startPicks, statsAt } from './upgrades';
+import { applyChoice, applyForm, formChoices, newWeapon, openChest, recomputeStats, rollChoices, startPicks, syncBeast } from './upgrades';
 import { enemyShot, updateProjectiles, updateWeapons } from './weapons';
 import { FURY } from '../content/variety';
 import { initVariety, rollBossVariant, rollModifier, updateVariety, varietyDensity, withModifier } from './variety';
@@ -18,11 +16,9 @@ const purgeLevel = (seed: number) =>
   seedRoll(seed, 0x5bd1e995) < PURGE.chance ? PURGE.from + Math.floor(seedRoll(seed, 0x27d4eb2f) * PURGE.span) : undefined;
 
 /**
- * Jefes del escenario: entre `count[0]` y `count[1]` por partida (y por vuelta en el modo infinito) en segundos reales al azar entre `from` y
- * `to`. Antes del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado
- * ese minuto sí pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
- * Modo infinito, después del minuto 15: `infinite.count` por vuelta repartidos por toda ella y hasta `infinite.maxAlive`
- * vivos a la vez (el siguiente espera a que caiga uno).
+ * Jefes del escenario: entre `count[0]` y `count[1]` por partida, en segundos reales al azar entre `from` y `to`. Antes
+ * del minuto `early` no pueden coincidir dos (los de ese tramo van separados al menos `earlyGap` s); pasado ese minuto sí
+ * pueden salir varios a la vez. No hay un reparto fijo antes/después: lo decide la semilla.
  */
 export const MAP_BOSSES = {
   count: [4, 7],
@@ -31,31 +27,24 @@ export const MAP_BOSSES = {
   to: 14 * 60,
   early: 10 * 60,
   earlyGap: 60,
-  infinite: { count: [12, 18], maxAlive: 3 },
 };
 
-/** Jefes del escenario vivos a la vez como mucho: más en el modo infinito pasado el minuto 15. */
-export const mapBossCap = (w: World) => (w.config.infinite && w.time >= RUN_SECONDS ? MAP_BOSSES.infinite.maxAlive : MAP_BOSSES.maxAlive);
-
-/** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario en la vuelta `loop` de la partida. */
-export function bossSchedule(seed: number, loop = 0): number[] {
-  const roll = seededRandom(seed, 0x68e31da4 + loop * 0x1b873593);
-  const { early, earlyGap } = MAP_BOSSES;
-  // Vueltas del modo infinito: más jefes, repartidos por toda la vuelta.
-  const [min, max] = loop > 0 ? MAP_BOSSES.infinite.count : MAP_BOSSES.count;
-  const from = loop > 0 ? 0 : MAP_BOSSES.from;
-  const to = loop > 0 ? RUN_SECONDS : MAP_BOSSES.to;
+/** Momentos (segundos reales, ordenados) en que aparecen los jefes del escenario. */
+export function bossSchedule(seed: number): number[] {
+  const roll = seededRandom(seed, 0x68e31da4);
+  const { early, earlyGap, from, to } = MAP_BOSSES;
+  const [min, max] = MAP_BOSSES.count;
   const count = min + Math.floor(roll() * (max - min + 1));
   const times: number[] = [];
   for (let k = 0; k < count; k++) {
     let t = from + roll() * (to - from);
     // Antes del minuto 10 se busca un hueco libre; si no lo hay, el jefe pasa al tramo libre.
-    for (let tries = 0; loop === 0 && t < early && times.some((o) => o < early && Math.abs(o - t) < earlyGap); tries++) {
+    for (let tries = 0; t < early && times.some((o) => o < early && Math.abs(o - t) < earlyGap); tries++) {
       t = tries < 20 ? from + roll() * (to - from) : early + roll() * (to - early);
     }
     times.push(t);
   }
-  return times.map((t) => t + loop * RUN_SECONDS).sort((a, b) => a - b);
+  return times.sort((a, b) => a - b);
 }
 
 /** Segundo (real) en que aparece el jefe de nivel: al azar entre los minutos 9 y 12. */
@@ -84,11 +73,9 @@ export function createWorld(base: RunConfig): World {
       xp: 0,
       xpNext: xpForLevel(1),
       stats: { ...config.stats },
-      weapons: [config.startingWeapon, ...(config.bonusWeapons ?? [])].slice(0, MAX_WEAPONS).map(newWeapon),
+      weapons: [config.beast ? { ...newWeapon(config.startingWeapon), beast: true } : newWeapon(config.startingWeapon)],
       passives: [],
       rerolls: config.stats.rerolls ?? 0,
-      banishes: config.stats.banishes ?? 0,
-      banished: [],
     },
     enemies: [],
     projectiles: [],
@@ -96,7 +83,6 @@ export function createWorld(base: RunConfig): World {
     fx: [],
     nextUid: 1,
     kills: 0,
-    gold: 0,
     pendingLevels: 0,
     choices: [],
     chestRewards: [],
@@ -108,6 +94,7 @@ export function createWorld(base: RunConfig): World {
     bossAlive: false,
   };
   if (modifier) initVariety(w, modifier);
+  syncBeast(w);
   return w;
 }
 
@@ -129,7 +116,7 @@ export const xpForLevel = (level: number) =>
 
 // ── Aparición de enemigos ───────────────────────────────────────────────────────────────────────
 
-/** Fin de la última fase de aparición de los escenarios: en el modo infinito se repite desde aquí. */
+/** Fin de la última fase de aparición de los escenarios: si la partida pasa del final (jefe de nivel vivo), se repite desde aquí. */
 const LOOP_FROM = 20;
 
 /** Ritmo base de aparición sobre el de las tablas de cada escenario (partidas más frenéticas). */
@@ -137,7 +124,7 @@ export const SPAWN_RATE = 1.5;
 
 function updateSpawns(w: World, dt: number) {
   const { stage } = w.config;
-  // Minuto de las tablas (30 de largo). Modo infinito: pasado el final se repiten sus últimos 10 minutos de apariciones
+  // Minuto de las tablas (30 de largo). Pasado el final se repiten sus últimos 10 minutos de apariciones
   // (la dureza sigue subiendo).
   const real = (w.time * TIMELINE) / 60;
   const minute = real < 30 ? real : LOOP_FROM + ((real - LOOP_FROM) % 10);
@@ -172,19 +159,14 @@ function updateSpawns(w: World, dt: number) {
   }
 
   if (w.config.cycleBoss && !w.cycleBoss && w.time >= (w.cycleBossAt ?? CYCLE_BOSS_WINDOW.from)) spawnCycleBoss(w);
+  fillCycleBosses(w);
 
-  const loops = w.eventLoops ?? 0;
-  if (w.config.infinite && w.nextEvent >= stage.events.length && w.time >= (loops + 1) * RUN_SECONDS) {
-    w.eventLoops = loops + 1;
-    w.nextEvent = 0;
-    w.bossTimes = [...(w.bossTimes ?? []), ...bossSchedule(w.config.seed, loops + 1)];
-  }
   // Jefes del escenario en sus momentos sorteados; llegan por un punto al azar alrededor del jugador.
   const bossDef = ENEMY_BY_ID.get(stage.boss);
   const bossTimes = w.bossTimes ?? [];
-  // Nunca más de `mapBossCap` a la vez: si ya hay tantos vivos, el siguiente espera a que caiga uno.
+  // Nunca más de `MAP_BOSSES.maxAlive` a la vez: si ya hay tantos vivos, el siguiente espera a que caiga uno.
   let alive = bossDef ? w.enemies.filter((e) => !e.dead && e.def === bossDef).length : 0;
-  while (bossDef && alive < mapBossCap(w) && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
+  while (bossDef && alive < MAP_BOSSES.maxAlive && (w.bossesSpawned ?? 0) < bossTimes.length && bossTimes[w.bossesSpawned ?? 0] <= w.time) {
     alive += 1;
     w.bossesSpawned = (w.bossesSpawned ?? 0) + 1;
     const at = ringPoint(w);
@@ -192,8 +174,7 @@ function updateSpawns(w: World, dt: number) {
     if (w.config.variety) rollBossVariant(w, boss);
     w.bossAlive = true;
   }
-  const offset = (w.eventLoops ?? 0) * RUN_SECONDS * TIMELINE;
-  while (w.nextEvent < stage.events.length && stage.events[w.nextEvent].at + offset <= w.time * TIMELINE) {
+  while (w.nextEvent < stage.events.length && stage.events[w.nextEvent].at <= w.time * TIMELINE) {
     const event = stage.events[w.nextEvent++];
     const def = ENEMY_BY_ID.get(event.enemy);
     if (!def) continue;
@@ -227,14 +208,59 @@ const RECYCLE_DISTANCE = 480;
 const ALLY_RANGE = 240;
 const ALLY_SPEED = 1.2;
 
+/**
+ * Ataques propios de los enemigos de los mundos: segundos de aviso antes de cada golpe (siempre se ve venir con un
+ * círculo, una corona o una línea) y tope de zonas en el mapa para los enemigos (las de los jefes nunca se pierden: con
+ * cientos de enemigos, un ataque que no cabe simplemente no sale).
+ */
+export const FOE_AI = {
+  /** Chispa de ceniza: se hincha y estalla. */
+  fuse: 0.6,
+  /** Escupebrasas: la bola cae este tiempo después de lanzarla. */
+  lob: 1,
+  /** Sabueso: se agazapa y vuela hasta el punto marcado. */
+  crouch: 0.5,
+  air: 0.45,
+  /** Tortuga: fracción de su vida que tiene que perder para meterse en el caparazón, y segundos girando. */
+  shellAt: 0.25,
+  shellTime: 3,
+  /** Tope de zonas de peligro para las de los enemigos. */
+  hazards: 120,
+};
+
+function foeHazard(w: World, h: Hazard) {
+  if ((w.hazards?.length ?? 0) < FOE_AI.hazards) (w.hazards ??= []).push(h);
+}
+
+/** Zona avisada (con la forma `look` y el color del elemento) que estalla `delay` segundos después. */
+const foeBlast = (w: World, x: number, y: number, radius: number, delay: number, damage: number, color: number, look?: HazardLook) =>
+  foeHazard(w, { x, y, radius, at: w.time + delay, damage, color, look });
+
+/** Velocidad de trabajo de los que guardan la distancia (se reutiliza: sin crear arrays en cada paso). */
+const keep: [number, number] = [0, 0];
+/** Se aleja si el jugador está a menos de `inner` y lo rodea hasta `outer`; más lejos, se acerca. */
+function keepAway(e: Enemy, nx: number, ny: number, dist: number, inner: number, outer: number): [number, number] {
+  if (dist < inner) [keep[0], keep[1]] = [-nx * e.speed * 0.8, -ny * e.speed * 0.8];
+  else if (dist < outer) [keep[0], keep[1]] = [-ny * e.speed * 0.6, nx * e.speed * 0.6];
+  else [keep[0], keep[1]] = [nx * e.speed, ny * e.speed];
+  return keep;
+}
+
+/** Ángulo `a` girado hacia `b` como mucho `max` radianes. */
+function turnTowards(a: number, b: number, max: number) {
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + Math.max(-max, Math.min(max, diff));
+}
+
 function updateEnemy(w: World, e: Enemy, dt: number) {
   const { player } = w;
   e.flash -= dt;
   e.contactCd -= dt;
   if (e.chill) e.chill = Math.max(0, e.chill - dt);
-  if (e.freeze && e.freeze > 0) {
-    // Congelado: ni se mueve ni hace daño; solo le afecta el retroceso.
-    e.freeze -= dt;
+  if ((e.freeze ?? 0) > 0 || (e.root ?? 0) > 0) {
+    // Congelado o atrapado en raíces: ni se mueve ni hace daño; solo le afecta el retroceso.
+    if (e.freeze) e.freeze -= dt;
+    if (e.root) e.root -= dt;
     e.x += e.kx * dt;
     e.y += e.ky * dt;
     const decay = Math.exp(-9 * dt);
@@ -281,9 +307,14 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
   const ny = dy / dist;
   let vx = nx * e.speed;
   let vy = ny * e.speed;
+  /** Hace daño al tocar (no mientras está bajo tierra, en el aire o de paso en un picado). */
+  let touch = true;
+  const toPlayer = Math.atan2(dy, dx);
 
   switch (e.def.ai) {
-    case 'waver': {
+    case 'waver':
+    case 'splitter': {
+      // Gotita (`splitter`): igual, y al morir se parte en dos (`splitsInto`, sim/core.ts).
       // Avanza serpenteando: difícil de alinear con armas rectas.
       const sway = Math.sin(w.time * 3 + e.uid) * 0.7;
       vx += -ny * e.speed * sway;
@@ -343,8 +374,13 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
           e.state = 0;
           e.t1 = VOLLEY.reload;
           const aim = e.aim ?? Math.atan2(dy, dx);
-          // La del centro apunta adonde estaba el jugador y las otras dos se abren a los lados.
-          for (let i = -1; i <= 1; i++) enemyShot(w, e.x, e.y, aim + i * 0.22, 65, e.damage * 0.8, 'x_arrow', true);
+          // La del centro apunta adonde estaba el jugador y las otras dos se abren a los lados. Las copias de los jefes
+          // disparan lo suyo: las sombras del mago, tres saetas de maná; las cabezas de la hidra, dos chorros más abiertos.
+          if (e.def.id === 'head') for (const side of [-1, 1]) enemyShot(w, e.x, e.y, aim + side * 0.3, 55, e.damage * 0.8, 'x_cataract', true, e.def.color);
+          else {
+            const sprite = e.def.id === 'clone' ? 'x_mana' : 'x_arrow';
+            for (let i = -1; i <= 1; i++) enemyShot(w, e.x, e.y, aim + i * 0.22, 65, e.damage * 0.8, sprite, true, e.def.color);
+          }
         }
         break;
       }
@@ -368,14 +404,670 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
         e.aim = Math.atan2(dy, dx);
       }
       break;
+    // ── Fuego ──
+    case 'kamikaze':
+      // Chispa de ceniza: corre hacia el jugador; cerca se para, se hincha (círculo avisado) y estalla sin dejar botín.
+      if (e.state === 0) {
+        if (dist < 34) {
+          e.state = 1;
+          e.t1 = FOE_AI.fuse;
+          foeBlast(w, e.x, e.y, 26, FOE_AI.fuse, e.damage * 2, 0xff7a3c);
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.dead = true;
+          emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xff7a3c, count: 8 });
+        }
+      }
+      break;
+    case 'trail':
+      // Babosa de lava: lenta; deja charcos de lava que queman unos segundos y cortan el paso.
+      e.t1 -= dt;
+      if (e.t1 <= 0) {
+        e.t1 = 1.1;
+        foeHazard(w, { kind: 'zone', x: e.x, y: e.y, radius: 12, at: w.time + 0.3, until: w.time + 3.3, damage: e.damage * 0.6, color: 0xff6a2a });
+      }
+      break;
+    case 'lobber':
+      // Escupebrasas: guarda la distancia y lanza bolas en parábola adonde está el jugador (círculo de aviso en el suelo).
+      [vx, vy] = keepAway(e, nx, ny, dist, 90, 130);
+      e.t1 -= dt;
+      if (e.t1 <= 0 && dist < 220) {
+        e.t1 = 3.5;
+        e.flash = 0.1;
+        foeBlast(w, player.x, player.y, 18, FOE_AI.lob, e.damage, 0xff8a3c, 'shadow');
+      }
+      break;
+    case 'pounce':
+      // Sabueso de magma: 0 se acerca · 1 se agazapa y marca el punto de caída · 2 salta hasta él (onda de fuego al caer).
+      e.t2 -= dt;
+      if (e.state === 0) {
+        if (dist < 120 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = FOE_AI.crouch;
+          e.tx = player.x;
+          e.ty = player.y;
+          foeBlast(w, player.x, player.y, 28, FOE_AI.crouch + FOE_AI.air, e.damage * 1.5, 0xff5a1c, 'claw');
+        }
+      } else if (e.state === 1) {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = FOE_AI.air;
+          e.vx = ((e.tx ?? player.x) - e.x) / FOE_AI.air;
+          e.vy = ((e.ty ?? player.y) - e.y) / FOE_AI.air;
+        }
+      } else {
+        vx = e.vx;
+        vy = e.vy;
+        touch = false;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 3;
+        }
+      }
+      break;
+    case 'nova':
+      // Gólem de obsidiana: cerca, se agrieta y brilla, y suelta un anillo de bolas de fuego con un hueco por el que pasar.
+      e.t2 -= dt;
+      if (e.state === 0) {
+        if (dist < 90 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = 0.9;
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 5;
+          // 20 huecos menos 3 seguidos, en un lado al azar.
+          const gap = rand(w) * Math.PI * 2;
+          for (let i = 2; i < 19; i++) enemyShot(w, e.x, e.y, gap + (i / 20) * Math.PI * 2, 48, e.damage * 0.8, 'x_magma', true, 0xff7a3c);
+          emit(w, { type: 'ring', x: e.x, y: e.y, radius: e.radius + 8, color: 0xff5a1c });
+        }
+      }
+      break;
+
+    // ── Agua ──
+    case 'sidestep': {
+      // Cangrejo: se acerca de lado describiendo arcos y, pegado al jugador, cierra la pinza (aviso corto y golpe fuerte).
+      e.t2 -= dt;
+      if (e.state === 0) {
+        const side = Math.sin(w.time * 0.9 + e.uid) > 0 ? 1 : -1;
+        vx = (nx * 0.55 - ny * side) * e.speed;
+        vy = (ny * 0.55 + nx * side) * e.speed;
+        if (dist < e.radius + 18 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = 0.35;
+          foeBlast(w, e.x + nx * 8, e.y + ny * 8, 16, 0.35, e.damage * 1.8, 0x5fb8ff, 'pincer');
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 2;
+        }
+      }
+      break;
+    }
+    case 'puffer':
+      // Pez globo: cerca se hincha (aviso) y dispara 8 espinas en todas direcciones.
+      if (e.state === 0) {
+        if (dist < 60) [vx, vy] = [-vx * 0.5, -vy * 0.5];
+        e.t1 -= dt;
+        if (e.t1 <= 0 && dist < 100) {
+          e.state = 1;
+          e.t2 = 0.7;
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t2 -= dt;
+        if (e.t2 <= 0) {
+          e.state = 0;
+          e.t1 = 4.5;
+          const offset = rand(w) * Math.PI;
+          for (let i = 0; i < 8; i++) enemyShot(w, e.x, e.y, offset + (i / 8) * Math.PI * 2, 55, e.damage * 0.8, 'x_stinger', true, 0x7fd8ff).curve = 0.9;
+        }
+      }
+      break;
+    case 'diver':
+      // Tiburón: 0 nada a la vista · 1 sumergido (solo la aleta, no recibe daño), persigue rápido · 2 la aleta se para:
+      // aviso · 3 emerge mordiendo con una embestida corta.
+      e.t1 -= dt;
+      if (e.state === 0) {
+        if (e.t1 <= 0) {
+          e.state = 1;
+          e.t1 = 2.5;
+          e.hidden = true;
+        }
+      } else if (e.state === 1) {
+        vx *= 1.8;
+        vy *= 1.8;
+        touch = false;
+        if (dist < 16 || e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.6;
+          foeBlast(w, e.x, e.y, 30, 0.6, e.damage * 1.6, 0x3d9bff, 'splash');
+        }
+      } else if (e.state === 2) {
+        vx = vy = 0;
+        touch = false;
+        if (e.t1 <= 0) {
+          e.state = 3;
+          e.t1 = 0.35;
+          e.hidden = false;
+          e.vx = nx * e.speed * 3.5;
+          e.vy = ny * e.speed * 3.5;
+          emit(w, { type: 'puff', x: e.x, y: e.y, color: 0x9fd8ff, count: 8 });
+        }
+      } else {
+        vx = e.vx;
+        vy = e.vy;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t1 = 3;
+        }
+      }
+      break;
+    case 'shell':
+      // Tortuga de coral: al perder un cuarto de su vida se mete en el caparazón (no recibe daño) y gira rebotando por la
+      // pantalla unos segundos; luego sale. `ref` = vida al salir la última vez.
+      if (e.state === 0) {
+        e.ref ??= e.hp;
+        if (e.ref - e.hp >= e.maxHp * FOE_AI.shellAt) {
+          e.state = 1;
+          e.t1 = FOE_AI.shellTime;
+          e.hidden = true;
+          const a = rand(w) * Math.PI * 2;
+          e.vx = Math.cos(a) * e.speed * 5;
+          e.vy = Math.sin(a) * e.speed * 5;
+        }
+      } else {
+        // Rebota en los bordes de una caja alrededor del jugador (lo que se ve de la pantalla).
+        if (Math.abs(e.x - player.x) > 130 && (e.x - player.x) * e.vx > 0) e.vx = -e.vx;
+        if (Math.abs(e.y - player.y) > 80 && (e.y - player.y) * e.vy > 0) e.vy = -e.vy;
+        vx = e.vx;
+        vy = e.vy;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.hidden = false;
+          e.ref = e.hp;
+        }
+      }
+      break;
+
+    // ── Electricidad ──
+    case 'blinker':
+      // Chispita: avanza despacio y salta a destellos cortos hacia el jugador.
+      vx *= 0.3;
+      vy *= 0.3;
+      e.t1 -= dt;
+      if (e.t1 <= 0 && dist > 20) {
+        e.t1 = 1.1 + rand(w) * 0.4;
+        const hop = Math.min(36, dist - 12);
+        const side = (rand(w) - 0.5) * 16;
+        emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xfff06a, count: 3 });
+        e.x += nx * hop - ny * side;
+        e.y += ny * hop + nx * side;
+        emit(w, { type: 'ring', x: e.x, y: e.y, radius: 8, color: 0xfff06a });
+      }
+      break;
+    case 'zigzag':
+      // Escarabajo bobina: 0 se acerca · 1 carga · 2 embiste en tres tramos que tuercen a un lado y a otro (`ref`: tramos
+      // que quedan).
+      e.t2 -= dt;
+      if (e.state === 0) {
+        if (dist < 120 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = 0.5;
+        }
+      } else if (e.state === 1) {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 2;
+          e.ref = 3;
+        }
+      } else {
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          const left = e.ref ?? 0;
+          if (left <= 0) {
+            e.state = 0;
+            e.t2 = 2.2;
+          } else {
+            const a = toPlayer + (left % 2 ? 0.6 : -0.6);
+            e.ref = left - 1;
+            e.t1 = 0.25;
+            e.vx = Math.cos(a) * e.speed * 4.5;
+            e.vy = Math.sin(a) * e.speed * 4.5;
+          }
+        }
+        if (e.state === 2) [vx, vy] = [e.vx, e.vy];
+      }
+      break;
+    case 'pulse':
+      // Orbe estático: flota quieto junto al jugador, se carga (brilla) y descarga en un círculo a su alrededor.
+      if (e.state === 0) {
+        if (dist < 28) vx = vy = 0;
+        e.t1 -= dt;
+        if (e.t1 <= 0 && dist < 80) {
+          e.state = 1;
+          e.t2 = 0.9;
+          foeBlast(w, e.x, e.y, 40, 0.9, e.damage * 1.3, 0xffd23d, 'column');
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t2 -= dt;
+        if (e.t2 <= 0) {
+          e.state = 0;
+          e.t1 = 3.5;
+        }
+      }
+      break;
+    case 'swoop':
+      // Halcón del trueno: 0 da vueltas alrededor a distancia · 1 fija una línea de aviso · 2 la cruza en picado (el daño
+      // es el de la línea, activa mientras pasa).
+      e.t2 -= dt;
+      if (e.state === 0) {
+        const pull = Math.max(-1, Math.min(1, (dist - 110) / 60));
+        vx = (-ny + nx * pull) * e.speed;
+        vy = (nx + ny * pull) * e.speed;
+        if (e.t2 <= 0 && dist < 170) {
+          e.state = 1;
+          e.t1 = 0.6;
+          const length = dist * 2 + 40;
+          const [x2, y2] = [e.x + nx * length, e.y + ny * length];
+          foeHazard(w, { kind: 'beam', x: e.x, y: e.y, x2, y2, at: w.time + 0.6, until: w.time + 1, radius: 6, damage: e.damage * 1.3, color: 0xffe14a });
+          e.vx = (nx * length) / 0.4;
+          e.vy = (ny * length) / 0.4;
+        }
+      } else if (e.state === 1) {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.4;
+        }
+      } else {
+        vx = e.vx;
+        vy = e.vy;
+        touch = false;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 4;
+        }
+      }
+      break;
+    case 'beam':
+      // Gólem tesla: fija la puntería (línea fina de aviso) y dispara un rayo recto y largo.
+      e.t2 -= dt;
+      if (e.state === 0) {
+        if (dist < 170 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = 1.35;
+          const [x2, y2] = [e.x + nx * 260, e.y + ny * 260];
+          foeHazard(w, { kind: 'beam', x: e.x, y: e.y, x2, y2, at: w.time + 1, until: w.time + 1.35, radius: 5, damage: e.damage * 1.2, color: 0xfff06a });
+        }
+      } else {
+        vx = vy = 0;
+        if (e.t1 > 0.35) e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 4.5;
+        }
+      }
+      break;
+
+    // ── Piedra ──
+    case 'roller': {
+      // Guijarro: rueda en línea recta acelerando, sin girar para seguir al jugador; al pasarse de largo, o al chocar con
+      // él, rebota y vuelve a apuntar.
+      if (e.state === 0) {
+        e.state = 1;
+        e.aim = toPlayer;
+        e.t1 = 0;
+      }
+      if (dist < e.radius + PLAYER_RADIUS + 1 && e.t1 > 0.3) {
+        e.aim = (e.aim ?? 0) + Math.PI;
+        e.t1 = 0;
+      }
+      const aim = e.aim ?? toPlayer;
+      if (Math.cos(aim) * dx + Math.sin(aim) * dy < -90) {
+        e.aim = toPlayer;
+        e.t1 = 0;
+        emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xc9b38a, count: 3 });
+      }
+      e.t1 += dt;
+      const k = Math.min(2.6, 0.5 + e.t1 * 1.1);
+      vx = Math.cos(e.aim ?? aim) * e.speed * k;
+      vy = Math.sin(e.aim ?? aim) * e.speed * k;
+      break;
+    }
+    case 'burrow':
+      // Topo minero: 0 a la vista · 1 enterrado (montículo que avanza, no recibe daño) · 2 marca dónde está el jugador y
+      // sale justo ahí tras el aviso.
+      e.t1 -= dt;
+      if (e.state === 0) {
+        if (e.t1 <= 0 && dist < 200) {
+          e.state = 1;
+          e.t1 = 3;
+          e.hidden = true;
+        }
+      } else if (e.state === 1) {
+        vx *= 1.5;
+        vy *= 1.5;
+        touch = false;
+        if (dist < 40 || e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.6;
+          e.tx = player.x;
+          e.ty = player.y;
+          foeBlast(w, player.x, player.y, 18, 0.6, e.damage * 1.5, 0xc9b38a, 'crack');
+        }
+      } else {
+        vx = vy = 0;
+        touch = false;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t1 = 2.5;
+          e.hidden = false;
+          e.x = e.tx ?? e.x;
+          e.y = e.ty ?? e.y;
+          emit(w, { type: 'puff', x: e.x, y: e.y, color: 0x8a6a4a, count: 8 });
+        }
+      }
+      break;
+    case 'hitrun':
+      // Murciélago de cuarzo: se lanza a morder y, tras el mordisco, se aleja volando antes de volver; no se queda pegado.
+      if (e.state === 0) {
+        vx *= 1.3;
+        vy *= 1.3;
+        if (dist < e.radius + PLAYER_RADIUS + 3) {
+          e.state = 1;
+          e.t1 = 1.1;
+          const side = rand(w) < 0.5 ? -1 : 1;
+          e.vx = (-nx * 0.8 - ny * side * 0.6) * e.speed * 1.6;
+          e.vy = (-ny * 0.8 + nx * side * 0.6) * e.speed * 1.6;
+        }
+      } else {
+        vx = e.vx;
+        vy = e.vy;
+        touch = false;
+        e.t1 -= dt;
+        if (e.t1 <= 0) e.state = 0;
+      }
+      break;
+    case 'crystal':
+      // Geoda viviente: quieta (solo se acerca si queda lejos); planta cristales en cruz alrededor del jugador y luego uno
+      // debajo, que estallan tras su aviso.
+      if (dist < 160) vx = vy = 0;
+      e.t1 -= dt;
+      if (e.t1 <= 0 && dist < 200) {
+        e.t1 = 4;
+        e.flash = 0.2;
+        const offset = rand(w) * Math.PI * 2;
+        for (let i = 0; i < 4; i++) {
+          const a = offset + (i * Math.PI) / 2;
+          foeBlast(w, player.x + Math.cos(a) * 36, player.y + Math.sin(a) * 36, 20, 1.2, e.damage, 0xe9c6ff, 'shard');
+        }
+        foeBlast(w, player.x, player.y, 14, 1.7, e.damage, 0xe9c6ff, 'shard');
+      }
+      break;
+    case 'stomper':
+      // Gólem de roca: se para, levanta los brazos y pisotea: tres coronas de onda que se abren desde él.
+      e.t2 -= dt;
+      if (e.state === 0) {
+        if (dist < 100 && e.t2 <= 0) {
+          e.state = 1;
+          e.t1 = 0.8;
+          for (let i = 0; i < 3; i++) {
+            const inner = 14 + i * 34;
+            foeHazard(w, { kind: 'ring', x: e.x, y: e.y, inner, radius: inner + 18, at: w.time + 0.8 + i * 0.3, damage: e.damage * 1.4, color: 0xa08a6a });
+          }
+        }
+      } else {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t2 = 4.5;
+          emit(w, { type: 'shake', power: 2 });
+        }
+      }
+      break;
+
+    // ── Planta ──
+    case 'ambush':
+      // Brote: 0 avanza enterrado (solo asoma el brote) · 1 espera quieto cerca · 2 brota al pasar el jugador · 3 salta
+      // y muerde · después persigue como cualquiera.
+      if (e.state === 0) {
+        e.hidden = true;
+        touch = false;
+        vx *= 1.4;
+        vy *= 1.4;
+        if (dist < 60) {
+          e.state = 1;
+          e.t1 = 6;
+        }
+      } else if (e.state === 1) {
+        vx = vy = 0;
+        touch = false;
+        e.t1 -= dt;
+        if (dist < 34 || e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.3;
+          e.hidden = false;
+          emit(w, { type: 'puff', x: e.x, y: e.y, color: 0x5cc24a, count: 6 });
+        }
+      } else if (e.state === 2) {
+        vx = vy = 0;
+        e.flash = 0.05;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 3;
+          e.t1 = 0.3;
+          e.vx = nx * e.speed * 4.5;
+          e.vy = ny * e.speed * 4.5;
+        }
+      } else if (e.t1 > 0) {
+        e.t1 -= dt;
+        [vx, vy] = [e.vx, e.vy];
+      }
+      break;
+    case 'spore':
+      // Vaina espinosa: guarda la distancia y lanza nubes de esporas que duran entre ella y el jugador; dispara poco.
+      [vx, vy] = keepAway(e, nx, ny, dist, 80, 120);
+      e.t1 -= dt;
+      if (e.t1 <= 0 && dist < 200) {
+        e.t1 = 3.2;
+        e.flash = 0.15;
+        const k = 0.5 + rand(w) * 0.3;
+        foeHazard(w, { kind: 'zone', x: e.x + dx * k, y: e.y + dy * k, radius: 22, at: w.time + 0.6, until: w.time + 5.6, damage: e.damage * 0.5, color: 0xb06bff });
+      }
+      e.t2 -= dt;
+      if (e.t2 <= 0 && dist < 200) {
+        e.t2 = 7;
+        enemyShot(w, e.x, e.y, toPlayer, 40, e.damage, 'x_plague', true, 0xb06bff).curve = (e.uid % 2 ? 1 : -1) * 0.6;
+      }
+      break;
+    case 'snare':
+      // Ent joven: hace brotar raíces bajo el jugador (aviso) que pinchan y lo frenan mucho mientras las pisa.
+      e.t2 -= dt;
+      if (e.t2 <= 0 && dist < 180) {
+        e.t2 = 3.5;
+        e.flash = 0.2;
+        foeHazard(w, { kind: 'slow', x: player.x, y: player.y, radius: 26, at: w.time + 0.8, until: w.time + 3.8, damage: 0, color: 0x5cc24a });
+        foeBlast(w, player.x, player.y, 26, 0.8, e.damage * 0.6, 0x5cc24a, 'closing');
+      }
+      break;
+    case 'lure':
+      // Planta carnívora: se arrastra despacio hasta tenerlo a tiro y allí se planta; atrae poco a poco al jugador y muerde
+      // fuerte si llega a su lado (hay que tirar en dirección contraria).
+      if (dist < 150) vx = vy = 0;
+      if (dist < 150 && dist > e.radius + 6) {
+        player.x -= nx * 20 * dt;
+        player.y -= ny * 20 * dt;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.t1 = 1.2;
+          emit(w, { type: 'ring', x: e.x, y: e.y, radius: e.radius + 10, color: 0xb0ff6b });
+        }
+      }
+      e.t2 -= dt;
+      if (e.t2 <= 0 && dist < e.radius + 26) {
+        e.t2 = 1.6;
+        e.flash = 0.4;
+        foeBlast(w, e.x, e.y, e.radius + 14, 0.4, e.damage * 2, 0xb0ff6b, 'petals');
+      }
+      break;
+
+    // ── Viento ──
+    case 'gust': {
+      // Nubecilla: apenas hace daño, pero al tocar al jugador lo empuja lejos (incluso contra otros enemigos).
+      const sway = Math.sin(w.time * 3 + e.uid) * 0.7;
+      vx += -ny * e.speed * sway;
+      vy += nx * e.speed * sway;
+      e.t2 -= dt;
+      if (dist < e.radius + PLAYER_RADIUS + 2 && e.t2 <= 0) {
+        e.t2 = 1.5;
+        player.kx = (player.kx ?? 0) + nx * 240;
+        player.ky = (player.ky ?? 0) + ny * 240;
+        emit(w, { type: 'puff', x: player.x, y: player.y, color: 0xffffff, count: 6 });
+      }
+      break;
+    }
+    case 'strafe':
+      // Gaviota: 0 se acerca · 1 pasada rasante en línea recta a toda velocidad · 2 vira fuera y vuelve a pasar.
+      if (e.state === 0) {
+        if (dist < 170) {
+          e.state = 1;
+          e.t1 = 1;
+          e.aim = toPlayer;
+        }
+      } else if (e.state === 1) {
+        vx = Math.cos(e.aim ?? toPlayer) * e.speed * 3.2;
+        vy = Math.sin(e.aim ?? toPlayer) * e.speed * 3.2;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.7;
+        }
+      } else {
+        e.aim = turnTowards(e.aim ?? toPlayer, toPlayer, 4 * dt);
+        vx = Math.cos(e.aim) * e.speed;
+        vy = Math.sin(e.aim) * e.speed;
+        e.t1 -= dt;
+        if (e.t1 <= 0) {
+          e.state = 1;
+          e.t1 = 1;
+          e.aim = toPlayer;
+          e.flash = 0.1;
+        }
+      }
+      break;
+    case 'boomerang':
+      // Plumilla arquera: guarda la distancia y lanza dos plumas que llegan hasta el jugador y vuelven a ella.
+      [vx, vy] = keepAway(e, nx, ny, dist, 90, 130);
+      e.t1 -= dt;
+      if (e.t1 <= 0 && dist < 200) {
+        e.t1 = 3.5;
+        // Frenada justa para pararse un poco más allá del jugador; vive lo que tarda en volver.
+        const speed = 120;
+        const back = (speed * speed) / (2 * (dist + 20));
+        for (const spread of [-0.25, 0.25]) {
+          const shot = enemyShot(w, e.x, e.y, toPlayer + spread, speed, e.damage * 0.8, 'x_arrow', true, 0xe6f2ff);
+          shot.back = back;
+          shot.life = (2 * speed) / back + 0.3;
+        }
+      }
+      break;
+    case 'tornado': {
+      // Ciclón vivo: vaga serpenteando, aparta de lado lo que toca (enemigos y jugador) y deja corrientes que frenan.
+      const sway = Math.sin(w.time * 2 + e.uid) * 0.9;
+      vx = (nx * 0.7 - ny * sway) * e.speed;
+      vy = (ny * 0.7 + nx * sway) * e.speed;
+      const count = queryNear(e.x, e.y, e.radius + 4);
+      for (let i = 0; i < count; i++) {
+        const o = near[i];
+        if (o === e || o.def.ai === 'boss') continue;
+        const d = Math.hypot(o.x - e.x, o.y - e.y) || 1;
+        o.kx -= ((o.y - e.y) / d) * 600 * dt;
+        o.ky += ((o.x - e.x) / d) * 600 * dt;
+      }
+      if (dist < e.radius + PLAYER_RADIUS + 4) {
+        player.kx = (player.kx ?? 0) + ny * 500 * dt;
+        player.ky = (player.ky ?? 0) - nx * 500 * dt;
+      }
+      e.t1 -= dt;
+      if (e.t1 <= 0) {
+        e.t1 = 1.4;
+        foeHazard(w, { kind: 'slow', x: e.x, y: e.y, radius: 18, at: w.time + 0.2, until: w.time + 3, damage: 0, color: 0xd8f4ff });
+      }
+      break;
+    }
+    case 'leap':
+      // Grifo: 0 a pie · 1 alza el vuelo (solo se ve su sombra, no recibe daño) y sigue al jugador · 2 cae en picado sobre
+      // el círculo de aviso, con una onda al tocar el suelo.
+      e.t1 -= dt;
+      if (e.state === 0) {
+        if (e.t1 <= 0 && dist < 200) {
+          e.state = 1;
+          e.t1 = 1.6;
+          e.hidden = true;
+          emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xe6f2ff, count: 6 });
+        }
+      } else if (e.state === 1) {
+        vx *= 1.6;
+        vy *= 1.6;
+        touch = false;
+        if (e.t1 <= 0) {
+          e.state = 2;
+          e.t1 = 0.7;
+          foeBlast(w, e.x, e.y, 30, 0.7, e.damage * 1.6, 0xbfe8ff, 'shadow');
+          foeHazard(w, { kind: 'ring', x: e.x, y: e.y, inner: 34, radius: 52, at: w.time + 0.95, damage: e.damage, color: 0xe6f2ff });
+        }
+      } else {
+        vx = vy = 0;
+        touch = false;
+        if (e.t1 <= 0) {
+          e.state = 0;
+          e.t1 = 3.5;
+          e.hidden = false;
+          emit(w, { type: 'shake', power: 2 });
+        }
+      }
+      break;
+
     case 'egg':
-      // Si no se rompe a tiempo, eclosiona en esbirros del jefe (sin recompensa).
+      // Si no se rompe a tiempo, eclosiona en esbirros del jefe (sin recompensa); el huevo del fénix, en el fénix renacido.
       vx = 0;
       vy = 0;
       e.t1 -= dt;
-      if (e.t1 <= 0) {
+      if (e.t1 <= 0 && e.ref !== undefined) {
         e.dead = true;
-        const minion = ENEMY_BY_ID.get(w.enemies.find((x) => !x.dead && x.def.patterns)?.def.minion ?? 'bat');
+        hatchPhoenix(w, e);
+      } else if (e.t1 <= 0) {
+        e.dead = true;
+        const minion = ENEMY_BY_ID.get(w.enemies.find((x) => !x.dead && x.def.patterns)?.def.minion ?? 'f_cinder');
         for (let i = 0; i < EGG_HATCH.minions && minion; i++) spawnEnemy(w, minion, e.x + (i % 2) * 8 - 4, e.y + (i < 2 ? -4 : 4));
         emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xe8e0c8, count: 10 });
       }
@@ -395,7 +1087,7 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
       e.t2 -= dt;
       if (e.t2 <= 0) {
         e.t2 = 9;
-        const minion = ENEMY_BY_ID.get(e.def.minion ?? 'bones');
+        const minion = ENEMY_BY_ID.get(e.def.minion ?? 'f_cinder');
         if (minion && w.enemies.length < maxEnemies(w))
           for (let i = 0; i < 6; i++) spawnEnemy(w, minion, e.x + Math.cos(i) * 26, e.y + Math.sin(i) * 26);
       }
@@ -425,13 +1117,15 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
   e.kx *= decay;
   e.ky *= decay;
 
-  if (dist < e.radius + PLAYER_RADIUS) hurtPlayer(w, e.damage);
+  if (touch && !e.hidden && dist < e.radius + PLAYER_RADIUS) hurtPlayer(w, e.damage);
+  // La tortuga en su caparazón sí golpea al chocar.
+  else if (e.hidden && e.def.ai === 'shell' && dist < e.radius + PLAYER_RADIUS) hurtPlayer(w, e.damage);
 }
 
 /** Los enemigos se empujan entre sí para no apilarse en un solo punto. */
 function separate(w: World) {
   for (const e of w.enemies) {
-    if (e.dead || e.def.ai === 'boss' || e.def.ai === 'reaper') continue;
+    if (e.dead || e.hidden || e.def.ai === 'boss' || e.def.ai === 'reaper') continue;
     const count = queryNear(e.x, e.y, e.radius * 0.6);
     for (let i = 0; i < count; i++) {
       const o = near[i];
@@ -455,7 +1149,7 @@ function separate(w: World) {
 function collideWithPlayer(w: World) {
   const p = w.player;
   for (const e of w.enemies) {
-    if (e.dead || e.ally || e.def.ai === 'reaper') continue;
+    if (e.dead || e.ally || e.hidden || e.def.ai === 'reaper') continue;
     const dx = e.x - p.x;
     const dy = e.y - p.y;
     const d = Math.hypot(dx, dy);
@@ -479,6 +1173,7 @@ function gainXp(w: World, amount: number) {
     p.level += 1;
     p.xpNext = xpForLevel(p.level);
     w.pendingLevels += 1;
+    syncBeast(w);
   }
 }
 
@@ -495,10 +1190,9 @@ function updatePickups(w: World, dt: number) {
     if (d < 8) {
       item.dead = true;
       if (item.kind === 'xp') gainXp(w, item.value);
-      else if (item.kind === 'coin') w.gold += item.value * p.stats.greed;
       else if (item.kind === 'heart') heal(w, p.stats.maxHp * item.value);
       else if (item.kind === 'chest') {
-        openChest(w, item.value > 1, item.value === 3);
+        openChest(w);
         if (item.value === 3) w.levelChestOpened = true;
       }
       else for (const other of w.pickups) if (other.kind === 'xp') other.pulled = true; // imán
@@ -534,6 +1228,8 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
     return;
   }
   w.time += dt;
+  // La furia empieza o acaba: el ataque de la bestia gana o pierde su refuerzo.
+  if ((w.furyUntil ?? 0) > w.time !== !!w.beastFury) syncBeast(w);
 
   const length = Math.hypot(moveX, moveY);
   p.moving = length > 0.05;
@@ -546,6 +1242,14 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
     p.y += moveY * scale * p.stats.moveSpeed * slow * dt;
     p.dirX = moveX / length;
     p.dirY = moveY / length;
+  }
+  // Empujones (nubecillas, ciclones): se amortiguan enseguida.
+  if (p.kx || p.ky) {
+    p.x += (p.kx ?? 0) * dt;
+    p.y += (p.ky ?? 0) * dt;
+    const decay = Math.exp(-6 * dt);
+    p.kx = Math.abs((p.kx ?? 0) * decay) < 1 ? 0 : (p.kx ?? 0) * decay;
+    p.ky = Math.abs((p.ky ?? 0) * decay) < 1 ? 0 : (p.ky ?? 0) * decay;
   }
   p.moveTime = p.moving ? (p.moveTime ?? 0) + dt : 0;
   p.healPool = Math.min(p.stats.maxHp * 0.03, (p.healPool ?? 0) + p.stats.maxHp * 0.03 * dt);
@@ -575,26 +1279,12 @@ export function step(w: World, dt: number, moveX: number, moveY: number) {
   }
   // Santuario: la partida espera a que se elija su oferta.
   if ((w.phase as Phase) === 'shrine') return;
-  // Minuto 15: llega La Muerte (salvo en el modo infinito). La partida sigue hasta que alcanza al jugador. En los niveles
+  // Minuto 15: llega La Muerte. La partida sigue hasta que alcanza al jugador. En los niveles
   // con jefe de nivel solo llega cuando ese jefe ha caído y se ha abierto su cofre (si no, la partida sigue sin ella).
   const reaperAllowed = !w.config.cycleBoss || w.levelChestOpened;
-  if (!w.completed && !w.config.infinite && w.time >= RUN_SECONDS && reaperAllowed) spawnReaper(w);
+  if (!w.completed && w.time >= RUN_SECONDS && reaperAllowed) spawnReaper(w);
   if ((w.pendingForms?.length ?? 0) > 0 || w.pendingLevels > 0) continueLevelUps(w);
 }
-
-/** Hijo de la fortuna: bajas con fuego necesarias por escalón y escalones máximos. */
-const HEIR = { kills: 25, steps: 60 };
-
-HOOKS.kill = (w, weapon) => {
-  const p = w.player;
-  const id = p.weapons[weapon]?.id;
-  if (!id || !hasArcana(w, 'heir') || !isFireWeapon(id) || (p.heirSteps ?? 0) >= HEIR.steps) return;
-  p.heirKills = (p.heirKills ?? 0) + 1;
-  if (p.heirKills < HEIR.kills) return;
-  p.heirKills = 0;
-  p.heirSteps = (p.heirSteps ?? 0) + 1;
-  recomputeStats(w);
-};
 
 /** Segundos de invulnerabilidad tras revivir. */
 const REVIVE_GRACE = 3;
@@ -704,7 +1394,7 @@ function continueLevelUps(w: World) {
 export function purgeItems(w: World, weapons: number[], passives: number[]) {
   if (w.phase !== 'purge') return;
   const p = w.player;
-  p.weapons = p.weapons.filter((_, i) => !weapons.includes(i));
+  p.weapons = p.weapons.filter((x, i) => x.beast || !weapons.includes(i)); // el ataque de la bestia no se purga
   p.passives = p.passives.filter((_, i) => !passives.includes(i));
   recomputeStats(w);
   graceAfterChoice(w);
@@ -715,118 +1405,20 @@ export function purgeItems(w: World, weapons: number[], passives: number[]) {
   continueLevelUps(w);
 }
 
-/** ¿Ha llegado al minuto 15? Normalmente llega La Muerte; con el modo infinito la partida sigue. */
-export const reachedEnd = (w: World) => (w.config.infinite ? w.time >= RUN_SECONDS : !!w.completed);
+/** ¿Ha llegado al minuto 15? Llega La Muerte. */
+export const reachedEnd = (w: World) => !!w.completed;
 
-/**
- * ¿Supera el nivel? Llegar al minuto 15 y, en los niveles de jefe, haberlo vencido. Con el modo infinito la partida
- * sigue después y termina al morir o al salir.
- */
+/** ¿Supera el nivel? Llegar al minuto 15 y, en los niveles de jefe, haberlo vencido. */
 export const passed = (w: World) => reachedEnd(w) && (!w.config.cycleBoss || w.cycleBoss === 2);
 
 export function runResult(w: World): RunResult {
-  const bonus = survivalBonus(w.config, w.time * TIMELINE, w.player.stats.greed);
   return {
     won: passed(w),
     completed: !!w.completed,
-    mods: { infinite: !!w.config.infinite, mirror: !!w.config.mirror },
     time: w.time,
     level: w.player.level,
     kills: w.kills,
-    gold: Math.floor(w.gold) + bonus,
-    survivalBonus: bonus,
+    dna: w.dna ?? 0,
     weapons: w.player.weapons.map((ws) => ({ id: ws.id, level: ws.level, dealt: ws.dealt })),
   };
-}
-
-/**
- * Armas y pasivas retiradas del catálogo (17/11/2026) → su sustituta más parecida. Las partidas guardadas que las
- * llevaban se reanudan con la sustituta al mismo nivel; las pasivas retiradas desaparecen.
- */
-const RETIRED: Record<string, string> = {
-  flask: 'firewand',
-  elixir: 'hellfire',
-  mines: 'axe',
-  magnetmines: 'deathspiral',
-  beam: 'phaser',
-  prism: 'photonstorm',
-  meteors: 'firewand',
-  comets: 'hellfire',
-  nova: 'ember',
-  quake: 'pyre',
-  drone: 'spark',
-  gunship: 'constellation',
-  trail: 'cloud',
-  inferno: 'plague',
-  dove: 'orbs',
-  raven: 'orbs',
-  twinwings: 'eclipse',
-  cardinal: 'lance',
-  saltire: 'lance',
-  starburst: 'dawnlance',
-  cats: 'boomerang',
-  hunger: 'scythe',
-  unearthly: 'wraith',
-  spirit: 'legion',
-};
-
-/**
- * Armas rediseñadas o reequilibradas el 01/12/2026 con su id histórico (y sus evoluciones): sus valores guardados son
- * los antiguos.
- */
-const REDESIGNED = new Set([
-  ...['lance', 'axe', 'boomerang', 'firewand', 'ricochet', 'dawnlance', 'deathspiral', 'scythe', 'hellfire', 'luckyblades'],
-  ...['cloud', 'plague', 'sunquake', 'fullmoon', 'eventhorizon'],
-]);
-/** Tipos de proyectil que ya no existen (los de esas armas antes del rediseño). */
-const RETIRED_KINDS = new Set<string>(['axe', 'boomerang', 'spin', 'obelisk', 'wheel', 'hand']);
-
-/**
- * Partida guardada antes del rediseño: las armas rediseñadas toman los valores nuevos de su nivel y desaparecen sus
- * proyectiles antiguos (y los estallidos que llevaban). Sin efecto en partidas nuevas: los valores coinciden.
- */
-function refreshRedesigned(w: World) {
-  for (const ws of w.player.weapons) if (REDESIGNED.has(ws.id)) ws.stats = statsAt(WEAPON_BY_ID.get(ws.id)!, ws.level);
-  w.projectiles = w.projectiles.filter((x) => !RETIRED_KINDS.has(x.kind) && !('burst' in x));
-}
-
-/**
- * Partida guardada antes de que los jefes salieran al azar (01/12/2026): sus tablas de eventos incluían a los jefes, así
- * que el índice del siguiente evento se recalcula sin ellos y se sortean los jefes que aún no habían salido.
- */
-function migrateBosses(w: World) {
-  if (w.bossTimes) return;
-  // La partida guarda el escenario entero: se cambia por su definición actual (con `boss` y sin los eventos de jefe).
-  w.config = { ...w.config, stage: STAGE_BY_ID.get(w.config.stage.id) ?? w.config.stage };
-  const offset = (w.eventLoops ?? 0) * RUN_SECONDS;
-  const now = (w.time - offset) * TIMELINE;
-  w.nextEvent = w.config.stage.events.filter((e) => e.at <= now).length;
-  w.bossTimes = bossSchedule(w.config.seed, w.eventLoops ?? 0);
-  w.bossesSpawned = w.bossTimes.filter((t) => t <= w.time).length;
-  if (w.config.cycleBoss) w.cycleBossAt = Math.max(w.time, cycleBossTime(w.config.seed));
-}
-
-/** Adapta una partida guardada al catálogo actual (sin duplicar armas) y recalcula sus valores. */
-export function migrateWorld(w: World): World {
-  const p = w.player;
-  refreshRedesigned(w);
-  migrateBosses(w);
-  const known = (id: string) => WEAPON_BY_ID.has(id);
-  const changed = p.weapons.some((ws) => !known(ws.id)) || p.passives.some((x) => !PASSIVE_BY_ID.has(x.id));
-  if (!changed) return w;
-  const kept: typeof p.weapons = [];
-  for (const ws of p.weapons) {
-    const id = known(ws.id) ? ws.id : RETIRED[ws.id];
-    if (!id || kept.some((x) => x.id === id)) continue;
-    const def = WEAPON_BY_ID.get(id)!;
-    const level = def.evolvedFrom ? ws.level : Math.min(ws.level, def.levels.length + 1);
-    kept.push({ ...newWeapon(id), level, stats: statsAt(def, level), dealt: ws.dealt });
-  }
-  p.weapons = kept.slice(0, MAX_WEAPONS + 5); // + el hueco extra y las armas de santuario
-  p.passives = p.passives.filter((x) => PASSIVE_BY_ID.has(x.id)).map((x) => ({ ...x, level: Math.min(x.level, PASSIVE_BY_ID.get(x.id)!.maxLevel) }));
-  // Los proyectiles del jugador apuntan a posiciones de armas que han cambiado.
-  w.projectiles = w.projectiles.filter((x) => x.weapon < 0);
-  w.choices = w.phase === 'levelup' ? rollChoices(w) : w.choices;
-  recomputeStats(w);
-  return w;
 }

@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Check, Minus, Plus, Undo2 } from 'lucide-react';
 import { useHabits } from '../state/store';
-import { FlameIcon } from './icons';
+import { FlameIcon, ShieldIcon } from './icons';
 import { formatAmount, withUnit, type HabitView } from './view';
 import styles from './HabitCard.module.css';
 
 /** Tarjeta de un hábito con su registro rápido. Tocar el nombre abre el detalle. */
 export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNode }) {
   const log = useHabits((s) => s.log);
-  const { habit, amount, target, met, remaining, over, fill, streak, reward } = view;
+  const { habit, amount, target, met, remaining, over, fill, streak, reward, shield } = view;
   const build = habit.kind === 'build';
   const single = build && target === habit.step; // un solo toque completa el periodo
   const archived = habit.archivedAt !== null;
@@ -36,6 +36,7 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
           {streak > 0 && (
             <span className={styles.streak} title={`Racha: ${streak} ${habit.period === 'daily' ? 'días' : 'semanas'}`}>
               <FlameIcon /> {streak}
+              {shield && <ShieldIcon size={12} />}
             </span>
           )}
           {!archived && reward > 0 && (

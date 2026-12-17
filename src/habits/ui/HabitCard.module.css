@@ -1,13 +1,27 @@
 .card {
   --accent: var(--hb-build);
   --accent-deep: var(--hb-build-deep);
+  --accent-glow: rgba(94, 224, 138, 0.14);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  background: var(--hb-surface-1);
-  border-radius: var(--radius);
-  box-shadow: var(--hb-pixel-edge);
+  background: linear-gradient(180deg, var(--hb-surface-2), var(--hb-surface-1));
+  border-radius: 3px;
+  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
+  transition: background 0.3s steps(6, end);
+}
+/* Franja de color a la izquierda: verde (hacer más) o naranja (hacer menos). */
+.card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-deep));
+  box-shadow: 2px 0 0 var(--hb-ink);
 }
 .handle {
   flex-shrink: 0;
@@ -30,6 +44,10 @@
 .reduce {
   --accent: var(--hb-reduce);
   --accent-deep: var(--hb-reduce-deep);
+  --accent-glow: rgba(255, 138, 92, 0.14);
+}
+.met {
+  background: linear-gradient(90deg, var(--accent-glow), var(--hb-surface-1) 70%);
 }
 
 .main {
@@ -61,9 +79,20 @@
   align-items: center;
   gap: 3px;
   flex-shrink: 0;
+  padding: 1px 6px 1px 4px;
+  border-radius: 2px;
+  background: rgba(255, 159, 58, 0.14);
+  box-shadow: 0 0 0 2px var(--hb-ink), inset 0 -2px 0 rgba(0, 0, 0, 0.3);
   font-family: var(--hb-pixel-font);
   font-size: var(--fs-sm);
   color: var(--hb-flame);
+}
+.streak svg {
+  image-rendering: pixelated;
+}
+.streak svg:last-child:not(:first-child) {
+  color: #6bc5ff;
+  margin-left: 2px;
 }
 
 .reward {
@@ -73,8 +102,9 @@
   flex-shrink: 0;
   margin-left: auto;
   padding: 1px 6px;
-  border-radius: var(--radius-sm);
+  border-radius: 2px;
   background: rgba(157, 123, 255, 0.12);
+  box-shadow: 0 0 0 2px var(--hb-ink);
   font-family: var(--hb-pixel-font);
   font-size: var(--fs-sm);
   color: #b9a6ff;
@@ -87,7 +117,7 @@
 /* Barra segmentada estilo píxel: se llena (positivo) o se vacía (reducción). */
 .bar {
   position: relative;
-  height: 10px;
+  height: 12px;
   margin: 8px 0 6px;
   background: var(--hb-ink);
   border-radius: 2px;
@@ -97,9 +127,19 @@
   position: absolute;
   inset: 2px auto 2px 2px;
   width: calc((100% - 4px) * var(--fill));
-  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, var(--accent-deep) 6px 8px);
-  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px), linear-gradient(180deg, var(--accent), var(--accent-deep));
   transition: width 0.35s steps(8, end);
+}
+/* Separadores: dividen la barra en segmentos de 8 px. */
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, var(--hb-ink) 6px 8px);
+  pointer-events: none;
+}
+.met .barFill {
+  box-shadow: 0 0 8px var(--accent);
 }
 
 .status {
@@ -137,12 +177,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 .big {
+  position: relative;
   min-width: 52px;
   height: 52px;
   padding: 0 10px;
-  border-radius: var(--radius);
+  border-radius: 3px;
   background: linear-gradient(180deg, var(--accent), var(--accent-deep));
-  box-shadow: var(--hb-pixel-edge);
+  box-shadow: var(--hb-pixel-edge), 0 4px 0 2px var(--hb-ink);
+  transition: transform 0.08s steps(2, end);
+}
+.big:active {
+  transform: translateY(3px);
+  box-shadow: var(--hb-pixel-edge), 0 1px 0 2px var(--hb-ink);
 }
 .big svg {
   width: 22px;
@@ -152,6 +198,55 @@
 .bigDone {
   background: var(--hb-surface-3);
   color: var(--text-muted);
+  animation: checkPop 0.45s steps(6, end);
+}
+/* Chispas de píxel al completar. */
+.bigDone::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -3px 0 0 -3px;
+  background: var(--accent);
+  box-shadow: 0 -30px 0 var(--accent), 0 30px 0 var(--accent), -30px 0 0 var(--hb-gold), 30px 0 0 var(--hb-gold), -22px -22px 0 var(--hb-flame),
+    22px -22px 0 var(--hb-flame), -22px 22px 0 #fff, 22px 22px 0 #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: checkBurst 0.6s steps(8, end);
+}
+@keyframes checkPop {
+  0% {
+    transform: scale(0.8);
+    filter: brightness(2);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+}
+@keyframes checkBurst {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bigDone,
+  .bigDone::after {
+    animation: none;
+  }
+  .barFill {
+    transition: none;
+  }
 }
 .step {
   font-family: var(--hb-pixel-font);
@@ -162,10 +257,13 @@
 .small {
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-sm);
+  border-radius: 3px;
   background: var(--hb-surface-3);
   color: var(--text-muted);
-  box-shadow: var(--hb-pixel-edge);
+  box-shadow: var(--hb-pixel-edge), 0 3px 0 2px var(--hb-ink);
+}
+.small:active:not(:disabled) {
+  transform: translateY(2px);
 }
 .small:disabled {
   opacity: 0.35;

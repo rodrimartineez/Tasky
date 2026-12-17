@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource/pixelify-sans/latin-500.css';
 import '@fontsource/pixelify-sans/latin-700.css';
 import './theme.css';
-import { CatalogPage } from './CatalogPage';
 import { SpritesPage } from './SpritesPage';
 import { BeastLab } from './BeastLab';
 import { BeastPage } from './BeastPage';
@@ -12,8 +11,7 @@ import { GAME_BUILD } from '../core/release';
 import { HabitPage } from './HabitPage';
 import { HabitsHome } from './HabitsHome';
 import { HabitsLayout } from './HabitsLayout';
-import { PlayPage } from './play/PlayPage';
-import { RecordsPage } from './RecordsPage';
+import { UpgradesPage } from './UpgradesPage';
 import { ProgressPage } from './ProgressPage';
 
 /** Fondo de la cabecera (igual que --hb-header-bg en theme.css). */
@@ -38,12 +36,12 @@ export default function HabitsApp() {
     <Routes>
       <Route element={<HabitsLayout />}>
         <Route index element={<HabitsHome />} />
-        <Route path="play" element={<PlayPage />} />
+        <Route path="mejoras" element={<UpgradesPage />} />
+        {/* Antes «Jugar»: ahora se juega desde el mapa y aquí quedan las mejoras. */}
+        <Route path="play" element={<Navigate to="/habits/mejoras" replace />} />
         <Route path="progress" element={<ProgressPage />} />
         {/* Antes «Recompensas»: los enlaces antiguos llevan a Progreso. */}
         <Route path="rewards" element={<Navigate to="/habits/progress" replace />} />
-        <Route path="records" element={<RecordsPage />} />
-        <Route path="catalog" element={<CatalogPage />} />
         {GAME_BUILD.devTools && <Route path="sprites" element={<SpritesPage />} />}
         <Route path="bestia" element={<BeastPage />} />
         <Route path="bestia-lab" element={<BeastLab />} />

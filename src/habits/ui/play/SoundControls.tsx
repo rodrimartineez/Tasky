@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { audio } from '../../../game/audio/engine';
 import { play } from '../../../game/audio/sfx';
-import styles from './PlayPage.module.css';
+import styles from '../UpgradesPage.module.css';
 
 const useSound = () => useSyncExternalStore(audio.subscribe, audio.snapshot);
 

@@ -3,11 +3,9 @@ import { emptyHabitsData, parseHabitsData } from './data';
 import {
   amountIn,
   amountsOf,
-  archiveHabit,
   compareHabits,
   createHabit,
   ensureProfile,
-  evaluateRewards,
   history,
   logHabit,
   reorderHabits,
@@ -21,8 +19,11 @@ import { dateInZone, periodKey, periodsBetween } from './periods';
 import { SHIELD_EVERY } from './rewards';
 import { mergeHabitsRemote, noHabitsRecords, pendingHabitsChanges, rememberHabitsVersions } from './sync';
 
-/** Recompensas concedidas (cada una da intentos; los puntos de habilidad salen de los pasos). */
-const pointsBalance = (d: HabitsData) => d.ledger.filter((e) => e.kind === 'habit_reward').length;
+/** Periodos cerrados y cumplidos del hábito (los que dan energía y ADN), del más antiguo al más reciente. */
+const metPeriods = (d: HabitsData, index: number, today: string) =>
+  history(d.habits[index], amountsOf(d), TZ, today)
+    .filter((r) => r.closed && r.met)
+    .map((r) => r.key);
 
 const TZ = 'Europe/Madrid';
 const T0 = '2026-11-02T08:00:00.000Z'; // lunes 2 de noviembre, 09:00 en Madrid
@@ -83,43 +84,27 @@ describe('registro', () => {
     const d = log(data, ids[0], '2026-11-02', 3);
     expect(amountIn(amountsOf(d), ids[0], '2026-11-02')).toBe(0.3);
   });
-
-  it('no registra en hábitos archivados', () => {
-    const { data, ids } = setup(read);
-    const archived = archiveHabit(data, ids[0], true, T0);
-    expect(log(archived, ids[0], '2026-11-02').logs).toHaveLength(0);
-  });
 });
 
-describe('recompensas', () => {
-  it('concede la recompensa del diario cumplido solo al cerrar el día, sin puntos', () => {
+describe('periodos cumplidos', () => {
+  it('cuenta el diario cumplido solo al cerrar el día', () => {
     const { data, ids } = setup(read);
     const d = log(data, ids[0], '2026-11-02', 3);
-    expect(pointsBalance(evaluateRewards(d, '2026-11-02', T0))).toBe(0); // el día sigue abierto
-    expect(pointsBalance(evaluateRewards(d, '2026-11-03', T0))).toBe(1);
-    expect(evaluateRewards(d, '2026-11-03', T0).ledger[0].points).toBe(0);
+    expect(metPeriods(d, 0, '2026-11-02')).toEqual([]); // el día sigue abierto
+    expect(metPeriods(d, 0, '2026-11-03')).toEqual(['2026-11-02']);
   });
 
-  it('no concede nada si no se cumple el objetivo', () => {
+  it('no cuenta nada si no se cumple el objetivo', () => {
     const { data, ids } = setup(read);
     const d = log(data, ids[0], '2026-11-02', 2);
-    expect(pointsBalance(evaluateRewards(d, '2026-11-03', T0))).toBe(0);
-  });
-
-  it('es idempotente: evaluar varias veces no duplica', () => {
-    const { data, ids } = setup(read);
-    let d = log(data, ids[0], '2026-11-02', 3);
-    d = evaluateRewards(d, '2026-11-03', T0);
-    d = evaluateRewards(d, '2026-11-03', T0);
-    d = evaluateRewards(d, '2026-11-05', T0);
-    expect(d.ledger).toHaveLength(1);
+    expect(metPeriods(d, 0, '2026-11-03')).toEqual([]);
   });
 
   it('recupera los días en los que no se abrió la app', () => {
     const { data, ids } = setup(read);
     let d = data;
     for (const day of ['2026-11-02', '2026-11-03', '2026-11-05']) d = log(d, ids[0], day, 3);
-    expect(pointsBalance(evaluateRewards(d, '2026-11-10', T0))).toBe(3);
+    expect(metPeriods(d, 0, '2026-11-10')).toHaveLength(3);
   });
 
   it('hábito de reducción: cumple sin pasarse del límite (llegar justo al límite cuenta)', () => {
@@ -127,26 +112,24 @@ describe('recompensas', () => {
     let d = log(data, ids[0], '2026-11-02', 10); // justo el límite
     d = log(d, ids[0], '2026-11-03', 11); // se pasa
     // 4 de noviembre: sin registros → cumplido.
-    d = evaluateRewards(d, '2026-11-05', T0);
-    expect(d.ledger.map((e) => e.period)).toEqual(['2026-11-02', '2026-11-04']);
+    expect(metPeriods(d, 0, '2026-11-05')).toEqual(['2026-11-02', '2026-11-04']);
   });
 
-  it('semanal: recompensa al terminar el domingo, sin parciales', () => {
+  it('semanal: cuenta al terminar el domingo, sin parciales', () => {
     const { data, ids } = setup(gym, { ...gym, name: 'Caminar', target: 4 });
     let d = log(data, ids[0], '2026-11-03', 2);
     d = log(d, ids[0], '2026-11-08', 1); // domingo
     d = log(d, ids[1], '2026-11-04', 3); // 3 de 4: nada
-    expect(pointsBalance(evaluateRewards(d, '2026-11-08', T0))).toBe(0);
-    const closed = evaluateRewards(d, '2026-11-09', T0);
-    expect(pointsBalance(closed)).toBe(1);
-    expect(closed.ledger[0].id).toBe(`reward:${ids[0]}:W2026-11-02`);
+    expect(metPeriods(d, 0, '2026-11-08')).toEqual([]);
+    expect(metPeriods(d, 0, '2026-11-09')).toEqual(['W2026-11-02']);
+    expect(metPeriods(d, 1, '2026-11-09')).toEqual([]);
   });
 
   it('el domingo se cierran a la vez los diarios del domingo y la semana', () => {
     const { data, ids } = setup(read, gym);
     let d = log(data, ids[0], '2026-11-08', 3);
     d = log(d, ids[1], '2026-11-08', 3);
-    expect(pointsBalance(evaluateRewards(d, '2026-11-09', T0))).toBe(2);
+    expect(metPeriods(d, 0, '2026-11-09').length + metPeriods(d, 1, '2026-11-09').length).toBe(2);
   });
 
   it('cambiar el objetivo no reescribe el pasado', () => {
@@ -157,24 +140,7 @@ describe('recompensas', () => {
     const habit = d.habits[0];
     expect(targetFor(habit, '2026-11-02')).toBe(30);
     expect(targetFor(habit, '2026-11-03')).toBe(10);
-    expect(evaluateRewards(d, '2026-11-04', T0).ledger.map((e) => e.period)).toEqual(['2026-11-03']);
-  });
-
-  it('el periodo en que se archiva ya no cuenta, los anteriores sí', () => {
-    const { data, ids } = setup(face);
-    const d = archiveHabit(data, ids[0], true, '2026-11-04T10:00:00.000Z');
-    expect(evaluateRewards(d, '2026-11-10', T0).ledger.map((e) => e.period)).toEqual(['2026-11-02', '2026-11-03']);
-  });
-
-  it('dos dispositivos que evalúan lo mismo producen un único asiento al sincronizar', () => {
-    const { data, ids } = setup(read);
-    const base = log(data, ids[0], '2026-11-02', 3);
-    const deviceA = evaluateRewards(base, '2026-11-03', '2026-11-03T07:00:00.000Z');
-    const deviceB = evaluateRewards(base, '2026-11-03', '2026-11-03T09:00:00.000Z');
-    const records = { ...noHabitsRecords(), ledger: deviceB.ledger };
-    const merged = mergeHabitsRemote(deviceA, records);
-    expect(merged.ledger).toHaveLength(1);
-    expect(pointsBalance(merged)).toBe(1);
+    expect(metPeriods(d, 0, '2026-11-04')).toEqual(['2026-11-03']);
   });
 
   it('registros simultáneos en dos dispositivos se suman', () => {
@@ -187,30 +153,28 @@ describe('recompensas', () => {
 });
 
 describe('hábitos de reducción', () => {
-  it('al cerrar el día dan recompensa si no se pasa del límite (9 o 10 de 10) y nada con 11, una sola vez', () => {
+  it('al cerrar el día cuentan si no se pasa del límite (9 o 10 de 10) y nada con 11', () => {
     const { data, ids } = setup(face);
     let d = log(data, ids[0], '2026-11-02', 9);
     d = log(d, ids[0], '2026-11-03', 10);
     d = log(d, ids[0], '2026-11-04', 11);
     for (let i = 5; i <= 12; i++) d = log(d, ids[0], `2026-11-${String(i).padStart(2, '0')}`, 2);
-    // Antes de cerrar el día no hay recompensa.
-    expect(evaluateRewards(log(data, ids[0], '2026-11-02', 3), '2026-11-02', T0).ledger).toHaveLength(0);
-    const once = evaluateRewards(d, '2026-11-13', T0);
-    expect(once.ledger.map((e) => e.period)).not.toContain('2026-11-04');
-    expect(once.ledger.every((e) => e.points === 0)).toBe(true);
-    expect(once.ledger).toHaveLength(10);
-    expect(evaluateRewards(once, '2026-11-13', T0).ledger).toHaveLength(10);
+    // Antes de cerrar el día no cuenta.
+    expect(metPeriods(log(data, ids[0], '2026-11-02', 3), 0, '2026-11-02')).toHaveLength(0);
+    const met = metPeriods(d, 0, '2026-11-13');
+    expect(met).not.toContain('2026-11-04');
+    expect(met).toHaveLength(10);
   });
 });
 
-describe('rachas en las recompensas', () => {
-  it('cada recompensa guarda la racha alcanzada, y romperla vuelve a 1', () => {
+describe('racha tras un fallo', () => {
+  it('romper la racha la deja en 1 al volver a cumplir, y se conserva la mejor', () => {
     const { data, ids } = setup(read);
     let d = data;
     // Falla dos días seguidos (5 y 6): el día libre ganado salva el primero, pero el segundo rompe la racha.
     for (const day of ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-07']) d = log(d, ids[0], day, 3);
-    d = evaluateRewards(d, '2026-11-09', T0);
-    expect(d.ledger.map((e) => e.details?.streak)).toEqual([1, 2, 3, 1]);
+    const results = history(d.habits[0], amountsOf(d), TZ, '2026-11-08');
+    expect(streaks(results, 'build', true)).toMatchObject({ current: 1, best: 3 });
   });
 });
 
@@ -220,19 +184,14 @@ describe('escudo de racha', () => {
   const dayN = (n: number) => days(n, 1)[0];
   const N = SHIELD_EVERY;
 
-  it(`${SHIELD_EVERY} días cumplidos dan un día libre que salva un día fallado (sin recompensa ese día)`, () => {
+  it(`${SHIELD_EVERY} días cumplidos dan un día libre que salva un día fallado`, () => {
     const { data, ids } = setup(read);
     let d = data;
     // Cumple N días desde el 2 de noviembre, falla el siguiente y vuelve a cumplir N − 1 (aún sin otro día libre).
     for (const day of [...days(2, N), ...days(N + 3, N - 1)]) d = log(d, ids[0], day, 3);
     const today = dayN(N + 3 + N - 1);
-    d = evaluateRewards(d, today, T0);
-    const byDay = new Map(d.ledger.map((e) => [e.period, e]));
-    expect(byDay.has(dayN(N + 2))).toBe(false);
-    // La racha sigue: el día después del fallo es el (N+1).º cumplido.
-    expect(byDay.get(dayN(N + 3))?.details).toEqual({ streak: N + 1 });
     const results = history(d.habits[0], amountsOf(d), TZ, today);
-    expect(results.find((r) => r.key === dayN(N + 2))?.shielded).toBe(true);
+    expect(results.find((r) => r.key === dayN(N + 2))).toMatchObject({ met: false, shielded: true });
     // El día salvado no cuenta para el siguiente día libre: solo los cumplidos después.
     expect(streaks(results, 'build', true)).toMatchObject({ current: N + N - 1, shield: false, charge: N - 1 });
   });
@@ -249,12 +208,15 @@ describe('escudo de racha', () => {
     const { data, ids } = setup(read);
     let d = data;
     for (const day of [...days(2, N - 1), ...days(N + 2, 2)]) d = log(d, ids[0], day, 3); // falla 1 día antes del escudo
-    d = evaluateRewards(d, dayN(N + 5), T0);
-    expect(d.ledger.find((e) => e.period === dayN(N + 2))?.details).toEqual({ streak: 1 });
+    let results = history(d.habits[0], amountsOf(d), TZ, dayN(N + 4));
+    expect(results.find((r) => r.key === dayN(N + 1))?.shielded).toBe(false);
+    expect(streaks(results, 'build', true).current).toBe(2);
     let e = data;
     for (const day of [...days(2, N), ...days(N + 4, 2)]) e = log(e, ids[0], day, 3); // falla 2 días seguidos
-    e = evaluateRewards(e, dayN(N + 7), T0);
-    expect(e.ledger.find((x) => x.period === dayN(N + 4))?.details).toEqual({ streak: 1 });
+    results = history(e.habits[0], amountsOf(e), TZ, dayN(N + 6));
+    expect(results.find((r) => r.key === dayN(N + 2))?.shielded).toBe(true);
+    expect(results.find((r) => r.key === dayN(N + 3))?.shielded).toBe(false);
+    expect(streaks(results, 'build', true)).toMatchObject({ current: 2, best: N });
   });
 });
 
@@ -280,7 +242,7 @@ describe('rachas', () => {
 describe('datos y sincronización', () => {
   it('valida y conserva el documento', () => {
     const { data, ids } = setup(read);
-    const d = evaluateRewards(log(data, ids[0], '2026-11-02', 3), '2026-11-03', T0);
+    const d = log(data, ids[0], '2026-11-02', 3);
     expect(parseHabitsData(JSON.parse(JSON.stringify(d)), T0)).toEqual(d);
     expect(() => parseHabitsData({ schemaVersion: 99 }, T0)).toThrow();
   });

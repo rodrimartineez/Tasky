@@ -1,7 +1,7 @@
 import type { LocalDate } from '../../core/model';
 import { emptyHabitsData } from './data';
 import { setBeast } from './beast';
-import { createHabit, ensureProfile, evaluateRewards, logHabit, type HabitInput } from './habits';
+import { createHabit, ensureProfile, logHabit, type HabitInput } from './habits';
 import type { HabitsData } from './model';
 import { addDays, deviceTimeZone } from './periods';
 
@@ -59,5 +59,5 @@ export function demoHabitsData(today: LocalDate, days = 40): HabitsData {
     const at = `${day}T22:00:00.000Z`;
     data = { ...data, ledger: [...data.ledger, { id: `steps:${day}:${steps}`, kind: 'steps', points: steps, gold: 0, habitId: null, period: day, details: null, createdAt: at, updatedAt: at, deletedAt: null }] };
   }
-  return evaluateRewards(data, today, `${today}T10:00:00.000Z`);
+  return data;
 }

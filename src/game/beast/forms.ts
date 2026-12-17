@@ -1,4 +1,5 @@
-import { ellipse, PixelCanvas, tube, type Ramp } from './pixel';
+import { ellipse, furry, heart, PixelCanvas, tri, tube, type Ramp } from './pixel';
+import { BEASTS, ELEMENT_AURAS, runOf } from './beasts';
 
 /**
  * Formas de la bestia. Cada una dibuja un fotograma en el instante `t` (segundos) sobre un PixelCanvas.
@@ -15,6 +16,10 @@ export interface FormState {
   aura?: number;
   /** Color del huevo (qué bestia saldrá). */
   egg?: EggColor;
+  /** Sin partículas sueltas alrededor (burbujas, chispas, hojas, ráfagas): para el sprite de las partidas. */
+  still?: boolean;
+  /** Fase de la carrera (0–1) en los fotogramas de movimiento de las partidas; sin ella, en reposo. */
+  run?: number;
 }
 
 export type Form = (pc: PixelCanvas, t: number, s: FormState) => void;
@@ -25,27 +30,31 @@ const beat = (t: number) => {
   return Math.max(0, 1 - Math.abs(p - 0.1) * 14) + 0.6 * Math.max(0, 1 - Math.abs(p - 0.32) * 14);
 };
 
-/** Cáscara y manchas de cada huevo: fuego, agua, electricidad, blanco y negro. */
+/** Cáscara y marcas de cada huevo: una por bestia (fuego, agua, electricidad, piedra, planta y viento). */
 export const EGG_COLORS = {
   fire: {
-    shell: ['#3e2420', '#7a4a3a', '#b88268', '#e2bd98', '#f6e3c8', '#fff7ea'],
-    spot: ['#5a1e0e', '#9c3a18', '#d65e24', '#f58a3e'],
+    shell: ['#3a1410', '#6e2a1c', '#a8482a', '#d8784a', '#f2b07a', '#ffe0b8'],
+    spot: ['#4a0a04', '#8c1a08', '#d23a10', '#ff7a1e', '#ffc04a'],
   },
   water: {
-    shell: ['#1a2a40', '#36557a', '#6a92b8', '#a6c8e2', '#d8ecf6', '#f4fbff'],
-    spot: ['#0a2a5a', '#1450a0', '#2a84d8', '#5cb8f4'],
+    shell: ['#10243e', '#244c78', '#4a80b4', '#86b8de', '#c4e2f6', '#f0faff'],
+    spot: ['#06204a', '#0e4690', '#1e78d0', '#56b0f2', '#a8e0ff'],
   },
   electric: {
-    shell: ['#3a3016', '#7a6630', '#b89e58', '#e2cc8c', '#f6eac0', '#fffbe8'],
-    spot: ['#5a3e02', '#a87806', '#f0b818', '#ffe45a'],
+    shell: ['#2e2614', '#5e5028', '#948040', '#c8b46a', '#eedc9e', '#fff8dc'],
+    spot: ['#4a3200', '#9a6c00', '#e8a800', '#ffe03a', '#fffbb0'],
   },
-  light: {
-    shell: ['#4a4a58', '#8a8a9c', '#bcbccc', '#e0e0ea', '#f4f4fa', '#ffffff'],
-    spot: ['#8a7a5a', '#b8a882', '#ddd0aa', '#f4ecd0'],
+  stone: {
+    shell: ['#22180f', '#46321f', '#6e5236', '#987652', '#c0a07a', '#e2cca8'],
+    spot: ['#1a120a', '#3a2a1a', '#5e4630', '#82684a'],
   },
-  shadow: {
-    shell: ['#0c0a12', '#1e1a28', '#34304a', '#4e4868', '#6c6688', '#8e88aa'],
-    spot: ['#1a0a2a', '#3a1458', '#6a2aa0', '#a05ae0'],
+  plant: {
+    shell: ['#1c2a14', '#3a5426', '#628040', '#92b064', '#c4da98', '#eef6d0'],
+    spot: ['#0c2a0a', '#1a5214', '#2e8424', '#5cb840', '#a8e070'],
+  },
+  wind: {
+    shell: ['#5a6474', '#8a96a8', '#b6c2d2', '#dae4ee', '#f0f6fb', '#ffffff'],
+    spot: ['#3c5a70', '#5e8aa4', '#8cbcd4', '#c2e6f2'],
   },
 } satisfies Record<string, { shell: Ramp; spot: Ramp }>;
 export type EggColor = keyof typeof EGG_COLORS;
@@ -112,6 +121,146 @@ const CRACKS: { from: number; pts: Pt[] }[] = (() => {
   return list;
 })();
 
+interface Marker {
+  shape: (pts: Pt[], ramp: Ramp, r?: number) => void;
+  blob: (dx: number, dy: number, a: number, b: number, r: number, ramp?: Ramp) => void;
+  stroke: (pts: Pt[], hex: string) => void;
+  dot: (dx: number, dy: number, hex: string, w?: number, h?: number) => void;
+  spot: Ramp;
+  t: number;
+}
+
+/** Llama en punta hacia arriba con base redonda, centrada en (x, y). */
+const flame = (x: number, y: number, w: number, h: number, lean: number): Pt[] =>
+  Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    const up = Math.sin(a) < 0;
+    const k = up ? Math.pow(-Math.sin(a), 1.6) : 0;
+    return [x + Math.cos(a) * w * (1 - k * 0.85) + lean * k * h, y + Math.sin(a) * (up ? h : w * 0.8)] as Pt;
+  });
+/** Onda horizontal de `x0` a `x1` a la altura `y`. */
+const wave = (x0: number, x1: number, y: number, amp: number, ph: number): Pt[] =>
+  Array.from({ length: Math.ceil((x1 - x0) / 1.5) + 1 }, (_, i) => [x0 + i * 1.5, y + Math.sin((x0 + i * 1.5) * 0.45 + ph) * amp] as Pt);
+/** Espiral de viento. */
+const swirl = (x: number, y: number, r: number, turns: number, dir: number): Pt[] =>
+  Array.from({ length: 30 }, (_, i) => {
+    const u = i / 29;
+    const a = dir * u * turns * Math.PI * 2;
+    return [x + Math.cos(a) * r * (1 - u * 0.8), y + Math.sin(a) * r * 0.7 * (1 - u * 0.8)] as Pt;
+  });
+
+const MARKS: Record<EggColor, (m: Marker) => void> = {
+  // Fuego: lenguas de llama que suben desde la base y ascuas que laten.
+  fire: ({ shape, dot, spot, t }) => {
+    shape(flame(-7, 13, 6, 15, 0.25), spot, 6);
+    shape(flame(6, 15, 5, 12, -0.2), spot, 5);
+    shape(flame(-1, 17, 4, 8, 0.1), spot.slice(2), 4);
+    shape(flame(10, -6, 2.6, 6, -0.1), spot, 3);
+    shape(flame(-11, -4, 2.2, 5, 0.2), spot, 3);
+    const glow = 0.5 + 0.5 * Math.sin(t * 3);
+    for (const [x, y, ph] of [[-4, -12, 0], [5, -15, 2], [1, -3, 4], [-13, 8, 1]] as const)
+      dot(x, y, Math.sin(t * 3 + ph) > 0 ? '#ffd26a' : '#ff8a2a', glow > 0.5 ? 1.5 : 1, 1);
+  },
+  // Agua: olas que cruzan la cáscara y burbujas que suben.
+  water: ({ stroke, blob, dot, spot, t }) => {
+    for (const [y, amp, ph, hex] of [[4, 1.6, 0, spot[1]], [9, 1.8, 1.5, spot[2]], [14, 1.4, 3, spot[1]], [-2, 1.2, 4.2, spot[3]]] as const) {
+      stroke(wave(-17, 17, y, amp, ph + t * 0.8), hex);
+      stroke(wave(-17, 17, y + 1, amp, ph + t * 0.8), spot[0]);
+    }
+    blob(-3, 17, 9, 3.6, 0, spot);
+    for (const [x, y0, r] of [[-9, -6, 1.6], [7, -10, 2.2], [1, -16, 1.2]] as const) {
+      const y = y0 - ((t * 2 + x) % 4);
+      dot(x - r, y, spot[3], r * 2, 0.6);
+      dot(x - r, y + r * 1.6, spot[3], r * 2, 0.6);
+      dot(x - r, y, spot[3], 0.6, r * 1.6);
+      dot(x + r - 0.6, y, spot[3], 0.6, r * 1.6);
+      dot(x - r + 0.8, y + 0.6, '#ffffff');
+    }
+  },
+  // Electricidad: un rayo que cruza el huevo y parpadea, con chispas a su alrededor.
+  electric: ({ shape, dot, spot, t }) => {
+    const flick = Math.sin(t * 13) > 0.7 || Math.sin(t * 2.3) > 0.95;
+    const bolt = flick ? [spot[2], spot[3], spot[4], '#ffffff'] : spot;
+    shape([[-6, -19], [5, -19], [0, -6], [8, -6], [-6, 16], [-2, 2], [-9, 2]], bolt, 8);
+    shape([[10, 4], [15, 4], [12, 10], [15, 10], [8, 18], [10, 12], [7, 12]], spot, 4);
+    shape([[-14, -8], [-10, -8], [-12, -3], [-9, -3], [-15, 4], [-13, -1], [-16, -1]], spot, 3);
+    for (const [x, y, ph] of [[9, -11, 0], [-11, 10, 1.7], [12, -2, 3.1], [-3, 12, 4.4]] as const)
+      if (Math.sin(t * 9 + ph * 3) > 0.3) {
+        dot(x, y - 1, '#fff7a0');
+        dot(x - 1, y, '#fff7a0', 3, 1);
+      }
+  },
+  // Piedra: placas de roca encajadas como un mosaico y un cristal que brilla.
+  stone: ({ shape, stroke, dot, spot, t }) => {
+    const plates: Pt[][] = [
+      [[-15, 2], [-8, -2], [-4, 6], [-10, 12], [-16, 9]],
+      [[-3, 7], [5, 4], [9, 12], [2, 19], [-6, 16]],
+      [[6, -6], [14, -9], [16, 0], [10, 3]],
+      [[-10, -12], [-3, -16], [1, -9], [-6, -6]],
+      [[10, 8], [16, 6], [15, 14], [11, 16]],
+    ];
+    plates.forEach((p, i) => shape(p, i % 2 ? spot : spot.slice(1), 5));
+    stroke([[-17, -1], [-12, -5], [-9, -3], [-5, -10], [0, -12]], spot[0]);
+    stroke([[17, 3], [12, 5], [8, 1]], spot[0]);
+    const g = 0.5 + 0.5 * Math.sin(t * 1.6);
+    shape([[2, -2], [5, -7], [8, -2], [5, 3]], ['#3a1a6a', '#7040c0', '#a878f0', g > 0.6 ? '#f0e0ff' : '#d0b0ff'], 3);
+    shape([[-1, 0], [1, -4], [3, 0], [1, 3]], ['#1a4a6a', '#3a8ac0', '#80d0f0'], 2);
+    if (g > 0.85) dot(5, -6, '#ffffff');
+  },
+  // Planta: hojas que abrazan la base, una enredadera que trepa y una flor.
+  plant: ({ shape, stroke, blob, dot, spot, t }) => {
+    const leaf = (x: number, y: number, len: number, ang: number, w: number): Pt[] => {
+      const ex = x + Math.cos(ang) * len;
+      const ey = y + Math.sin(ang) * len;
+      const nx = -Math.sin(ang) * w;
+      const ny = Math.cos(ang) * w;
+      return Array.from({ length: 12 }, (_, i) => {
+        const u = i < 6 ? i / 5 : (11 - i) / 5;
+        const side = i < 6 ? 1 : -1;
+        const bulge = Math.sin(u * Math.PI) * side;
+        return [x + (ex - x) * u + nx * bulge, y + (ey - y) * u + ny * bulge] as Pt;
+      });
+    };
+    const sway = Math.sin(t * 1.2) * 0.08;
+    shape(leaf(-2, 21, 15, -2.2 + sway, 4), spot, 6);
+    shape(leaf(2, 21, 14, -0.9 - sway, 3.6), spot.slice(1), 6);
+    shape(leaf(0, 21, 10, -1.6, 3), spot, 4);
+    const vine: Pt[] = Array.from({ length: 24 }, (_, i) => [Math.sin(i * 0.55) * 6 - 2, 10 - i * 1.25] as Pt);
+    stroke(vine, spot[1]);
+    stroke(vine.map(([x, y]) => [x + 0.8, y] as Pt), spot[2]);
+    shape(leaf(-6, -2, 5, -2.6, 1.6), spot.slice(1), 3);
+    shape(leaf(3, -8, 5, -0.4, 1.6), spot.slice(1), 3);
+    for (let i = 0; i < 5; i++) blob(9 + Math.cos((i / 5) * 6.28 + t * 0.3) * 2.2, -11 + Math.sin((i / 5) * 6.28 + t * 0.3) * 2.2, 1.6, 1.6, 0, ['#a0306a', '#e05a9a', '#ffa0c8']);
+    dot(8.5, -11.5, '#ffe060', 1.5, 1.5);
+  },
+  // Viento: remolinos que giran despacio y plumas que se mecen.
+  wind: ({ stroke, shape, spot, t }) => {
+    const r = t * 0.4;
+    for (const [x, y, rr, dir] of [[-5, 4, 9, 1], [8, -8, 6, -1], [6, 13, 5, 1]] as const) {
+      const pts = swirl(x, y, rr, 1.4, dir).map(([px, py]) => {
+        const dx = px - x;
+        const dy = py - y;
+        return [x + dx * Math.cos(r * dir) - dy * Math.sin(r * dir), y + dx * Math.sin(r * dir) + dy * Math.cos(r * dir)] as Pt;
+      });
+      stroke(pts, spot[1]);
+      stroke(pts.map(([px, py]) => [px, py + 0.8] as Pt), spot[2]);
+    }
+    const sway = Math.sin(t * 1.5) * 1.2;
+    const feather = (x: number, y: number, s: number): Pt[] => [
+      [x, y - 6 * s],
+      [x + 2 * s + sway * 0.3, y - 2 * s],
+      [x + 1.6 * s, y + 3 * s],
+      [x, y + 6 * s],
+      [x - 1.6 * s, y + 3 * s],
+      [x - 2 * s + sway * 0.3, y - 2 * s],
+    ];
+    shape(feather(-12, -9, 0.9), spot.slice(1), 3);
+    shape(feather(13, 4, 0.7), spot.slice(1), 2);
+    stroke(wave(-16, -4, -16, 0.8, t * 2), spot[2]);
+    stroke(wave(2, 15, 19, 0.8, t * 2 + 1), spot[2]);
+  },
+};
+
 export const egg: Form = (pc, t, s) => {
   const { shell: SHELL, spot: SPOT } = EGG_COLORS[s.egg ?? 'fire'];
   const p = s.progress ?? 0;
@@ -162,20 +311,19 @@ export const egg: Form = (pc, t, s) => {
   pc.part(shellPart(true), SHELL, { cx, cy, r: 21 });
   if (open > 0) pc.part(shellPart(false), SHELL, { cx, cy: cy - lid, r: 21 });
 
-  // Manchas de zorro: naranja rojizo, de mayor a menor, con la punta más oscura como las orejas.
-  const spots: [number, number, number, number, number][] = [
-    [-8, -9, 5, 3.6, 0.4],
-    [7, -3, 3.4, 2.6, -0.3],
-    [-4, 8, 5.5, 3.4, 0.2],
-    [9, 11, 2.8, 2.2, 0],
-    [1, -17, 2.6, 1.8, 0.1],
-    [-12, 2, 2, 1.6, 0],
-  ];
-  for (const [dx, dy, a, bb, r] of spots) {
-    const up = open > 0 && dy < ringY(dx) ? lid : 0;
-    const [x, y] = rot([dx, dy - up]);
-    pc.part(ellipse(x, y, a, bb, wob + r), SPOT, { cx: x, cy: y, r: a, noInnerLine: true });
-  }
+  // Marcas de cada bestia, en coordenadas del huevo (se giran con él y suben con la tapa al abrirse).
+  const at = (dx: number, dy: number) => rot([dx, dy - (open > 0 && dy < ringY(dx) ? lid : 0)]);
+  const shape = (pts: Pt[], ramp: Ramp, r = 4) => {
+    const q = pts.map(([x, y]) => at(x, y));
+    const [mx, my] = q.reduce((a, v) => [a[0] + v[0] / q.length, a[1] + v[1] / q.length], [0, 0]);
+    pc.part((c) => (c.moveTo(...q[0]), q.slice(1).forEach((v) => c.lineTo(...v)), c.closePath()), ramp, { cx: mx, cy: my, r, noInnerLine: true });
+  };
+  const blob = (dx: number, dy: number, a: number, b: number, r: number, ramp: Ramp = SPOT) => {
+    const [x, y] = at(dx, dy);
+    pc.part(ellipse(x, y, a, b, wob + r), ramp, { cx: x, cy: y, r: a, noInnerLine: true });
+  };
+  const stroke = (pts: Pt[], hex: string) => pc.line(pts.map(([x, y]) => at(x, y)), hex);
+  MARKS[s.egg ?? 'fire']({ shape, blob, stroke, dot: (dx, dy, hex, w = 1, h = 1) => pc.dot(...at(dx, dy), hex, w, h), spot: SPOT, t });
   // Grietas que crecen con el progreso; cerca de abrirse, brillan por los bordes.
   // Solo se pintan los puntos que caen dentro de la cáscara (las grietas nunca sobresalen).
   const inside = ([x, y]: Pt) => (x / (rx - 1.5)) ** 2 + (y / (ry - 1.5)) ** 2 < 1;
@@ -221,32 +369,6 @@ const EAR_IN: Ramp = ['#3b1618', '#6b2c2a', '#93473c'];
 const EYE: Ramp = ['#140b10'];
 const IRIS: Ramp = ['#3a1606', '#7a3410', '#c0661c', '#f2a23a'];
 
-const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => (c: CanvasRenderingContext2D) => {
-  c.moveTo(ax, ay);
-  c.quadraticCurveTo((ax + bx) / 2 - 1.5, (ay + by) / 2, bx, by);
-  c.quadraticCurveTo((bx + cx) / 2 + 1.5, (by + cy) / 2, cx, cy);
-  c.closePath();
-};
-
-/** Elipse con el borde de pelo: mechones en punta entre los ángulos a0 y a1 (radianes; 0 = derecha, π/2 = abajo). */
-const furry =
-  (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number, len: number) =>
-  (c: CanvasRenderingContext2D) => {
-    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    for (let i = 0; i < n; i++) {
-      const a = a0 + ((a1 - a0) * (i + 0.5)) / n;
-      const w = (a1 - a0) / n / 2;
-      const at = (ang: number, k: number) => [cx + Math.cos(ang) * rx * k, cy + Math.sin(ang) * ry * k] as const;
-      const [x0, y0] = at(a - w, 0.92);
-      const [xt, yt] = at(a + w * 0.4, 1 + len / Math.max(rx, ry));
-      const [x1, y1] = at(a + w, 0.92);
-      c.moveTo(x0, y0);
-      c.lineTo(xt, yt);
-      c.lineTo(x1, y1);
-      c.closePath();
-    }
-  };
-
 /** Cola tupida: gruesa en el centro y acabada en punta. Recorre una curva cuadrática entre u0 y u1 */
 const bushyTail =
   (x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, u0 = 0, u1 = 1) =>
@@ -262,7 +384,7 @@ const bushyTail =
   };
 
 /** Cría: zorrito sentado de frente. Respira, parpadea, mueve las orejas y la cola y a veces da un saltito. */
-export const cria: Form = (pc, t, s) => {
+const foxCria: Form = (pc, t, s) => {
   // Al tocarlo: salto alto, ojos felices, cola a toda velocidad y corazones.
   const pk = s.poke ?? Infinity;
   const happy = pk < 1.3;
@@ -271,14 +393,15 @@ export const cria: Form = (pc, t, s) => {
   const hopH = happy ? 9 : 5;
   const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
   const land = hp > 0.45 && hp < 0.6 ? 1 - (hp - 0.45) / 0.15 : 0;
-  const lift = -hop * hopH + land * 1.4;
-  const blink = !happy && (t % 3.9 < 0.12 || (t + 1.3) % 9 < 0.1);
+  const run = runOf(s);
+  const lift = run ? run.lift : -hop * hopH + land * 1.4;
+  const blink = !happy && !run && (t % 3.9 < 0.12 || (t + 1.3) % 9 < 0.1);
   const twitch = (t % 6.3 < 0.18 || (t + 2) % 11 < 0.12 ? 1 : 0) * 3;
-  const sway = happy ? Math.sin(pk * 22) * 1.6 : Math.sin(t * 1.9) + (t % 13 < 1.2 ? Math.sin(t * 14) * 0.8 : 0);
-  // Mira a un lado y a otro de vez en cuando e inclina la cabeza con curiosidad.
+  const sway = run ? run.c * 3 : happy ? Math.sin(pk * 22) * 1.6 : Math.sin(t * 1.9) + (t % 13 < 1.2 ? Math.sin(t * 14) * 0.8 : 0);
+  // Mira a un lado y a otro de vez en cuando e inclina la cabeza con curiosidad (corriendo, hacia donde va).
   const lookPhase = t % 9;
-  const look = lookPhase > 4 && lookPhase < 5.2 ? -1.2 : lookPhase > 5.2 && lookPhase < 6.4 ? 1.2 : 0;
-  const tilt = Math.sin(t * 0.7) * 1.2 + look * 1.5;
+  const look = run ? -1.2 : lookPhase > 4 && lookPhase < 5.2 ? -1.2 : lookPhase > 5.2 && lookPhase < 6.4 ? 1.2 : 0;
+  const tilt = run ? -3 : Math.sin(t * 0.7) * 1.2 + look * 1.5;
 
   // cola (detrás): sale de la cadera derecha, se enrosca hacia arriba y acaba en punta blanca
   const tail = [55, 82 + lift, 86, 84 + lift, 80 + sway * 3, 46 + lift * 0.6] as const;
@@ -298,10 +421,11 @@ export const cria: Form = (pc, t, s) => {
 
   // patas delanteras: rectas, con calcetín oscuro y dedos
   for (const lx of [43, 53]) {
-    pc.part(tube(lx, by + 1, lx, by + 8, lx, 84 + lift * 0.9, 4, 3), FOX, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
-    pc.part(tube(lx, 79 + lift * 0.9, lx, 82 + lift * 0.9, lx, 84.5 + lift * 0.9, 3.2, 3.3), SOCK, { cx: lx, cy: 81, r: 4 });
-    pc.dot(lx - 1, 85 + lift * 0.9, SOCK[0]);
-    pc.dot(lx + 1, 85 + lift * 0.9, SOCK[0]);
+    const ly = lift * 0.9 + (run ? run.foot(lx < 48 ? -1 : 1) : 0);
+    pc.part(tube(lx, by + 1, lx, by + 8, lx, 84 + ly, 4, 3), FOX, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
+    pc.part(tube(lx, 79 + ly, lx, 82 + ly, lx, 84.5 + ly, 3.2, 3.3), SOCK, { cx: lx, cy: 81, r: 4 });
+    pc.dot(lx - 1, 85 + ly, SOCK[0]);
+    pc.dot(lx + 1, 85 + ly, SOCK[0]);
   }
 
   // cabeza
@@ -374,12 +498,6 @@ export const cria: Form = (pc, t, s) => {
   }
 };
 
-/** Corazón de 5×4 píxeles de diseño. */
-const heart = (pc: PixelCanvas, x: number, y: number) => {
-  for (const [dx, dy, w] of [[0, 0, 2], [3, 0, 2], [-0.5, 1, 6], [0.5, 2, 4], [1.5, 3, 2]] as const) pc.dot(x + dx, y + dy, '#ff5e7e', w, 1);
-  pc.dot(x + 0.5, y + 0.5, '#ffc2cf');
-};
-
 // ─── Rama Fuego: cría → Ascuín (7 días) → Dracoígneo (30 días). Después, la racha solo hace crecer el aura. ───
 // Siempre un zorro con una sola cola: el fuego nace de su cuerpo (orejas, cola, collar), no se le pega encima.
 
@@ -404,10 +522,10 @@ const blend = (a: Ramp, b: Ramp, u: number): Ramp =>
  * Aura de la forma final: una gran llama detrás del zorro que aparece con la racha y cambia de color
  * (rojo → azul → morado → blanco). Sus propias llamas (orejas y cola) toman el mismo color.
  */
-export const AURA_LEVELS = ['Sin aura', 'Fuego rojo', 'Fuego azul', 'Fuego morado', 'Fuego blanco'] as const;
+const AURA_LEVELS = ['Sin aura', 'Fuego rojo', 'Fuego azul', 'Fuego morado', 'Fuego blanco'] as const;
 const AURA_FIRE = [FIRE, FIRE, BLUE_FIRE, PURPLE_FIRE, WHITE_FIRE];
 /** Color del resplandor de fondo por nivel de aura (lo pinta la pantalla, no el sprite). */
-export const AURA_GLOW = ['', '255,110,40', '80,160,255', '170,90,255', '235,235,255'] as const;
+const AURA_GLOW = ['', '255,110,40', '80,160,255', '170,90,255', '235,235,255'] as const;
 
 /**
  * Llama de una pieza con varias puntas que se mueven por separado, como un fuego de verdad. Sale de (x, y) hacia
@@ -500,24 +618,29 @@ const fireFox =
     const hp = happy ? pk : (t % 8) + 1;
     const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
     const land = hp > 0.45 && hp < 0.6 ? 1 - (hp - 0.45) / 0.15 : 0;
-    const lift = -hop * (happy ? 7 : 3) + land;
-    const blink = !happy && (t % 4.3 < 0.12 || (t + 1.7) % 10 < 0.1);
+    const run = runOf(s);
+    const lift = run ? run.lift : -hop * (happy ? 7 : 3) + land;
+    const blink = !happy && !run && (t % 4.3 < 0.12 || (t + 1.7) % 10 < 0.1);
     const twitch = (t % 6.7 < 0.16 ? 1 : 0) * 2.5;
-    const sway = Math.sin(t * 1.5) * (happy ? 2 : 1);
+    const sway = run ? run.c * 3 : Math.sin(t * 1.5) * (happy ? 2 : 1);
     const lookPhase = t % 10;
-    const look = lookPhase > 5 && lookPhase < 6.3 ? -1 : lookPhase > 6.3 && lookPhase < 7.6 ? 1 : 0;
+    const look = run ? -1.5 : lookPhase > 5 && lookPhase < 6.3 ? -1 : lookPhase > 6.3 && lookPhase < 7.6 ? 1 : 0;
     const rise = st.proud ? 3 : 0;
     const by = 70 - rise + lift + breath * 0.4;
     const hx = 48 + look * 1.2 + Math.sin(t * 0.6) * 0.6;
     const hy = 45 - rise * 1.3 + lift + breath * 0.6;
     const fireRamp = AURA_FIRE[aura];
 
-    // aura: una gran llama detrás del zorro, del color de su nivel
+    // aura: llamaradas detrás del zorro, como una hoguera que sube; cada lengua crece y se encoge a su ritmo, más
+    // altas en el centro, y se inclinan un poco hacia fuera. Del color de su nivel.
     if (aura > 0) {
-      // tres lenguas que nacen detrás del cuerpo (su base queda tapada por el zorro) y se funden en una silueta
-      fire(41, 62, 16, 44, -0.36, 2.1, fireRamp, 0.6);
-      fire(55, 62, 16, 46, 0.36, 4.3, fireRamp, 0.6);
-      fire(48, 60, 20, 56, 0, 0.7, fireRamp, 0.6);
+      const n = 7 + (aura > 2 ? 2 : 0);
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1) - 0.5;
+        const lick = Math.max(0, Math.sin(t * (4.2 + (i % 3) * 0.9) + i * 1.9));
+        const h = (50 + aura * 4) * (1 - Math.abs(u) * 0.85) + lick * 12 + Math.sin(t * 9 + i) * 1.5;
+        fire(48 + u * 40, 72 - (1 - Math.abs(u) * 2) * 6, 9 + (1 - Math.abs(u)) * 3, h, u * 0.7 + Math.sin(t * 2 + i) * 0.08, i * 0.7, fireRamp, 0.6);
+      }
     }
 
     // cola: una sola; de pie, más alta y enroscada hacia arriba. Acaba en fuego.
@@ -542,9 +665,10 @@ const fireFox =
       noInnerLine: true,
     });
     for (const lx of [43, 53]) {
-      pc.part(S(tube(lx, by, lx, by + 8, lx, 84 + lift * 0.9, 4, 3.2)), st.fur, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
-      pc.part(S(tube(lx, 78 + lift * 0.9, lx, 82 + lift * 0.9, lx, 84.5 + lift * 0.9, 3.3, 3.5)), SOCK, { cx: lx, cy: 80, r: 4 });
-      for (const cx of [lx - 1.8, lx, lx + 1.8]) dot(cx, 84.4 + lift * 0.9, '#e8dccf', 0.7, 0.7);
+      const ly = lift * 0.9 + (run ? run.foot(lx < 48 ? -1 : 1) : 0);
+      pc.part(S(tube(lx, by, lx, by + 8, lx, 84 + ly, 4, 3.2)), st.fur, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
+      pc.part(S(tube(lx, 78 + ly, lx, 82 + ly, lx, 84.5 + ly, 3.3, 3.5)), SOCK, { cx: lx, cy: 80, r: 4 });
+      for (const cx of [lx - 1.8, lx, lx + 1.8]) dot(cx, 84.4 + ly, '#e8dccf', 0.7, 0.7);
     }
 
     // collar de pelo largo
@@ -647,8 +771,18 @@ const fireFox =
     }
   };
 
-export const joven = fireFox(STAGES.joven);
-export const adulto = fireFox(STAGES.adulto);
+const byEgg =
+  (fox: Form, g: number): Form =>
+  (pc, t, s) =>
+    (s.egg && s.egg !== 'fire' ? BEASTS[s.egg][g] : fox)(pc, t, s);
+/** Cada etapa, según el huevo (el zorro es la bestia de fuego). */
+export const cria = byEgg(foxCria, 0);
+export const joven = byEgg(fireFox(STAGES.joven), 1);
+export const adulto = byEgg(fireFox(STAGES.adulto), 2);
+
+/** Nombres de los niveles de aura (0 = sin aura) y color del resplandor de fondo, según la bestia. */
+export const auraStyleOf = (egg: EggColor = 'fire'): { names: readonly string[]; glow: readonly string[] } =>
+  egg === 'fire' ? { names: AURA_LEVELS, glow: AURA_GLOW } : { names: ['Sin aura', ...ELEMENT_AURAS[egg].names], glow: ['', ...ELEMENT_AURAS[egg].glow] };
 
 export const FORMS = { egg, cria, joven, adulto } as const;
 export type FormId = keyof typeof FORMS;

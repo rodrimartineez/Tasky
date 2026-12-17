@@ -2,7 +2,7 @@ import { CYCLE_BOSS_BY_ID, REAPER } from '../content/bosses';
 import { ENEMY_BY_ID } from '../content/enemies';
 import { BOSS_VARIANTS } from '../content/variety';
 import { damageEnemy, emit, hurtPlayer, maxEnemies, near, queryNear, rand, relocateOffScreen, ringPoint, spawnEnemy } from './core';
-import type { BossPattern, Enemy, EnemyDef, Hazard, World } from './types';
+import type { BossPattern, Enemy, EnemyDef, Hazard, HazardLook, Projectile, World } from './types';
 import { enemyShot } from './weapons';
 
 /**
@@ -53,6 +53,27 @@ export const EGG: EnemyDef = {
 /** Segundos hasta que eclosiona un huevo y esbirros que salen. */
 export const EGG_HATCH = { after: 4, minions: 4 };
 
+/** Renacer del fénix: umbral de vida, segundos del huevo, vida del huevo y vida con la que renace (fracciones de la suya). */
+export const REBIRTH = { at: 0.3, time: 6, eggHp: 0.05, heal: 0.6 };
+/** Huevo ardiente del fénix (`ref` = uid del fénix): se dibuja con el sprite del huevo, teñido de fuego. */
+export const PHOENIX_EGG: EnemyDef = { ...EGG, id: 'phoenix_egg', name: 'Huevo ardiente', xp: 10 };
+/** Suelo de lava: alcance de la corona (más que la pantalla) y color del círculo seguro (el render lo pinta así). */
+const LAVA_REACH = 420;
+const SAFE_COLOR = 0x8aff8a;
+
+/** El huevo del fénix eclosiona sin romperse: el fénix renace en él con vida. */
+export function hatchPhoenix(w: World, egg: Enemy) {
+  const boss = w.enemies.find((x) => x.uid === egg.ref && !x.dead);
+  if (!boss) return;
+  boss.hidden = false;
+  boss.x = egg.x;
+  boss.y = egg.y;
+  boss.hp = Math.max(boss.hp, boss.maxHp * REBIRTH.heal);
+  emit(w, { type: 'ring', x: egg.x, y: egg.y, radius: 70, color: boss.def.color ?? 0xff9a3c });
+  emit(w, { type: 'flash', color: boss.def.color ?? 0xff9a3c, power: 0.5 });
+  emit(w, { type: 'shake', power: 6 });
+}
+
 /** Copias del jefe (sombras y cabezas): disparan ráfagas y caen pronto. */
 const copyOf = (e: Enemy, id: 'clone' | 'head'): EnemyDef => ({
   id,
@@ -65,11 +86,26 @@ const copyOf = (e: Enemy, id: 'clone' | 'head'): EnemyDef => ({
   xp: 5,
   ai: 'volley',
   knockResist: id === 'clone' ? 0.5 : 1,
+  color: e.def.color,
 });
 
-/** Saca al jefe de ciclo de la partida. */
-export function spawnCycleBoss(w: World) {
-  const ref = w.config.cycleBoss;
+/** Jefes de ciclo a la vez en pantalla, como mucho. */
+export const MAX_CYCLE_BOSSES = 3;
+
+/** Saca los jefes de la cola (`bossQueue`) que quepan mientras haya menos de `MAX_CYCLE_BOSSES` vivos. */
+export function fillCycleBosses(w: World) {
+  const queue = w.config.bossQueue ?? [];
+  if (w.cycleBoss !== 1 || (w.bossQueued ?? 0) >= queue.length) return;
+  let alive = w.enemies.filter((e) => !e.dead && e.def.patterns).length;
+  while (alive < MAX_CYCLE_BOSSES && (w.bossQueued ?? 0) < queue.length) {
+    spawnCycleBoss(w, queue[w.bossQueued ?? 0]);
+    w.bossQueued = (w.bossQueued ?? 0) + 1;
+    alive++;
+  }
+}
+
+/** Saca al jefe de ciclo de la partida (o el que se pida, de la cola). */
+export function spawnCycleBoss(w: World, ref = w.config.cycleBoss) {
   const def = ref && CYCLE_BOSS_BY_ID.get(ref.id);
   if (!def) return;
   const at = ringPoint(w);
@@ -157,9 +193,9 @@ function hazard(w: World, h: Hazard) {
   (w.hazards ??= []).push(h);
 }
 
-/** Zona que estalla una vez, `delay` segundos después. */
-function blast(c: Ctx, x: number, y: number, radius: number, delay: number, mult = 2) {
-  hazard(c.w, { x, y, radius, at: c.w.time + delay * c.warn, damage: c.dmg * mult });
+/** Zona que estalla una vez, `delay` segundos después, avisada con la forma `look` y el color del jefe. */
+function blast(c: Ctx, x: number, y: number, radius: number, delay: number, mult = 2, look?: HazardLook) {
+  hazard(c.w, { x, y, radius, at: c.w.time + delay * c.warn, damage: c.dmg * mult, color: c.color, look });
 }
 
 /** Zona que hace daño mientras dura, tras `delay` segundos de aviso. */
@@ -178,12 +214,21 @@ function beam(c: Ctx, angle: number, delay: number, lasts: number, width = 8, le
   segment(c, c.e.x, c.e.y, x2, y2, delay, lasts, width);
 }
 
-function shoot(c: Ctx, angle: number, speed: number, sprite?: string, from: { x: number; y: number } = c.e) {
-  enemyShot(c.w, from.x, from.y, angle, speed, c.dmg, sprite);
+/** Disparo del jefe, del color del jefe; con `curve` tuerce su rumbo (rad/s). */
+function shoot(c: Ctx, angle: number, speed: number, sprite?: string, from: { x: number; y: number } = c.e, curve = 0): Projectile {
+  const shot = enemyShot(c.w, from.x, from.y, angle, speed, c.dmg, sprite, false, c.color);
+  if (curve) shot.curve = curve;
+  return shot;
 }
 
-function ring(c: Ctx, count: number, speed: number, offset = rand(c.w) * Math.PI) {
-  for (let i = 0; i < count; i++) shoot(c, offset + (i / count) * Math.PI * 2, speed);
+/** Corona de `count` disparos alrededor del jefe. */
+function ring(c: Ctx, count: number, speed: number, offset = rand(c.w) * Math.PI, sprite?: string, curve = 0) {
+  for (let i = 0; i < count; i++) shoot(c, offset + (i / count) * Math.PI * 2, speed, sprite, c.e, curve);
+}
+
+/** Línea de aviso sin daño (dura 0 s activa): marca por dónde pasará algo. */
+function guide(c: Ctx, x: number, y: number, x2: number, y2: number, delay: number, width = 6) {
+  hazard(c.w, { kind: 'beam', x, y, x2, y2, at: c.w.time + delay * c.warn, until: c.w.time + delay * c.warn, radius: width, damage: 0, color: c.color });
 }
 
 function pulse(c: Ctx, radius = c.e.radius + 10) {
@@ -192,7 +237,7 @@ function pulse(c: Ctx, radius = c.e.radius + 10) {
 
 /** Un esbirro del jefe junto a (x, y), si hay sitio. */
 function spawnMinion(c: Ctx, x: number, y: number) {
-  const minion = ENEMY_BY_ID.get(c.e.def.minion ?? 'bones');
+  const minion = ENEMY_BY_ID.get(c.e.def.minion ?? 'f_cinder');
   if (minion && c.w.enemies.length < maxEnemies(c.w) + 20) spawnEnemy(c.w, minion, x, y);
 }
 
@@ -202,60 +247,20 @@ function aroundPlayer(c: Ctx, min: number, max: number): [number, number] {
 }
 
 /**
- * Los 40 ataques de los jefes de ciclo. Cada jefe tiene los suyos (content/bosses.ts) y ninguno
- * se repite entre jefes: cada uno juega con una idea distinta.
+ * Ataques de los jefes de los mundos (content/worlds.ts). Cada jefe usa los de su elemento: cada uno juega con una idea
+ * distinta y siempre se avisa antes de golpear.
  */
 const ATTACKS: Record<BossPattern, Attack> = {
-  // ── Guardián del Umbral: puertas, rejas y golpes de armadura ──
-  portcullis: {
-    // Reja de rayos paralelos: el jugador debe colarse por uno de los pasillos entre barrotes.
-    duration: 0.5,
-    begin(c) {
-      const axis = rand(c.w) * Math.PI;
-      const shift = (rand(c.w) - 0.5) * 44;
-      for (let k = -4; k <= 4; k++) {
-        const [x, y] = polar(c.p.x, c.p.y, axis + Math.PI / 2, k * 44 + shift);
-        const [x1, y1] = polar(x, y, axis, -230);
-        const [x2, y2] = polar(x, y, axis, 230);
-        segment(c, x1, y1, x2, y2, 1.1, 0.6, 6);
-      }
-    },
-  },
+  // ── Jaula: corona alrededor del jugador ──
   cage: {
     // Corona alrededor del jugador: se salva quedándose en el centro (o huyendo lejos).
     duration: 1,
     begin(c) {
-      hazard(c.w, { kind: 'ring', x: c.p.x, y: c.p.y, inner: 38, radius: 74, at: c.w.time + 0.9, damage: c.dmg * 2 });
-      if (c.round >= 1) hazard(c.w, { kind: 'ring', x: c.p.x, y: c.p.y, inner: 100, radius: 130, at: c.w.time + 1.4, damage: c.dmg * 2 });
+      hazard(c.w, { kind: 'ring', x: c.p.x, y: c.p.y, inner: 38, radius: 74, at: c.w.time + 0.9, damage: c.dmg * 2, color: c.color });
+      if (c.round >= 1) hazard(c.w, { kind: 'ring', x: c.p.x, y: c.p.y, inner: 100, radius: 130, at: c.w.time + 1.4, damage: c.dmg * 2, color: c.color });
     },
   },
-  slam: {
-    // Martillazo a sus pies y, al caer, una onda de proyectiles.
-    duration: 1.3,
-    still: true,
-    begin(c) {
-      blast(c, c.e.x, c.e.y, 58, 0.8, 2.5);
-      pulse(c, 58);
-    },
-    tick(c, t, dt) {
-      if (at(t, dt, 0.8)) {
-        ring(c, 12 + 2 * c.round, 70);
-        emit(c.w, { type: 'shake', power: 5 });
-      }
-      return undefined;
-    },
-  },
-  summon: {
-    // Guardias: un círculo de esbirros a su alrededor.
-    duration: 0.5,
-    begin(c) {
-      const count = 6 + 2 * c.round;
-      for (let i = 0; i < count; i++) spawnMinion(c, ...polar(c.e.x, c.e.y, (i / count) * Math.PI * 2, 30));
-      pulse(c, 34);
-    },
-  },
-
-  // ── Madre de la Nidada: huevos, escupitajos y crías ──
+  // ── Nidada: huevos y crías ──
   eggs: {
     duration: 0.6,
     begin(c) {
@@ -264,15 +269,6 @@ const ATTACKS: Record<BossPattern, Attack> = {
         const [x, y] = aroundPlayer(c, 60, 130);
         spawnEnemy(c.w, EGG, x, y).t1 = EGG_HATCH.after;
       }
-    },
-  },
-  spit: {
-    // Chorro de ácido: una lluvia de escupitajos desordenados hacia el jugador.
-    duration: 1.4,
-    still: true,
-    tick(c, t, dt) {
-      if (t <= 1.2 && every(t, dt, 0.1)) shoot(c, c.toPlayer + (rand(c.w) - 0.5) * 0.7, 70 + rand(c.w) * 30);
-      return undefined;
     },
   },
   brood: {
@@ -305,7 +301,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
       const waves = 3 + Math.min(2, c.round);
       for (let i = 0; i < waves; i++) {
         const inner = 26 + i * 62;
-        hazard(c.w, { kind: 'ring', x: c.e.x, y: c.e.y, inner, radius: inner + 26, at: c.w.time + 0.7 + i * 0.35, damage: c.dmg * 2 });
+        hazard(c.w, { kind: 'ring', x: c.e.x, y: c.e.y, inner, radius: inner + 26, at: c.w.time + 0.7 + i * 0.35, damage: c.dmg * 2, color: c.color });
       }
       emit(c.w, { type: 'shake', power: 5 });
     },
@@ -316,7 +312,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
     still: true,
     begin(c) {
       const count = 7 + Math.min(2, c.round);
-      for (let i = 0; i < count; i++) blast(c, ...polar(c.e.x, c.e.y, c.toPlayer, 40 + i * 38), 30, 0.7 + i * 0.13);
+      for (let i = 0; i < count; i++) blast(c, ...polar(c.e.x, c.e.y, c.toPlayer, 40 + i * 38), 30, 0.7 + i * 0.13, 2, 'crack');
     },
   },
   wall: {
@@ -328,7 +324,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
       for (let i = 0; i < count; i++) {
         if (Math.abs(i - gap) <= 1 || Math.abs(i - gap) >= count - 1) continue;
         const a = (i / count) * Math.PI * 2;
-        shoot(c, a + Math.PI, 40 + 4 * c.round, undefined, { x: c.p.x + Math.cos(a) * 210, y: c.p.y + Math.sin(a) * 210 });
+        shoot(c, a + Math.PI, 40 + 4 * c.round, 'x_slug', { x: c.p.x + Math.cos(a) * 210, y: c.p.y + Math.sin(a) * 210 });
       }
     },
   },
@@ -337,9 +333,26 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 1.6,
     still: true,
     begin(c) {
-      blast(c, c.p.x, c.p.y, 62, 1.1, 2.5);
+      blast(c, c.p.x, c.p.y, 62, 1.1, 2.5, 'shadow');
       const offset = rand(c.w) * Math.PI;
-      for (let i = 0; i < 4; i++) blast(c, ...polar(c.p.x, c.p.y, offset + (i * Math.PI) / 2, 105), 28, 1.5);
+      for (let i = 0; i < 4; i++) blast(c, ...polar(c.p.x, c.p.y, offset + (i * Math.PI) / 2, 105), 28, 1.5, 2, 'crack');
+    },
+  },
+
+  rockfall: {
+    // Desprendimiento: filas de rocas que caen una tras otra cruzando la posición del jugador, cada una con un hueco.
+    duration: 2.4,
+    begin(c) {
+      const rows = 4 + Math.min(2, c.round);
+      for (let k = 0; k < rows; k++) {
+        const [rx, ry] = polar(c.p.x, c.p.y, c.toPlayer, (k - (rows - 1) / 2) * 40);
+        const gap = Math.floor(rand(c.w) * 7);
+        for (let i = 0; i < 7; i++) {
+          if (i === gap) continue;
+          blast(c, ...polar(rx, ry, c.toPlayer + Math.PI / 2, (i - 3) * 30), 15, 0.9 + k * 0.35, 2.2, 'shadow');
+        }
+      }
+      emit(c.w, { type: 'shake', power: 3 });
     },
   },
 
@@ -362,7 +375,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
       // Solo se teletransporta si está fuera de la pantalla; a la vista, dispara desde donde está.
       relocateOffScreen(c.w, c.e);
       emit(c.w, { type: 'ring', x: c.e.x, y: c.e.y, radius: 30, color: c.color });
-      ring(c, 6 + c.round, 50, rand(c.w) * Math.PI * 2);
+      ring(c, 6 + c.round, 50, rand(c.w) * Math.PI * 2, 'x_constellation');
     },
   },
   snipe: {
@@ -371,21 +384,21 @@ const ATTACKS: Record<BossPattern, Attack> = {
     still: true,
     tick(c, t, dt) {
       if (at(t, dt, 0.4) || at(t, dt, 0.9) || at(t, dt, 1.4))
-        for (let i = -1; i <= 1; i++) shoot(c, c.toPlayer + i * 0.09, 100, 'x_arrow');
+        for (let i = -1; i <= 1; i++) shoot(c, c.toPlayer + i * 0.09, 100, 'x_mana');
       return undefined;
     },
   },
-  pentagram: {
-    // Pentagrama sobre el jugador: cinco estallidos en las puntas y rayos entre ellas; el centro es seguro.
-    duration: 0.6,
-    begin(c) {
-      const offset = rand(c.w) * Math.PI * 2;
-      const tips = Array.from({ length: 5 }, (_, i) => polar(c.p.x, c.p.y, offset + (i / 5) * Math.PI * 2, 78));
-      tips.forEach(([x, y], i) => {
-        blast(c, x, y, 24, 1 + i * 0.1);
-        const [x2, y2] = tips[(i + 2) % 5];
-        segment(c, x, y, x2, y2, 1, 0.4, 5);
-      });
+  thunder: {
+    // Rayos en cadena: cada 0,35 s cae uno (con aviso) un poco por delante de donde va el jugador; quedarse quieto o
+    // seguir recto castiga igual: hay que cambiar de rumbo.
+    duration: 2.6,
+    still: true,
+    tick(c, t, dt) {
+      if (t <= 0.35 * (6 + c.round) && every(t, dt, 0.35)) {
+        const lead = c.p.moving ? 22 : 0;
+        blast(c, c.p.x + c.p.dirX * lead, c.p.y + c.p.dirY * lead, 22, 0.7, 2.2, 'bolt');
+      }
+      return undefined;
     },
   },
 
@@ -416,12 +429,12 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 1.6,
     still: true,
     begin(c) {
-      blast(c, c.p.x, c.p.y, 40, 1.1, 2.5);
+      blast(c, c.p.x, c.p.y, 40, 1.1, 2.5, 'splash');
     },
     tick(c, t, dt) {
       if (at(t, dt, 1.1)) {
         relocateOffScreen(c.w, c.e);
-        ring(c, 8 + c.round, 60);
+        ring(c, 8 + c.round, 60, undefined, 'x_cataract');
         pulse(c, 36);
         emit(c.w, { type: 'shake', power: 5 });
       }
@@ -433,7 +446,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 0.6,
     begin(c) {
       const offset = rand(c.w) * Math.PI * 2;
-      for (let arm = 0; arm < 5; arm++) for (const speed of [45, 62, 80]) shoot(c, offset + (arm / 5) * Math.PI * 2, speed, 'x_arrow');
+      for (let arm = 0; arm < 5; arm++) for (const speed of [45, 62, 80]) shoot(c, offset + (arm / 5) * Math.PI * 2, speed, 'x_stinger');
       pulse(c);
     },
   },
@@ -475,8 +488,9 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 0.6,
     begin(c) {
       const offset = rand(c.w) * Math.PI;
-      ring(c, 12, 38, offset);
-      ring(c, 12, 70, offset + Math.PI / 12);
+      // La lenta tuerce a un lado y la rápida al otro: se cruzan en remolino.
+      ring(c, 12, 38, offset, 'x_plague', 0.5);
+      ring(c, 12, 70, offset + Math.PI / 12, 'x_plague', -0.35);
       pulse(c);
     },
   },
@@ -517,7 +531,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
     tick(c, t, dt) {
       if (t <= 0.18 * (6 + c.round) && every(t, dt, 0.18)) {
         const from = aroundPlayer(c, 150, 150);
-        shoot(c, Math.atan2(c.p.y - from[1], c.p.x - from[0]), 120, 'x_arrow', { x: from[0], y: from[1] });
+        shoot(c, Math.atan2(c.p.y - from[1], c.p.x - from[0]), 120, 'x_slash', { x: from[0], y: from[1] });
         emit(c.w, { type: 'puff', x: from[0], y: from[1], color: c.color, count: 4 });
       }
       return undefined;
@@ -536,6 +550,28 @@ const ATTACKS: Record<BossPattern, Attack> = {
     },
   },
 
+  gale: {
+    // Vendaval: un viento fuerte empuja al jugador hacia un lado mientras le caen plumas cortantes desde barlovento.
+    duration: 3,
+    still: true,
+    begin(c) {
+      c.e.aim = rand(c.w) * Math.PI * 2;
+      pulse(c, 60);
+    },
+    tick(c, t, dt) {
+      const aim = c.e.aim ?? 0;
+      const push = (38 + 8 * c.round) * dt;
+      c.p.x += Math.cos(aim) * push;
+      c.p.y += Math.sin(aim) * push;
+      if (every(t, dt, 0.22)) {
+        const [x, y] = polar(...polar(c.p.x, c.p.y, aim + Math.PI, 170), aim + Math.PI / 2, (rand(c.w) - 0.5) * 220);
+        shoot(c, aim, 95, 'x_arrow', { x, y });
+      }
+      if (every(t, dt, 0.5)) emit(c.w, { type: 'puff', x: c.p.x - Math.cos(aim) * 30, y: c.p.y - Math.sin(aim) * 30, color: 0xffffff, count: 4 });
+      return undefined;
+    },
+  },
+
   // ── Fauces del Abismo: gravedad, vórtices y tentáculos ──
   gravity: {
     // Atrae al jugador hacia sus fauces mientras suelta anillos lentos.
@@ -551,7 +587,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
       const pull = (40 + 10 * c.round) * dt;
       c.p.x += (dx / d) * pull;
       c.p.y += (dy / d) * pull;
-      if (every(t, dt, 0.5)) ring(c, 10 + 2 * c.round, 55);
+      if (every(t, dt, 0.5)) ring(c, 10 + 2 * c.round, 55, undefined, 'x_eclipse', 0.7);
       return undefined;
     },
   },
@@ -565,24 +601,8 @@ const ATTACKS: Record<BossPattern, Attack> = {
     tick(c, t, dt) {
       if (every(t, dt, 0.1)) {
         const arms = 2 + Math.min(3, c.round);
-        for (let i = 0; i < arms; i++) shoot(c, (c.e.aim ?? 0) + (i / arms) * Math.PI * 2, 55);
+        for (let i = 0; i < arms; i++) shoot(c, (c.e.aim ?? 0) + (i / arms) * Math.PI * 2, 55, 'x_orb');
         c.e.aim = (c.e.aim ?? 0) + 0.32;
-      }
-      return undefined;
-    },
-  },
-  bite: {
-    // Mordisco gigante: una zona enorme a su alrededor que se cierra de golpe y escupe una onda.
-    duration: 1.8,
-    still: true,
-    begin(c) {
-      blast(c, c.e.x, c.e.y, 125 + 10 * c.round, 1.3, 2.5);
-      pulse(c, 125 + 10 * c.round);
-    },
-    tick(c, t, dt) {
-      if (at(t, dt, 1.3)) {
-        ring(c, 10, 45);
-        emit(c.w, { type: 'shake', power: 6 });
       }
       return undefined;
     },
@@ -626,7 +646,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 2.2,
     still: true,
     tick(c, t, dt) {
-      if (t <= 2 && every(t, dt, 0.2)) blast(c, c.p.x, c.p.y, 24, 1.2);
+      if (t <= 2 && every(t, dt, 0.2)) blast(c, c.p.x, c.p.y, 24, 1.2, 2, 'closing');
       return undefined;
     },
   },
@@ -668,7 +688,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
       const count = Math.min(9, 5 + c.round);
       for (let i = 0; i < count; i++) {
         const [x, y] = i === 0 ? [c.p.x, c.p.y] : aroundPlayer(c, 25, 150);
-        blast(c, x, y, 34, 0.9 + i * 0.22, 2.2);
+        blast(c, x, y, 34, 0.9 + i * 0.22, 2.2, 'shadow');
       }
     },
   },
@@ -677,7 +697,7 @@ const ATTACKS: Record<BossPattern, Attack> = {
     duration: 2.2,
     still: true,
     tick(c, t, dt) {
-      if (t <= 2 && every(t, dt, 0.07)) shoot(c, c.toPlayer + Math.sin(t * 2.6) * 0.8, 90);
+      if (t <= 2 && every(t, dt, 0.07)) shoot(c, c.toPlayer + Math.sin(t * 2.6) * 0.8, 90, 'x_ashflame');
       return undefined;
     },
   },
@@ -687,6 +707,53 @@ const ATTACKS: Record<BossPattern, Attack> = {
     begin(c) {
       const count = Math.min(14, 8 + 2 * c.round);
       for (let i = 0; i < count; i++) zone(c, ...aroundPlayer(c, 30, 170), 26, 0.8, 5.5, 0.8);
+    },
+  },
+
+  phoenixdive: {
+    // Fénix: cruza en picado por una línea avisada que pasa por el jugador y deja una estela ardiente a su paso.
+    duration: 1.6,
+    begin(c) {
+      c.e.aim = c.toPlayer;
+      c.e.tx = Math.hypot(c.p.x - c.e.x, c.p.y - c.e.y) * 2 + 80;
+      beam(c, c.toPlayer, 0.7, 0.5, 12, c.e.tx);
+    },
+    tick(c, t, dt) {
+      const aim = c.e.aim ?? 0;
+      const diving = t >= 0.7 && t < 1.2;
+      if (diving && every(t, dt, 0.08)) zone(c, c.e.x, c.e.y, 16, 0.1, 3, 0.7);
+      if (c.round >= 1 && at(t, dt, 1.2)) ring(c, 10, 55, undefined, 'x_flare');
+      const speed = (c.e.tx ?? 300) / 0.5;
+      return diving ? [Math.cos(aim) * speed, Math.sin(aim) * speed] : [0, 0];
+    },
+  },
+  rebirth: {
+    // Fénix, una vez por combate al bajar del 30 % de vida: se convierte en un huevo ardiendo; si no se rompe a tiempo,
+    // renace con vida (`hatchPhoenix`). No entra en la rotación: lo dispara `updateBoss` al cruzar el umbral.
+    duration: 0,
+    begin(c) {
+      const egg = spawnEnemy(c.w, PHOENIX_EGG, c.e.x, c.e.y);
+      egg.hp = egg.maxHp = c.e.maxHp * REBIRTH.eggHp;
+      egg.t1 = REBIRTH.time;
+      egg.ref = c.e.uid;
+      c.e.ref = egg.uid;
+      c.e.hidden = true;
+      emit(c.w, { type: 'ring', x: c.e.x, y: c.e.y, radius: 50, color: c.color });
+      emit(c.w, { type: 'puff', x: c.e.x, y: c.e.y, color: c.color, count: 16 });
+      emit(c.w, { type: 'shake', power: 5 });
+    },
+  },
+  lavafloor: {
+    // Magmarca: el suelo entero se vuelve lava tres veces seguidas; solo se salva quien está dentro del círculo seguro
+    // marcado (cada uno a un paso del anterior).
+    duration: 3.6,
+    begin(c) {
+      let [x, y] = aroundPlayer(c, 40, 80);
+      for (let k = 0; k < 3; k++) {
+        hazard(c.w, { kind: 'ring', x, y, inner: 32, radius: LAVA_REACH, at: c.w.time + (1.4 + k) * c.warn, damage: c.dmg * 2, color: SAFE_COLOR, look: 'safe' });
+        [x, y] = polar(x, y, rand(c.w) * Math.PI * 2, 50);
+      }
+      emit(c.w, { type: 'shake', power: 4 });
     },
   },
 
@@ -709,13 +776,13 @@ const ATTACKS: Record<BossPattern, Attack> = {
     begin(c) {
       c.e.tx = c.p.x;
       c.e.ty = c.p.y;
-      blast(c, c.p.x, c.p.y, 30, 1);
+      blast(c, c.p.x, c.p.y, 30, 1, 2, 'shadow');
     },
     tick(c, t, dt) {
       if (at(t, dt, 1)) {
         const from = { x: c.e.tx ?? c.p.x, y: c.e.ty ?? c.p.y };
         const offset = rand(c.w) * Math.PI;
-        for (let i = 0; i < 8; i++) shoot(c, offset + (i / 8) * Math.PI * 2, 60, undefined, from);
+        for (let i = 0; i < 8; i++) shoot(c, offset + (i / 8) * Math.PI * 2, 60, 'x_grain', from);
       }
       return undefined;
     },
@@ -735,16 +802,8 @@ const ATTACKS: Record<BossPattern, Attack> = {
     begin(c) {
       for (let i = -5; i <= 5; i++) {
         const [x, y] = polar(c.e.x, c.e.y, c.toPlayer + Math.PI / 2, i * 16);
-        shoot(c, c.toPlayer, 55, undefined, { x, y });
+        shoot(c, c.toPlayer, 55, 'x_cataract', { x, y });
       }
-    },
-  },
-  ossuary: {
-    // Señor de los Huesos: osario en tablero de ajedrez; primero estallan unas casillas y luego las otras.
-    duration: 0.6,
-    begin(c) {
-      for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++) blast(c, c.p.x + i * 48, c.p.y + j * 48, 22, (i + j) % 2 === 0 ? 0.9 : 1.5);
     },
   },
   corridor: {
@@ -780,14 +839,14 @@ const ATTACKS: Record<BossPattern, Attack> = {
       c.e.tx = c.p.x;
       c.e.ty = c.p.y;
       c.e.aim = rand(c.w) * Math.PI;
-      for (let i = 0; i < 4; i++) blast(c, ...polar(c.p.x, c.p.y, c.e.aim + (i * Math.PI) / 2, 50), 22, 1);
+      for (let i = 0; i < 4; i++) blast(c, ...polar(c.p.x, c.p.y, c.e.aim + (i * Math.PI) / 2, 50), 22, 1, 2, 'shard');
     },
     tick(c, t, dt) {
       if (at(t, dt, 1))
         for (let i = 0; i < 4; i++) {
           const a = (c.e.aim ?? 0) + (i * Math.PI) / 2;
           const [x, y] = polar(c.e.tx ?? c.p.x, c.e.ty ?? c.p.y, a, 50);
-          for (const spread of [-0.35, 0, 0.35]) shoot(c, a + spread, 75, undefined, { x, y });
+          for (const spread of [-0.35, 0, 0.35]) shoot(c, a + spread, 75, 'x_thorn', { x, y });
         }
       return undefined;
     },
@@ -806,8 +865,193 @@ const ATTACKS: Record<BossPattern, Attack> = {
     still: true,
     begin(c) {
       const offset = rand(c.w) * Math.PI * 2;
-      for (let i = 0; i < 14; i++) blast(c, ...polar(c.e.x, c.e.y, offset + i * 0.7, 30 + i * 12), 22, 0.6 + i * 0.1);
+      for (let i = 0; i < 14; i++) blast(c, ...polar(c.e.x, c.e.y, offset + i * 0.7, 30 + i * 12), 22, 0.6 + i * 0.1, 2, 'column');
       emit(c.w, { type: 'shake', power: 4 });
+    },
+  },
+  thornring: {
+    // Silvaterra: un anillo de espinas lejos de ella que se cierra hacia su tronco, con un hueco por el que salir.
+    duration: 0.6,
+    begin(c) {
+      const count = 24;
+      const gap = Math.floor(rand(c.w) * count);
+      for (let i = 0; i < count; i++) {
+        if (Math.abs(i - gap) <= 1 || Math.abs(i - gap) >= count - 1) continue;
+        const a = (i / count) * Math.PI * 2;
+        shoot(c, a + Math.PI, 48 + 4 * c.round, 'x_thorn', { x: c.e.x + Math.cos(a) * 220, y: c.e.y + Math.sin(a) * 220 });
+      }
+      pulse(c, 40);
+    },
+  },
+
+  // ── Fuego: géiseres y ríos de lava (Magmarca) ──
+  geyser: {
+    // Tres géiseres que persiguen al jugador: una columna avisada bajo sus pies y, al reventar, cinco gotas de magma
+    // que salen girando en abanico.
+    duration: 2.4,
+    tick(c, t, dt) {
+      const step = 0.6 * c.warn;
+      for (let k = 0; k <= 3; k++) {
+        if (!at(t, dt, 0.05 + k * step)) continue;
+        if (k > 0) {
+          const from = { x: c.e.tx ?? c.p.x, y: c.e.ty ?? c.p.y };
+          const offset = rand(c.w) * Math.PI * 2;
+          for (let i = 0; i < 5; i++) shoot(c, offset + (i / 5) * Math.PI * 2, 58, 'x_magma', from, k % 2 ? 1.1 : -1.1);
+        }
+        if (k < 3) {
+          [c.e.tx, c.e.ty] = [c.p.x, c.p.y];
+          blast(c, c.p.x, c.p.y, 26, 0.55, 2.2, 'column');
+        }
+      }
+      return undefined;
+    },
+  },
+  fissure: {
+    // Ríos de lava: tres regueros que serpentean desde Magmarca hacia el jugador, charco a charco, y arden un rato.
+    duration: 1.6,
+    still: true,
+    begin(c) {
+      for (const bend of [-0.45, 0, 0.45]) {
+        for (let i = 1; i <= 8; i++) {
+          const a = c.toPlayer + bend + Math.sin(i * 1.3 + bend * 4) * 0.25;
+          zone(c, ...polar(c.e.x, c.e.y, a, 24 + i * 26), 15, 0.5 + i * 0.09, 3.5, 0.8);
+        }
+      }
+      emit(c.w, { type: 'shake', power: 3 });
+    },
+  },
+
+  // ── Cuarzo: agujas en damero y rocas rodantes (Gólmorak) ──
+  spire: {
+    // Damero de agujas de cuarzo alrededor del jugador: primero caen las casillas de un color y luego las del otro;
+    // hay que saltar a la casilla que ya cayó.
+    duration: 2,
+    begin(c) {
+      const cell = 34;
+      for (let gx = -2; gx <= 2; gx++)
+        for (let gy = -2; gy <= 2; gy++) {
+          const late = (gx + gy + 4) % 2;
+          blast(c, c.p.x + gx * cell, c.p.y + gy * cell, 15, 0.9 + late * 0.7, 2, 'shard');
+        }
+    },
+  },
+  boulder: {
+    // Rodadero: tres rocas enormes entran desde fuera de la pantalla por líneas avisadas que pasan cerca del jugador.
+    duration: 1.2,
+    begin(c) {
+      // Las líneas se fijan ahora (centro y rumbo) y las rocas salen por ellas al acabar el aviso.
+      c.e.aim = rand(c.w) * Math.PI * 2;
+      [c.e.tx, c.e.ty] = [c.p.x, c.p.y];
+      for (let i = 0; i < 3; i++) {
+        const a = c.e.aim + (i * Math.PI * 2) / 3;
+        guide(c, ...polar(c.p.x, c.p.y, a, 240), ...polar(c.p.x, c.p.y, a + Math.PI, 240), 0.8, 12);
+      }
+    },
+    tick(c, t, dt) {
+      if (at(t, dt, 0.8 * c.warn))
+        for (let i = 0; i < 3; i++) {
+          const a = (c.e.aim ?? 0) + (i * Math.PI * 2) / 3;
+          const [sx, sy] = polar(c.e.tx ?? c.p.x, c.e.ty ?? c.p.y, a, 240);
+          shoot(c, a + Math.PI, 110, 'x_slug', { x: sx, y: sy }).radius = 11;
+        }
+      return undefined;
+    },
+  },
+
+  // ── Agua: aguacero (Leviaria) ──
+  rain: {
+    // Aguacero: gotas gordas caen alrededor del jugador (ondas que se abren en el suelo) y dejan charcos que frenan.
+    duration: 2.2,
+    tick(c, t, dt) {
+      if (t <= 1.8 && every(t, dt, 0.15)) {
+        const [x, y] = aroundPlayer(c, 0, 90);
+        blast(c, x, y, 16, 0.6, 1.8, 'splash');
+        hazard(c.w, { kind: 'slow', x, y, radius: 18, at: c.w.time + 0.6 * c.warn, until: c.w.time + 2.6 * c.warn, damage: 0, color: c.color });
+      }
+      return undefined;
+    },
+  },
+
+  // ── Rayo: pararrayos y arco voltaico ──
+  chain: {
+    // Pararrayos: tres postes alrededor del jugador; el rayo salta de uno a otro cerrando un triángulo y luego cae en
+    // los tres a la vez.
+    duration: 1.8,
+    still: true,
+    begin(c) {
+      const offset = rand(c.w) * Math.PI * 2;
+      const posts = [0, 1, 2].map((i) => polar(c.p.x, c.p.y, offset + (i * Math.PI * 2) / 3, 60));
+      posts.forEach(([x, y], i) => {
+        const [x2, y2] = posts[(i + 1) % 3];
+        segment(c, x, y, x2, y2, 0.7 + i * 0.2, 0.25, 6);
+        blast(c, x, y, 20, 1.4, 2, 'bolt');
+      });
+    },
+  },
+  arc: {
+    // Arco voltaico: dos bobinas a los lados del jugador; el arco entre ellas barre de un lado a otro.
+    duration: 2.6,
+    still: true,
+    begin(c) {
+      [c.e.tx, c.e.ty] = [c.p.x, c.p.y];
+      c.e.aim = c.toPlayer;
+    },
+    tick(c, t, dt) {
+      if (t <= 2.2 && every(t, dt, 0.2)) {
+        const across = (c.e.aim ?? 0) + Math.PI / 2;
+        const [mx, my] = polar(c.e.tx ?? c.p.x, c.e.ty ?? c.p.y, c.e.aim ?? 0, Math.sin(t * 2.4) * 70);
+        segment(c, ...polar(mx, my, across, -110), ...polar(mx, my, across, 110), 0.45, 0.2, 6);
+      }
+      return undefined;
+    },
+  },
+
+  // ── Viento: torbellinos, corrientes y tempestad ──
+  cyclone: {
+    // Torbellino de cuchillas de viento: tres brazos que salen torciendo su rumbo, como un remolino que se abre.
+    duration: 1.6,
+    still: true,
+    begin(c) {
+      c.e.aim = rand(c.w) * Math.PI * 2;
+    },
+    tick(c, t, dt) {
+      if (t <= 1.2 && every(t, dt, 0.12)) {
+        for (let i = 0; i < 3; i++) shoot(c, (c.e.aim ?? 0) + (i * Math.PI * 2) / 3, 70, 'x_vento', c.e, 1.3);
+        c.e.aim = (c.e.aim ?? 0) + 0.18;
+      }
+      return undefined;
+    },
+  },
+  downdraft: {
+    // Corriente descendente: el aire se comprime en una fila de anillos que barre el campo y, al caer, empuja al jugador.
+    duration: 2,
+    begin(c) {
+      const across = c.toPlayer + Math.PI / 2;
+      for (let k = 0; k < 4; k++) {
+        const [rx, ry] = polar(c.p.x, c.p.y, c.toPlayer, (k - 1.5) * 44);
+        for (let i = -2; i <= 2; i++) blast(c, ...polar(rx, ry, across, i * 44), 20, 0.8 + k * 0.25, 1.8, 'closing');
+      }
+    },
+    tick(c, t, dt) {
+      if (at(t, dt, 1.55 * c.warn)) {
+        c.p.kx = (c.p.kx ?? 0) + Math.cos(c.toPlayer) * 260;
+        c.p.ky = (c.p.ky ?? 0) + Math.sin(c.toPlayer) * 260;
+        emit(c.w, { type: 'puff', x: c.p.x, y: c.p.y, color: 0xffffff, count: 8 });
+      }
+      return undefined;
+    },
+  },
+  tempest: {
+    // Tempestad: cuatro tornados lentos entran por los lados y se curvan hacia el centro, barriendo el campo.
+    duration: 1,
+    begin(c) {
+      const base = rand(c.w) * Math.PI * 2;
+      for (let i = 0; i < 4; i++) {
+        const a = base + (i * Math.PI) / 2;
+        const from = polar(c.p.x, c.p.y, a, 230);
+        shoot(c, a + Math.PI - 0.5, 45, 'x_tornado', { x: from[0], y: from[1] }, 0.35).radius = 9;
+      }
+      pulse(c, 50);
     },
   },
 };
@@ -819,8 +1063,21 @@ const ATTACKS: Record<BossPattern, Attack> = {
 export function updateBoss(w: World, e: Enemy, dt: number, toPlayer: number): [number, number] | null {
   const cycle = !!e.def.patterns;
   const round = cycle ? roundOf(w) : 0;
-  const patterns = cycle ? patternsOf(e, round) : (e.def.attacks ?? []);
+  const all = cycle ? patternsOf(e, round) : (e.def.attacks ?? []);
+  // El renacer no va en la rotación: salta una sola vez al bajar del umbral.
+  const patterns = all.filter((x) => x !== 'rebirth');
   if (patterns.length === 0) return null;
+  if (e.hidden) {
+    // Dentro del huevo: si lo rompen, sale tal cual (y tarda un poco en volver a atacar).
+    const egg = w.enemies.find((x) => x.uid === e.ref);
+    if (!egg || egg.dead) {
+      e.hidden = false;
+      e.state = 0;
+      e.t1 = 1.5;
+      emit(w, { type: 'puff', x: e.x, y: e.y, color: e.def.color ?? 0xffffff, count: 10 });
+    }
+    return [0, 0];
+  }
   const enraged = round >= 1 && e.hp < e.maxHp * 0.5;
   // Jefe del escenario enfurecido (variedad): ataca más a menudo.
   const fury = e.variant === 'enraged' ? BOSS_VARIANTS.enraged.cooldown : 1;
@@ -828,6 +1085,12 @@ export function updateBoss(w: World, e: Enemy, dt: number, toPlayer: number): [n
   const attack = ATTACKS[patterns[(e.pattern ?? 0) % patterns.length]];
   const warn = cycle ? 1 : BOSS_TUNING.stageWarn;
   const c: Ctx = { w, e, p: w.player, round, toPlayer, color: e.def.color ?? 0xffffff, dmg: e.damage * BOSS_TUNING.shot, warn };
+  if (e.ref === undefined && e.hp < e.maxHp * REBIRTH.at && all.includes('rebirth')) {
+    ATTACKS.rebirth.begin?.(c);
+    e.state = 0;
+    e.t1 = 0;
+    return [0, 0];
+  }
 
   if (e.state === 0) {
     e.t1 -= dt;
@@ -858,6 +1121,33 @@ function segmentDistance(px: number, py: number, h: Hazard) {
 }
 
 /** Zonas de los ataques de los jefes: estallan al llegar su momento o actúan mientras duran. */
+/** Impacto de un estallido o una onda, con el color y la forma de su aviso: polvo, salpicadura, chispas o llamas. */
+function impact(w: World, h: Hazard) {
+  const color = h.color ?? 0xff5a3c;
+  emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius, color });
+  if ((h.kind ?? 'blast') === 'ring') return;
+  switch (h.look) {
+    case 'shadow':
+    case 'crack':
+      // Golpe contra el suelo: polvo del color de lo que cae y uno oscuro de tierra.
+      emit(w, { type: 'puff', x: h.x, y: h.y, color, count: 6 });
+      emit(w, { type: 'puff', x: h.x, y: h.y, color: 0x5a4a3a, count: 4 });
+      break;
+    case 'bolt':
+    case 'column':
+      // Descarga: un trazo de luz que baja del cielo (o sube del suelo) y chispas.
+      emit(w, { type: 'line', x: h.x, y: h.y - 90, x2: h.x, y2: h.y, color });
+      emit(w, { type: 'puff', x: h.x, y: h.y, color: 0xffffff, count: 4 });
+      break;
+    case 'splash':
+      emit(w, { type: 'puff', x: h.x, y: h.y, color, count: 8 });
+      emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius * 1.4, color: 0xffffff });
+      break;
+    default:
+      emit(w, { type: 'puff', x: h.x, y: h.y, color, count: 5 });
+  }
+}
+
 export function updateHazards(w: World) {
   w.slowed = false;
   if (!w.hazards?.length) return;
@@ -873,7 +1163,7 @@ export function updateHazards(w: World) {
     if (kind === 'blast' || kind === 'ring') {
       const hit = kind === 'blast' ? d < h.radius + 5 : d > (h.inner ?? 0) - 5 && d < h.radius + 5;
       if (hit) hurtPlayer(w, h.damage);
-      emit(w, { type: 'ring', x: h.x, y: h.y, radius: h.radius, color: 0xff5a3c });
+      if (h.look !== 'safe') impact(w, h);
       // Meteoritos: también aplastan a los enemigos (daño fijo, sin el del personaje); el impacto, a lo grande.
       if (h.enemyDamage) {
         const count = queryNear(h.x, h.y, h.radius);

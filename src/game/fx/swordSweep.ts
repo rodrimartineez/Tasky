@@ -4,9 +4,9 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Tajo de combo de la Espada Triunfal, con el origen en el centro del golpe: un arco cuya punta avanza mientras la
- * cola se apaga, con filo blanco, centelleos y una estrella de impacto al empezar. `heat` (0–1) lo vuelve de acero azul
- * a dorado según el combo. Función pura de `u` (0–1).
+ * Tajo de combo del Tajo Vendaval, con el origen en el centro del golpe: un arco cuya punta avanza mientras la
+ * cola se apaga, con filo blanco, centelleos y una estrella de impacto al empezar. `heat` (0–1) lo vuelve de viento claro
+ * a turquesa intenso según el combo. Función pura de `u` (0–1).
  */
 
 export interface SwordSweepOptions {
@@ -17,8 +17,8 @@ export interface SwordSweepOptions {
 
 export function drawSwordSweep(p: Painter, u: number, o: SwordSweepOptions) {
   const hot = o.heat > 0.5;
-  const body = fromPixi(hot ? 0xff9f1a : 0x4ab4ff);
-  const edge = fromPixi(hot ? 0xffd86a : 0xdff4ff);
+  const body = fromPixi(hot ? 0x1fb8a8 : 0x8fe8e0);
+  const edge = fromPixi(hot ? 0xb8fff4 : 0xf2fffd);
   const sweep = 1 - Math.pow(1 - clamp(u * 3), 3);
   const R = o.radius;
   const half = 1.15;

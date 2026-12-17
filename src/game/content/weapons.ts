@@ -2,7 +2,6 @@ import type { WeaponDef, WeaponLevel, WeaponStats } from '../sim/types';
 import { EVOLUTIONS } from './evolutions';
 
 const MIN_COOLDOWN = 0.15;
-export const PENTAGRAM_COOLDOWN_MIN = 40;
 
 const L = (text: string, mods: Partial<WeaponStats>): WeaponLevel => ({ text, mods });
 const s = (stats: Partial<WeaponStats>): WeaponStats => ({ damage: 0, cooldown: 1, amount: 1, pierce: 999, area: 0, speed: 0, duration: 0, knockback: 0, ...stats });
@@ -99,11 +98,11 @@ export const WEAPONS: WeaponDef[] = [
   {
     // Id histórico «boomerang» (antes Cruz; rediseño completo el 01/12/2026).
     id: 'boomerang',
-    name: 'Dados del Destino',
-    description: 'Lanza dados sobre los enemigos: cuanto más alta la cara, mayor el estallido; un 5 rebota y un 6 arrasa. A veces tira otra vez y se queda con la mejor cara.',
-    attack: 'Estallidos al azar según la cara',
+    name: 'Dados Voltaicos',
+    description: 'Lanza dados cargados de electricidad: cuanto más alta la cara, mayor la descarga; un 5 rebota y un 6 arrasa. A veces tira otra vez y se queda con la mejor cara.',
+    attack: 'Descargas al azar según la cara',
     icon: 'w_dice',
-    color: 0xfff0c8,
+    color: 0xffe14a,
     // `area` = radio del estallido de un 4 (las demás caras, en proporción); `duration` = segundos de vuelo.
     base: s({ damage: 8, cooldown: 1.6, amount: 2, area: 24, duration: 0.55, knockback: 30 }),
     levels: [
@@ -118,8 +117,8 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'orbs',
-    name: 'Biblia Sagrada',
-    description: 'Libros que giran a tu alrededor durante unos segundos, golpeando y apartando lo que tocan.',
+    name: 'Esferas de Agua',
+    description: 'Bolas de agua que giran a tu alrededor durante unos segundos, golpeando y apartando lo que tocan.',
     attack: 'Órbita',
     icon: 'w_orb',
     base: s({ damage: 29, cooldown: 3, area: 34, speed: 3.4, duration: 3, knockback: 50 }),
@@ -233,28 +232,10 @@ export const WEAPONS: WeaponDef[] = [
     ],
   },
   {
-    id: 'pentagram',
-    name: 'Pentáculo',
-    description: 'Borra a los enemigos normales en pantalla y daña a élites y jefes. Al maximizarlo, conserva toda la experiencia del suelo.',
-    attack: 'Limpieza de pantalla',
-    icon: 'w_pentagram',
-    // `area` = radio de borrado de la experiencia del suelo.
-    base: s({ damage: 300, cooldown: 60, area: 220 }),
-    levels: [
-      L('Se activa 5 s antes', { cooldown: -5 }),
-      L('Conserva el 25 % de la experiencia del suelo', {}),
-      L('Se activa 5 s antes', { cooldown: -5 }),
-      L('+100 de daño y conserva el 50 % de la experiencia', { damage: 100 }),
-      L('Se activa 5 s antes', { cooldown: -5 }),
-      L('+100 de daño y conserva el 75 % de la experiencia', { damage: 100 }),
-      L('Se activa 5 s antes y conserva toda la experiencia', { cooldown: -5 }),
-    ],
-  },
-  {
     id: 'mana',
-    name: 'Haz de Maná',
-    description: 'Una columna vertical de energía que te sigue y daña todo lo que atraviesa.',
-    attack: 'Columna vertical',
+    name: 'Corriente Ascendente',
+    description: 'Una columna de viento que te sigue y daña todo lo que atraviesa.',
+    attack: 'Columna de viento',
     icon: 'w_mana',
     // `area` = media anchura de la columna; ignora los proyectiles extra. Cada enemigo recibe un golpe por segundo.
     base: s({ damage: 26, cooldown: 1.5, area: 12, duration: 0.5 }),
@@ -326,9 +307,9 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'victory',
-    name: 'Espada Triunfal',
-    description: 'Combos de tajos sobre los enemigos más cercanos; si te golpean, contraataca a tu alrededor.',
-    attack: 'Combo de tajos',
+    name: 'Tajo Vendaval',
+    description: 'Combos de tajos de viento sobre los enemigos más cercanos; si te golpean, contraataca con un remolino a tu alrededor.',
+    attack: 'Combo de tajos de viento',
     icon: 'w_victory',
     interval: 0.1,
     base: s({ damage: 4.5, cooldown: 1.4, amount: 2, area: 20, knockback: 5 }),
@@ -403,9 +384,9 @@ export const WEAPONS: WeaponDef[] = [
   },
   {
     id: 'ammo',
-    name: 'Munición Espantosa',
-    description: 'Escopetazo hacia donde caminas: las balas rebotan en los bordes de la pantalla y ganan un 25 % de daño en cada rebote.',
-    attack: 'Escopetazo de balas rebotantes',
+    name: 'Hojas Cortantes',
+    description: 'Un abanico de hojas afiladas hacia donde caminas: rebotan en los bordes de la pantalla y ganan un 25 % de daño en cada rebote.',
+    attack: 'Abanico de hojas rebotantes',
     icon: 'w_ammo',
     base: s({ damage: 19, cooldown: 1.4, amount: 3, pierce: 1, area: 3, speed: 240, duration: 2.4, knockback: 5 }),
     levels: [
@@ -596,10 +577,204 @@ const TUNA_EXTRAS: WeaponDef[] = [
   },
 ];
 
-export const WEAPON_BY_ID = new Map([...WEAPONS, ...TUNA_FORMS.slice(1), ...TUNA_EXTRAS, ...EVOLUTIONS.map((e) => e.def)].map((w) => [w.id, w]));
+/**
+ * Ataques propios de las bestias: el arma con la que empieza cada partida (no hay otra). Cada uno tiene su
+ * comportamiento y su dibujo propios (sim/weapons.ts y render/renderer.ts, claves `beast_<elemento>`); la forma adulta
+ * trae la versión evolucionada (`beast_<elemento>_evo`), más grande y potente, sin niveles. No se ofrecen al subir de
+ * nivel salvo a su bestia. Su daño base ya lleva el ×0,8 de ajuste frente a un arma base buena del mismo nivel.
+ * - Fuego: aliento en llamas continuo que barre un cono y deja el suelo ardiendo. Agua: ola gigante que arrastra.
+ * - Electricidad: jaula de pilones con vallas de rayos. Piedra: líneas de cristal que brotan en abanico.
+ * - Planta: raíces que atrapan y drenan vida. Viento: cúpula que repele y, al cerrarse, implosiona.
+ */
+const BEAST_DEFS: {
+  element: string;
+  name: string;
+  description: string;
+  attack: string;
+  color: number;
+  base: WeaponStats;
+  levels: WeaponLevel[];
+  /** Segundos entre las olas/proyectiles de una misma ráfaga. */
+  interval?: number;
+  evolved: { name: string; description: string; base: WeaponStats };
+}[] = [
+  {
+    element: 'fire',
+    name: 'Aliento de Brasa',
+    description: 'Exhala un chorro de fuego en cono hacia el grupo más cercano: quema a todos y deja el suelo ardiendo.',
+    attack: 'Cono de fuego continuo',
+    color: 0xff7a24,
+    base: s({ damage: 6, cooldown: 1.7, area: 70, duration: 1, knockback: 8 }),
+    levels: [
+      L('+20 % de alcance', { area: 14 }),
+      L('+2 de daño', { damage: 2 }),
+      L('El aliento dura más', { duration: 0.25 }),
+      L('+2 de daño y respira más a menudo', { damage: 2, cooldown: -0.2 }),
+      L('+20 % de alcance', { area: 14 }),
+      L('+2 de daño', { damage: 2 }),
+      L('Un segundo aliento a tu espalda y +2 de daño', { amount: 1, damage: 2 }),
+    ],
+    evolved: {
+      name: 'Aliento del Volcán',
+      description: 'Un cono larguísimo de lava incandescente; al apagarse, lenguas de lava estallan en su extremo.',
+      base: s({ damage: 15, cooldown: 1.5, area: 110, duration: 1.3, knockback: 12 }),
+    },
+  },
+  {
+    element: 'water',
+    name: 'Gran Ola',
+    description: 'Una ola enorme nace a tu espalda y cruza hacia delante arrastrando y empujando a todos los enemigos.',
+    attack: 'Ola que arrastra',
+    interval: 0.5,
+    color: 0x7fd0ff,
+    base: s({ damage: 20, cooldown: 2.6, area: 52, speed: 170, duration: 1.6, knockback: 14 }),
+    levels: [
+      L('+20 % de anchura', { area: 10 }),
+      L('+8 de daño', { damage: 8 }),
+      L('Rompe más a menudo', { cooldown: -0.3 }),
+      L('Una ola más, tras la primera', { amount: 1 }),
+      L('+20 % de anchura y +8 de daño', { area: 10, damage: 8 }),
+      L('+8 de daño', { damage: 8 }),
+      L('Una ola más y +8 de daño', { amount: 1, damage: 8 }),
+    ],
+    evolved: {
+      name: 'Maremoto',
+      description: 'Dos olas cruzadas, de frente y de costado, que dejan espuma que frena a los enemigos.',
+      base: s({ damage: 38, cooldown: 2.4, area: 80, speed: 190, duration: 1.7, knockback: 18 }),
+    },
+  },
+  {
+    element: 'electric',
+    name: 'Jaula Tesla',
+    description: 'Planta tres pilones a tu alrededor unidos por vallas de rayos que dañan y frenan a quien las cruce; al final descargan.',
+    attack: 'Pilones con vallas de rayos',
+    color: 0xffe14a,
+    base: s({ damage: 10, cooldown: 5.5, amount: 3, area: 66, duration: 4, knockback: 0 }),
+    levels: [
+      L('+15 % de radio', { area: 10 }),
+      L('+4 de daño', { damage: 4 }),
+      L('La jaula dura 1 s más', { duration: 1 }),
+      L('+4 de daño y se levanta antes', { damage: 4, cooldown: -0.5 }),
+      L('+15 % de radio', { area: 10 }),
+      L('+4 de daño', { damage: 4 }),
+      L('La jaula dura 1 s más y +4 de daño', { duration: 1, damage: 4 }),
+    ],
+    evolved: {
+      name: 'Jaula de Tormenta',
+      description: 'Cuatro pilones en cuadrado que giran sin parar, con vallas más fuertes y una descarga final enorme.',
+      base: s({ damage: 24, cooldown: 5, amount: 4, area: 88, speed: 0.9, duration: 5, knockback: 0 }),
+    },
+  },
+  {
+    element: 'stone',
+    name: 'Espinas de Cuarzo',
+    description: 'Líneas de pinchos de cristal brotan del suelo en abanico desde ti, avanzando tramo a tramo.',
+    attack: 'Pinchos en abanico',
+    color: 0xc9a06a,
+    base: s({ damage: 26, cooldown: 1.9, amount: 3, area: 96, speed: 270, duration: 0.7, knockback: 20 }),
+    levels: [
+      L('+15 % de alcance', { area: 14 }),
+      L('+10 de daño', { damage: 10 }),
+      L('Una línea más', { amount: 1 }),
+      L('+10 de daño y brotan más a menudo', { damage: 10, cooldown: -0.2 }),
+      L('+15 % de alcance', { area: 14 }),
+      L('+10 de daño', { damage: 10 }),
+      L('Una línea más y +10 de daño', { amount: 1, damage: 10 }),
+    ],
+    evolved: {
+      name: 'Estrella de Cuarzo',
+      description: 'Una estrella de ocho líneas de cristal que, al llegar al final, vuelven a brotar hacia dentro.',
+      base: s({ damage: 44, cooldown: 2, amount: 8, area: 128, speed: 300, duration: 0.9, knockback: 28 }),
+    },
+  },
+  {
+    element: 'plant',
+    name: 'Raíces Voraces',
+    description: 'Raíces brotan bajo los enemigos más cercanos: los inmovilizan y les drenan vida, curándote un poco.',
+    attack: 'Raíces que atrapan y drenan',
+    color: 0x7bd34a,
+    base: s({ damage: 8, cooldown: 3.2, amount: 2, area: 28, duration: 2 }),
+    levels: [
+      L('Una raíz más', { amount: 1 }),
+      L('+4 de daño', { damage: 4 }),
+      L('Retienen 0,4 s más', { duration: 0.4 }),
+      L('+4 de daño y brotan antes', { damage: 4, cooldown: -0.4 }),
+      L('Una raíz más', { amount: 1 }),
+      L('+4 de daño', { damage: 4 }),
+      L('+4 de daño y retienen 0,4 s más', { damage: 4, duration: 0.4 }),
+    ],
+    evolved: {
+      name: 'Jardín Voraz',
+      description: 'Muchas más raíces, más gruesas; al soltar a su presa, florecen en una explosión de espinas.',
+      base: s({ damage: 16, cooldown: 3, amount: 5, area: 38, duration: 2.6 }),
+    },
+  },
+  {
+    element: 'wind',
+    name: 'Ojo del Tifón',
+    description: 'Una cúpula de viento te rodea: destruye los proyectiles enemigos y aparta a los enemigos; al cerrarse, implosiona.',
+    attack: 'Cúpula que repele e implosiona',
+    color: 0xe6f2ff,
+    base: s({ damage: 10, cooldown: 5, area: 62, duration: 1.8, knockback: 90 }),
+    levels: [
+      L('+15 % de radio', { area: 9 }),
+      L('+4 de daño', { damage: 4 }),
+      L('La cúpula dura 0,3 s más', { duration: 0.3 }),
+      L('+4 de daño y se levanta antes', { damage: 4, cooldown: -0.5 }),
+      L('+15 % de radio', { area: 9 }),
+      L('+4 de daño', { damage: 4 }),
+      L('+4 de daño y dura 0,3 s más', { damage: 4, duration: 0.3 }),
+    ],
+    evolved: {
+      name: 'Corazón del Tifón',
+      description: 'Una cúpula enorme que, al implosionar, deja cuatro remolinos girando que trituran todo a su paso.',
+      base: s({ damage: 24, cooldown: 4.6, area: 92, duration: 2.2, knockback: 110 }),
+    },
+  },
+];
+
+export const BEAST_ATTACKS: Record<string, WeaponDef> = Object.fromEntries(
+  BEAST_DEFS.map(({ element, name, description, attack, color, base, levels, interval }) => [
+    element,
+    { id: `beast_${element}`, name, description, attack, icon: `w_beast_${element}`, color, base, levels, ...(interval ? { interval } : {}) } satisfies WeaponDef,
+  ]),
+);
+/** Evolución del ataque de cada bestia: no se consigue en la partida, la bestia la trae puesta desde que llega a su última forma (adulta). */
+export const BEAST_EVOLUTIONS: Record<string, WeaponDef> = Object.fromEntries(
+  BEAST_DEFS.map(({ element, attack, color, evolved, interval }) => [
+    element,
+    {
+      id: `beast_${element}_evo`,
+      name: evolved.name,
+      description: evolved.description,
+      attack,
+      icon: `w_beast_${element}`,
+      color,
+      base: evolved.base,
+      levels: [],
+      evolvedFrom: `beast_${element}`,
+      ...(interval ? { interval } : {}),
+    } satisfies WeaponDef,
+  ]),
+);
+
+/** Elemento de cada ataque de bestia (y de su evolución). */
+export const BEAST_ELEMENT: Record<string, string> = Object.fromEntries(
+  Object.keys(BEAST_ATTACKS).flatMap((el) => [
+    [BEAST_ATTACKS[el].id, el],
+    [BEAST_EVOLUTIONS[el].id, el],
+  ]),
+);
+
+export const WEAPON_BY_ID = new Map(
+  [...WEAPONS, ...TUNA_FORMS.slice(1), ...TUNA_EXTRAS, ...EVOLUTIONS.map((e) => e.def), ...Object.values(BEAST_ATTACKS), ...Object.values(BEAST_EVOLUTIONS)].map((w) => [w.id, w]),
+);
 
 /** Comportamiento (clave de `FIRE` en sim/weapons.ts) de un arma: el de su base si es una evolución. */
-export const behaviourOf = (id: string) => WEAPON_BY_ID.get(id)?.evolvedFrom ?? id;
+export const behaviourOf = (id: string) => {
+  const def = WEAPON_BY_ID.get(id);
+  return def?.evolvedFrom ?? id;
+};
 
 /** Nivel máximo de un arma; las evoluciones conservan el de su base (no tienen niveles propios). */
 export function maxLevelOf(id: string): number {
@@ -616,46 +791,55 @@ export function weaponStatsAt(def: WeaponDef, level: number): WeaponStats {
     for (const key in mods) stats[key as keyof WeaponStats] += mods[key as keyof WeaponStats] ?? 0;
   }
   stats.cooldown = Math.max(MIN_COOLDOWN, stats.cooldown);
-  if (def.id === 'pentagram' || def.evolvedFrom === 'pentagram') {
-    stats.cooldown = Math.max(PENTAGRAM_COOLDOWN_MIN, stats.cooldown);
-  }
   return stats;
 }
 
 /** Familia de elemento de cada arma base: da el color y el impacto animado. */
 const FAMILY: Record<string, 'fire' | 'lightning' | 'arcane' | 'poison' | 'steel'> = {
-  whip: 'steel',
-  spark: 'arcane',
-  lance: 'poison',
-  axe: 'arcane',
-  boomerang: 'steel',
-  orbs: 'arcane',
+  // Fuego
+  whip: 'fire',
   firewand: 'fire',
-  ember: 'poison',
-  cloud: 'arcane',
-  ricochet: 'lightning',
-  storm: 'lightning',
-  pentagram: 'arcane',
-  mana: 'arcane',
-  clock: 'lightning',
-  vento: 'steel',
-  victory: 'steel',
+  ember: 'fire',
   misspell: 'fire',
-  phaser: 'lightning',
-  wraith: 'arcane',
-  ammo: 'steel',
-  chain: 'lightning',
-  quake: 'steel',
-  vortex: 'arcane',
+  // Agua
+  spark: 'arcane',
+  orbs: 'arcane',
+  cloud: 'arcane',
   tuna1: 'arcane',
   tuna2: 'arcane',
   tuna3: 'arcane',
   tuna4: 'arcane',
   tuna5: 'arcane',
-  tuna6: 'steel',
+  tuna6: 'arcane',
+  clock: 'arcane',
+  // Eléctrico
+  storm: 'lightning',
+  chain: 'lightning',
+  phaser: 'lightning',
+  boomerang: 'lightning',
+  // Piedra (y viento: los dos golpean en seco)
+  axe: 'steel',
+  quake: 'steel',
+  ricochet: 'steel',
+  vento: 'steel',
+  victory: 'steel',
+  mana: 'steel',
+  vortex: 'steel',
+  wraith: 'steel',
+  // Planta
+  lance: 'poison',
+  ammo: 'poison',
+  laurel: 'poison',
+  // Ataques de bestia
+  beast_fire: 'fire',
+  beast_water: 'arcane',
+  beast_electric: 'lightning',
+  beast_stone: 'steel',
+  beast_plant: 'poison',
+  beast_wind: 'steel',
 };
 
-/** ¿Es un arma de fuego (o la evolución de una)? Cuenta para el Hijo de la fortuna. */
+/** ¿Es un arma de fuego (o la evolución de una)? */
 export const isFireWeapon = (id: string) => FAMILY[behaviourOf(id)] === 'fire';
 
 /** Impacto animado de un arma (o de su evolución): `fx_<familia>_hit`. */

@@ -1,7 +1,7 @@
 import type { LocalDate, Timestamp } from '../../core/model';
 import { newStreak, stepStreak, type StreakState } from './rewards';
 import { ranksFor } from '../../core/rank';
-import { PROFILE_ID, type Habit, type HabitKind, type HabitPeriod, type HabitsData, type LedgerEntry } from './model';
+import { PROFILE_ID, type Habit, type HabitKind, type HabitPeriod, type HabitsData } from './model';
 import { formatReminder, parseReminder, REMINDER_PATTERN } from './reminders';
 import { dateInZone, isClosed, periodKey, periodStart, periodsBetween, previousPeriod, type PeriodKey } from './periods';
 
@@ -26,7 +26,7 @@ export function ensureProfile(data: HabitsData, timeZone: string, today: LocalDa
   const stamp = DEFAULT_PROFILE_STAMP;
   return {
     ...data,
-    profile: { id: PROFILE_ID, timeZone, startedOn: today, character: 'wanderer', stage: 'withered_woods', createdAt: stamp, updatedAt: stamp, deletedAt: null },
+    profile: { id: PROFILE_ID, timeZone, startedOn: today, createdAt: stamp, updatedAt: stamp, deletedAt: null },
   };
 }
 
@@ -103,9 +103,6 @@ export function updateHabit(data: HabitsData, id: string, patch: HabitPatch, now
     return { ...h, name, unit, step, targets, updatedAt: now };
   });
 }
-
-export const archiveHabit = (data: HabitsData, id: string, archived: boolean, now: Timestamp) =>
-  changeHabit(data, id, (h) => ((h.archivedAt !== null) === archived ? h : { ...h, archivedAt: archived ? now : null, updatedAt: now }));
 
 /** Máximo de recordatorios por hábito. */
 export const MAX_REMINDERS = 8;
@@ -202,14 +199,10 @@ function closedPeriods(habit: Habit, timeZone: string, today: LocalDate): Period
   return periodsBetween(first, last).filter((k) => isClosed(k, today));
 }
 
-export const rewardId = (habitId: string, key: PeriodKey) => `reward:${habitId}:${key}`;
-
 interface ClosedPeriod {
   key: PeriodKey;
   met: boolean;
   shielded: boolean;
-  /** Racha tras cerrar el periodo. */
-  streak: number;
 }
 
 /** Recorre los periodos cerrados del hábito aplicando rachas y escudos. Devuelve también el estado final. */
@@ -217,45 +210,11 @@ function walkClosed(habit: Habit, amounts: Amounts, timeZone: string, today: Loc
   let state = newStreak();
   const periods = closedPeriods(habit, timeZone, today).map((key) => {
     const met = isMet(habit.kind, amountIn(amounts, habit.id, key), targetFor(habit, key));
-    const { next, shielded } = stepStreak(state, met, habit.period === 'daily');
+    const { next, shielded } = stepStreak(state, met, true);
     state = next;
-    return { key, met, shielded, streak: state.streak };
+    return { key, met, shielded };
   });
   return { periods, state };
-}
-
-/**
- * Cierre de periodos: concede las recompensas de todos los periodos cerrados y cumplidos que aún no la tienen.
- * Es determinista y se puede ejecutar en cualquier momento y dispositivo (al abrir la app, a medianoche…):
- * el id de cada recompensa es fijo, así que nunca se concede dos veces. Una recompensa concedida es definitiva.
- */
-export function evaluateRewards(data: HabitsData, today: LocalDate, now: Timestamp): HabitsData {
-  if (!data.profile) return data;
-  const { timeZone } = data.profile;
-  const granted = new Set(data.ledger.map((e) => e.id));
-  const amounts = amountsOf(data);
-  const rewards: LedgerEntry[] = [];
-  // También los archivados o borrados: sus periodos anteriores a ese momento siguen contando.
-  for (const habit of data.habits) {
-    for (const p of walkClosed(habit, amounts, timeZone, today).periods) {
-      const id = rewardId(habit.id, p.key);
-      if (!p.met || granted.has(id)) continue;
-      rewards.push({
-        id,
-        kind: 'habit_reward',
-        // Los hábitos dan intentos (economy.ts); los puntos de habilidad salen de los pasos.
-        points: 0,
-        gold: 0,
-        habitId: habit.id,
-        period: p.key,
-        details: { streak: p.streak },
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      });
-    }
-  }
-  return rewards.length === 0 ? data : { ...data, ledger: [...data.ledger, ...rewards] };
 }
 
 // ── Rachas e historial ──────────────────────────────────────────────────────────────────────────

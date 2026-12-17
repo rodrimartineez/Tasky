@@ -1,21 +1,24 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FlaskConical, Pencil, Settings2 } from 'lucide-react';
-import { AURA_LEVELS } from '../../game/beast/forms';
+import { auraStyleOf } from '../../game/beast/forms';
 import { Button } from '../../ui/components/Button';
 import { auraOf, EGG_INFO, EGG_KINDS, LADDER, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark, type EggKind } from '../core/beast';
 import { addDays, mondayOf } from '../core/periods';
 import { GAME_BUILD } from '../core/release';
 import { useHabits } from '../state/store';
-import { BeastScene, FORM_NAMES, type Evolution } from './BeastScene';
+import { Affinity } from './Affinity';
+import { BeastScene, formName as nameOf, type Evolution } from './BeastScene';
 import { FlameIcon, WoodIcon } from './PixelIcons';
 import { GOAL_SHARES, useBeast } from './useBeast';
+import { useBeasts } from './useMap';
 import styles from './BeastPage.module.css';
 
 const SEEN_KEY = 'tasky-beast-seen-growth';
 
 /** Nombre de cada peldaño de crecimiento (LADDER en core/beast): etapas y luego colores de aura. */
-const RUNG_NAMES = [FORM_NAMES.egg, FORM_NAMES.cria, FORM_NAMES.joven, FORM_NAMES.adulto, ...AURA_LEVELS.slice(1)];
+/** Nombre de cada peldaño de crecimiento (etapas y niveles de aura) de una bestia. */
+const rungNames = (egg?: EggKind) => [...(['egg', 'cria', 'joven', 'adulto'] as const).map((f) => nameOf(f, egg)), ...auraStyleOf(egg).names.slice(1)];
 const WEEKDAY = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 
 type WeekMark = DayMark | 'future';
@@ -107,15 +110,24 @@ function EggPicker({ onPreviewDone }: { onPreviewDone?: () => void }) {
           </button>
         ))}
       </div>
-      <Button variant="primary" disabled={egg === null && !onPreviewDone} onClick={() => (onPreviewDone ? onPreviewDone() : egg && setBeast({ egg }))}>
-        {onPreviewDone ? 'Volver (vista previa)' : 'Elegir este huevo'}
+      <Button
+        variant="primary"
+        disabled={egg === null && !onPreviewDone}
+        onClick={() => {
+          // En la vista previa (modo desarrollador) el huevo elegido solo cambia la bestia que se muestra.
+          if (!onPreviewDone) return egg && setBeast({ egg });
+          if (egg) setBeast({ shown: egg });
+          onPreviewDone();
+        }}
+      >
+        {onPreviewDone ? (egg ? 'Ver esta bestia' : 'Volver (vista previa)') : 'Elegir este huevo'}
       </Button>
     </div>
   );
 }
 
 /** Nombre de la bestia: se cambia pulsándolo. */
-function BeastName({ name }: { name: string }) {
+function BeastName({ name, egg }: { name: string; egg?: EggKind }) {
   const setBeast = useHabits((s) => s.setBeast);
   const [editing, setEditing] = useState(false);
   if (editing)
@@ -125,7 +137,7 @@ function BeastName({ name }: { name: string }) {
         onSubmit={(e) => {
           e.preventDefault();
           const v = new FormData(e.currentTarget).get('name');
-          if (typeof v === 'string' && v.trim() && v.trim() !== name) setBeast({ name: v });
+          if (typeof v === 'string' && v.trim() && v.trim() !== name) setBeast({ name: v, of: egg });
           setEditing(false);
         }}
       >
@@ -164,7 +176,9 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
   };
 
   const rung = rungOf(b.growth);
-  const formName = b.stage === 'adulto' && b.aura > 0 ? `${FORM_NAMES.adulto} · ${AURA_LEVELS[b.aura]}` : FORM_NAMES[b.stage];
+  const { owned, egg, name } = useBeasts();
+  const rungs = rungNames(egg);
+  const formName = b.stage === 'adulto' && b.aura > 0 ? `${nameOf('adulto', egg)} · ${auraStyleOf(egg).names[b.aura]}` : nameOf(b.stage, egg);
   const toHatch = b.stage === 'egg' ? LADDER[1] - b.growth : 0;
   const toNext = b.nextAt === null ? 0 : b.nextAt - b.growth;
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -178,14 +192,24 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
       <div className={styles.stage}>
       <BeastScene
         className={styles.scene}
-        egg={choice?.egg}
+        egg={egg}
         form={b.stage}
         aura={b.aura}
         progress={b.stage === 'egg' ? b.progress : 0}
         evolution={change?.evolution ?? null}
-        fit={0.75}
-        ground={0.7}
+        res={320}
+        fit={0.9}
+        ground={0.76}
       />
+      {owned.length > 1 && (
+        <div className={styles.beasts} role="radiogroup" aria-label="Tus bestias">
+          {owned.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={k === egg} title={choice ? EGG_INFO[k].label : k} onClick={() => setBeast({ shown: k })}>
+              <BeastScene egg={k} form={b.stage} crop bare />
+            </button>
+          ))}
+        </div>
+      )}
 
       <header className={styles.top}>
         <div className={styles.streak} title={`Mejor racha: ${b.best}`}>
@@ -194,7 +218,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           <span>{b.streak === 1 ? 'día' : 'días'}</span>
         </div>
         <div className={styles.title}>
-          <BeastName name={choice?.name ?? ''} />
+          <BeastName name={name} egg={egg} />
           <small>{formName}</small>
         </div>
         <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
@@ -208,6 +232,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           </small>
         </div>
       </header>
+      {egg && <Affinity egg={egg} />}
       </div>
 
       {change && (
@@ -215,8 +240,8 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           <strong>{change.kind === 'up' ? '¡Ha evolucionado!' : 'Ha retrocedido…'}</strong>
           <span>
             {change.kind === 'up'
-              ? `Ahora es ${RUNG_NAMES[change.rung]}`
-              : `Vuelve a ser ${RUNG_NAMES[change.rung]}. Recupéralo: cada día cuenta doble.`}
+              ? `Ahora es ${rungs[change.rung]}`
+              : `Vuelve a ser ${rungs[change.rung]}. Recupéralo: cada día cuenta doble.`}
           </span>
           <small>Toca para continuar</small>
         </button>
@@ -265,7 +290,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
         <section className={styles.block}>
           <div className={styles.panelHead}>
             <span>{b.stage === 'egg' ? 'Eclosión' : 'Evolución'}</span>
-            {b.nextAt !== null && <small>{RUNG_NAMES[rung + 1]}</small>}
+            {b.nextAt !== null && <small>{rungs[rung + 1]}</small>}
           </div>
           <div className={styles.bar}>
             <i style={{ width: `${b.progress * 100}%` }} />

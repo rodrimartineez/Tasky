@@ -187,13 +187,12 @@ function updateShrines(w: World) {
   }
   // Se activa en cuanto se entra en su círculo: sin quedarse quieto (y sin recibir golpes mientras tanto).
   if (Math.hypot(w.player.x - s.x, w.player.y - s.y) >= SHRINES.radius || w.player.hp <= 0) return;
-  // Dos ofertas distintas (la ofrenda solo si hay oro que ofrecer).
+  // Dos ofertas distintas.
   // Los huecos extra salen con poca probabilidad y solo mientras no se tengan.
   const taken = (id: string) =>
     id === 'slotweapon' ? !!w.extraWeaponSlot : id === 'slotpassive' ? !!w.extraPassiveSlot : (w.rareShrinesUsed ?? []).includes(id);
   const pool = SHRINE_OFFERS.filter(
     (o) =>
-      (o.id !== 'offering' || w.gold >= 10) &&
       (o.id !== 'bonusweapon' || pickChoices(w, 'weapon').length > 0) &&
       (!o.rare || (!taken(o.id) && rand(w) < o.rare)),
   ).map((o) => o.id);
@@ -259,10 +258,6 @@ const SHRINE_TRADES: Record<string, (s: Stats) => void> = {
     s.leech += 0.03;
     s.moveSpeed *= 0.9;
   },
-  fever: (s) => {
-    s.greed *= 1.4;
-    s.curse = (s.curse ?? 1) * 1.1;
-  },
   scholar: (s) => {
     s.growth += 0.25;
     s.area *= 0.85;
@@ -313,10 +308,6 @@ function applyShrine(w: World, id: string) {
     case 'slotpassive':
       w.extraPassiveSlot = true;
       break;
-    case 'treasure':
-      w.gold += 5000;
-      changeStats(w, (s) => void (s.curse = (s.curse ?? 1) * 1.1));
-      break;
     // Elecciones fuera del inventario: se abren en el menú de mejoras al terminar el santuario.
     case 'bonuspassive':
       (w.pendingPicks ??= []).push('passive');
@@ -329,11 +320,7 @@ function applyShrine(w: World, id: string) {
       break;
     case 'cursed':
       changeStats(w, (s) => void (s.curse = (s.curse ?? 1) * 1.15));
-      openChest(w, true);
-      break;
-    case 'offering':
-      w.gold -= Math.floor(w.gold / 2);
-      openChest(w, true);
+      openChest(w);
       break;
     case 'wisdom':
       w.pendingLevels += 2;

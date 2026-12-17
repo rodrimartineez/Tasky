@@ -1,8 +1,9 @@
+import { FOE_ART } from '../foes/art';
+import { HIRES } from '../hires';
 import { describe, expect, it } from 'vitest';
-import { ENEMIES } from '../content/enemies';
 import { PASSIVES } from '../content/passives';
-import { WITHERED_WOODS } from '../content/stages';
 import { WEAPONS } from '../content/weapons';
+import { WORLD_BOSSES, WORLD_ENEMIES, WORLD_STAGES } from '../content/worlds';
 import { PALETTE, SPRITES } from './data';
 
 describe('sprites', () => {
@@ -17,13 +18,15 @@ describe('sprites', () => {
 
   it('existen todos los sprites que usa el contenido', () => {
     const used = [
-      ...ENEMIES.map((e) => e.sprite),
+      ...WORLD_ENEMIES.map((e) => e.sprite),
+      ...WORLD_BOSSES.map((e) => e.sprite),
       ...WEAPONS.map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
-      ...WITHERED_WOODS.props,
-      ...['x_spark', 'x_stinger', 'x_orb', 'x_flask', 'x_thorn', 'hero_0', 'hero_1'],
-      ...['i_xp1', 'i_xp2', 'i_xp3', 'i_coin', 'i_heart', 'i_chest', 'i_magnet'],
+      ...Object.values(WORLD_STAGES).flatMap((s) => s.props),
+      ...['x_spark', 'x_stinger', 'x_orb', 'x_flask', 'x_thorn'],
+      ...['i_xp1', 'i_xp2', 'i_xp3', 'i_heart', 'i_chest', 'i_magnet'],
     ];
-    for (const name of used) expect(SPRITES[name], name).toBeDefined();
+    // Enemigos y jefes se dibujan a 128 px (game/foes) y el resto puede tener su versión de 128 px (game/hires).
+    for (const name of used) expect(SPRITES[name] ?? HIRES[name] ?? FOE_ART[name.slice(2)], name).toBeDefined();
   });
 });

@@ -4,7 +4,7 @@ Diseño de referencia: artefacto «Ciclo del juego: la Bestia». Resumen del cic
 
 - **Hábitos** → 1 de energía (para jugar, máximo 3) y 1 de ADN cada uno, sea del tipo que sea.
 - **ADN** → el jugador elige qué parte le crece a la bestia (garras, cuernos, alas, cola, caparazón, ojos rúnicos, cresta).
-- **Racha** (días seguidos cumpliendo el reto de N hábitos diarios elegido por el jugador; los semanales no cuentan) →
+- **Racha** (días seguidos cumpliendo el reto elegido por el jugador; cada hábito diario o semanal es una unidad, el semanal como mucho una al día) →
   evoluciones a los 3, 7 y 30 días; después, la racha hace crecer el **aura** de la forma final (una gran
   y luego una llama detrás que cambia de color: rojo → azul → morado → blanco; por ejemplo a 45, 100, 200 y 365 días). **Leña**: 1 cada 7 días (máx. 2), salva un día fallado. Fallar sin leña:
   retrocede una etapa (recuperarla cuesta la mitad de días).
@@ -54,11 +54,15 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 
 ## Fase 2 · Pantalla de la bestia, racha y evolución ✔
 - `src/habits/core/beast.ts` (con tests) deduce todo del historial, sin datos nuevos: reto diario (parte elegible de
-  los hábitos diarios de ese día, 60 % por defecto; los semanales no cuentan), racha, leña (1 cada 7 días, máx. 2),
+  los hábitos de ese día, 60 % por defecto; diarios y semanales, el semanal como mucho una unidad al día), racha, leña (1 cada 7 días, máx. 2),
   crecimiento con peldaños (huevo 0 · cría 3 · Ascuín 7 · Dracoígneo 30 · aura 45/100/200/365) y retroceso de un
   peldaño al fallar sin leña, con recuperación al doble de ritmo.
 - Pestaña Bestia a pantalla completa, con la información flotando encima, animación de evolución (parpadeo entre
   formas y destello) y aviso de retroceso. Mascota pequeña en Hoy. Laboratorio en `/habits/bestia-lab`.
+- Varias bestias (2026-12-16): cada bestia tiene su propia racha, mejor racha y crecimiento; la leña es del jugador.
+  Cada día cumplido cuenta solo para la activa (la que se muestra, elegida en el selector de la pestaña Bestia; se
+  guarda con su día), y un fallo solo le rompe la racha y la hace retroceder a ella; las demás descansan sin ganar ni
+  perder. Sin atajos: una bestia nueva empieza de cero.
 - Pendiente: guardar la exigencia del reto en el perfil (ahora se recuerda por dispositivo) cuando se añada la columna.
 
 ## Modo desarrollador
@@ -72,7 +76,7 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Intentos → energía (máx. 3, cada partida gasta 1). Cada hábito cumplido da 1 de energía y 1 de ADN al momento.
 - La fuerza de la bestia (las mejoras de siempre) se paga con ADN y es por temporada; las compras antiguas con puntos
   ya no cuentan. Jugar y Progreso rehechos con la bestia, la energía, el ADN y los pasos.
-- Las cartas (arcanas) se desbloquean con la mejor racha de la bestia: 5, 10, 20, 30, 45, 70, 100 y 150 días.
+- ~~Las cartas (arcanas)~~: retiradas el 2026-12-16.
 - Pendiente: las partes (3 tamaños, huecos por etapa) pasan a la fase 4, cuando la bestia entre en las partidas.
 
 ## Fase 4 · Partidas con la bestia
@@ -81,27 +85,109 @@ oro y mejoras permanentes por pasos. El juego empieza una temporada nueva (`rele
 - Fragmentos para mejorar partes. Fuera oro, niveles numerados y personajes; dificultad por zona. Reequilibrio con
   los estudios de `src/habits/balance/`.
 
-## Fase 5 · Mundos por pasos y huevos ✔ (hecha antes que la 4)
-- Los pasos desde que se elige el huevo mueven a la bestia (`core/map.ts`, calculado, sin guardar nada).
-- Un mundo por huevo (decidido el 2026-12-15): el primero es el del huevo elegido; después, los de los otros cuatro;
-  al final, la bruma profunda, sin final. Tierras de Ceniza, Mar Hundido, Cumbres de Tormenta, Glaciar Blanco y Bosque Umbrío.
-- Cada mundo: 4 zonas (escenarios, cada mundo empieza uno más difícil) de 10 casillas = 40 casillas; cuestan de
-  2.000 + 1.000·mundo a 10.000 más (unos 35–55 días por mundo a 8.000 pasos diarios). La última casilla de cada zona
-  es un jefe: los pasos se guardan hasta ganar una partida en esa zona. El guardián del final abre el mundo siguiente
-  y da su huevo (criarlo, en la fase 6).
-- Mapa en un lienzo infinito (sin bordes): terreno en píxeles generado por mundo y ambientado en su poder (lava y
-  ascuas, mar e islas, pizarra con grietas y rayos, nieve y cristales, ciénagas y setas que brillan, bruma gris).
-  Los caminos serpentean en distintas direcciones y cada zona se abre en 2–3 caminos que se juntan ante el jefe;
-  en cada bifurcación se toca el camino a seguir (asientos gratis `unlock:sN:route:<n>`; si no, sigue de frente).
-  Todos los caminos tienen las mismas casillas: elegir cambia lo que se descubre, no los pasos.
-- Zoom (rueda, pellizco, botones) y arrastre; niebla densa que solo deja ver lo recorrido, la casilla actual
-  y los caminos que se abren delante. Los mundos recorridos se pueden volver a mirar. Modo desarrollador: pasos de más y jefes vencidos solos.
-- Pendiente con la fase 4: que el jefe de la partida sea el de la zona y su dificultad dependa de ella.
+### Rediseño de la partida (2026-12-16, decidido con el usuario) ✔
+- **Bucle:** hábitos → energía y ADN · pasos → avanzar en el mapa · partida (desde el botón Jugar del mapa) → superar
+  el nivel y ganar ADN: 2 por nivel, +5 si tenía jefe (múltiplos de 7) y +10 el jefe del mundo (nivel 21)
+  (`levelDna`, habits/core/economy.ts). El ADN se gasta en la pestaña **Mejoras** (antes «Jugar»).
+- **Mejoras de ADN** (iguales para todas las bestias): Vigor (vida), Garras (daño), Agilidad (velocidad), Piel dura
+  (armadura), Instinto (recogida), Ferocidad (daño del ataque de la bestia), Vínculo (duración de la furia), Hambre
+  (experiencia) y Segundo aliento (revivir). Fuera las demás (área, enfriamiento, críticos, proyectiles, descartes…).
+- **Huecos:** 4 armas y 4 pasivas, más el ataque de la bestia en un hueco fijo propio (no sale en las cartas ni en los
+  cofres, no se purga).
+- **Ataque de la bestia:** sube un nivel cada vez que sube el jugador. Su fuerza = forma (cría 1, joven 1,3, adulta
+  1,6) × Ferocidad (`FORM_POWER` en content/run.ts, `syncBeast` en
+  sim/upgrades.ts). Con la bestia adulta (2.ª fase), aunque acabe de llegar, la partida empieza con el ataque ya
+  evolucionado (`BEAST_EVOLUTIONS`: Garra Infernal, Marea de Burbujas, Tormenta Voltaica, Terremoto, Zarzal Salvaje,
+  Huracán).
+- **Frenesí = furia:** al activarse, la bestia se transforma (más grande, con destellos) y solo su ataque hace ×3 de
+  daño y ×3 de área.
+- **Afinidad de elemento:** solo las armas tienen elemento; las del elemento de la bestia hacen un 25 % más de daño
+  (las evoluciones heredan el de su base). Las pasivas no tienen elemento: solo dan estadísticas y sirven para
+  evolucionar armas. Tabla en content/elements.ts:
+  - Fuego: Látigo, Llamas Rúnicas, Mecha Detonante, Aura.
+  - Agua: Varita Arcana, Agua Bendita, Reloj de Escarcha, Pez Cambiante, Esferas de Agua (antes Biblia; evol. Géiser
+    Orbital).
+  - Eléctrico: Anillo de Rayos, Arco Voltaico, Láser Pulsante, Dados Voltaicos (evol. Jackpot Voltaico).
+  - Piedra: Ariete Rúnico, Martillo Sísmico, Égida Espejo.
+  - Planta: Aguijones de Ámbar, Laurel, Hojas Cortantes (antes Munición; evol. Tormenta de Hojas, ahora con el Tomo).
+  - Viento: Viento Cortante, Singularidad, Almas en Pena, Tajo Vendaval (antes Espada Triunfal; evol. Ojo del Huracán),
+    Corriente Ascendente (antes Haz de Maná; evol. Tornado Celeste).
+  - Pentáculo eliminado. Efectos e iconos rehechos con el aspecto de su elemento.
+- Ataque de bestia: halo y partículas de su elemento en cada disparo e iconos con marco del elemento. Furia propia de
+  cada bestia: aura, partículas, color, tamaño y forma distintos (el agua tiembla, el viento se inclina, la piedra
+  crece más).
+- **Retirado:** escenarios, enemigos y jefes clásicos (y sus tests), modos espejo e infinito, arcanas, oro, personajes
+  y récords. Armas y pasivas se mantienen.
+- Pendiente: enemigos nuevos por mundo; en modo de pruebas ya no se elige nivel ni bestia (se juega
+  el siguiente nivel del mundo que se mire y con la bestia actual).
 
-## Fase 6 · Resto de mascotas
-- Agua, electricidad, blanco y negro: cría, joven y forma final con su aura. Hasta entonces, todos los huevos
-  eclosionan en el zorro.
-- Sus huevos repartidos por las zonas del mapa; pantalla para cambiar de mascota activa.
+## Fase 5 · Los seis mundos ✔ (rehecha el 2026-12-16; sustituye a los mundos por zonas y la bruma)
+- Avance (2026-12-16): cada mundo tiene sus niveles. Los pasos llenan lo que cuesta el nivel siguiente y ahí se
+  paran (lo que sobra se pierde); para seguir hay que superarlo en una partida, que solo se puede empezar con esos
+  pasos completos. Cada partida guarda los pasos que llevaba el día para ordenar la victoria frente a ellos.
+- Mapa interior (2026-12-16): un solo camino de 21 niveles; el 21 es el jefe final (arena con pilares y runas) y el 22
+  es un contador infinito que muestra el nivel. Recompensa visual por seguir: medallas en los niveles 30, 50, 75, 100,
+  150, 200, 300 y 500, que tiñen el contador. Con los seis mundos abiertos la niebla se despeja entre las islas y las
+  sigue rodeando.
+- Crías de las seis bestias (`beast/beasts.ts`; la de fuego es el zorro): ajolote de agua, pollito de rayos,
+  armadillo de roca con cristal, cervatillo de musgo y planeador sobre una nube. En partida ya se juega con la cría
+  (`beast/runSprite.ts`). Joven y forma final de cada una (Ondulín/Leviamar, Voltín/Tronarca, Cantorín/Basaltón,
+  Retoñín/Silvano, Brisín/Vendaval), con aura propia de su elemento y sus cuatro niveles.
+- Seis bestias y seis huevos, cada uno con su dibujo propio: fuego (llamas y ascuas), agua (olas y burbujas),
+  electricidad (rayo que parpadea), piedra (placas de roca y cristal), planta (hojas, enredadera y flor) y viento
+  (remolinos y plumas). El huevo blanco antiguo pasa a ser el de viento; el negro desaparece (pasa a fuego).
+- **Mapa general** (`ui/map/Overview.tsx`): archipiélago sin bordes con los seis mundos repartidos sin filas ni
+  columnas, cada uno con su bioma y su monumento. Los cerrados, bajo una niebla densa e irregular; al vencer un jefe
+  final la niebla se retira despacio y la cámara viaja al mundo nuevo. Zoom y arrastre; al tocar un mundo se entra.
+- **Mundos** (`core/map.ts`, `ui/map/WorldMap.tsx`): el primero es el del huevo elegido; después, el resto en orden
+  (fuego, agua, electricidad, piedra, planta, viento). Tierras de Ceniza, Lagos Cantores, Cumbres de Tormenta, Picos de
+  Cuarzo, Bosque Raíz e Islas del Viento. Cada uno es un recorrido de niveles sin final, en todas direcciones, que se
+  genera a medida que se avanza (16 niveles por delante); cada 7 niveles el camino se abre en 2–3 carriles y se vuelve
+  a juntar (se elige tocando; asientos `unlock:sN:route:<n>`). Niebla del color del mundo que solo deja ver lo
+  recorrido y lo que se abre delante.
+- Niveles 7 y 14: santuarios. Nivel 21: **jefe final de mundo** (abre el siguiente mundo y su huevo). Después, el
+  mismo jefe vuelve cada 7 niveles (28, 35…) como modo infinito; el mundo nunca se cierra.
+- Coste: 2.500 + 500·mundo pasos, 300 más por nivel hasta el 40 y 120 más desde ahí; los jefes, ×1,5. Unos 125.000
+  pasos hasta el jefe final del primer mundo y 180.000 en el sexto (unos cuatro meses a 8.000 pasos diarios).
+- **Mundo activo**: los pasos solo avanzan en el mundo elegido (asientos `unlock:sN:active:<n>` con los pasos que ya
+  llevaba ese día, que se quedan en el anterior). Cada mundo guarda su progreso. Las partidas se juegan en el
+  escenario del mundo activo.
+- Mientras no haya combates, los jefes se superan con pasos. **Escenarios** (`game/content/worlds.ts`): seis nuevos,
+  con su suelo, adornos y partículas, marcados `peaceful`: sin enemigos de ningún tipo; se explora con la bestia y
+  sus armas y se sale desde la pausa.
+- Modo desarrollador (panel «Dev · mapa»): abrir mundos, cambiar el activo, entrar en cualquiera, pasos de más,
+  completar nivel, vencer al próximo jefe, repetir la niebla y las celebraciones, y explorar cualquier escenario
+  (también desde Jugar).
+
+## Fase 6 · Resto de bestias
+- Agua, electricidad, piedra, planta y viento: cría, joven y forma final con su aura, y sus efectos elementales en
+  las partidas. Hasta entonces, todos los huevos eclosionan en el zorro. Pantalla para cambiar de bestia activa.
+
+## Fase 6b · Enemigos de los seis mundos (después de la fase 6)
+Por mundo: 3 enemigos normales (los habituales), 2 élite (más grandes y peligrosos), 1 jefe de nivel y 1 jefe final
+de mundo exclusivo. Al llegar, los escenarios dejan de ser `peaceful` y los jefes del mapa pasan a exigir ganarles.
+
+Reglas actuales de aparición, que se respetarán (comprobadas en el código, sin cambiarlas):
+- **Jefe de escenario** (`stage.boss`, el futuro jefe de nivel): `MAP_BOSSES` en `sim/world.ts`: de 4 a 7 por partida
+  (sorteado con la semilla), en segundos al azar entre el minuto 2 y el 14; antes del minuto 10, dos no salen a menos
+  de 60 s. Como mucho 2 vivos a la vez. En el modo infinito (tras el minuto 15), de 12 a 18 por vuelta y hasta 3 vivos.
+- **Jefe de ciclo** (cada 7 niveles de partida, `isBossLevel` en `content/bosses.ts`): uno por partida, en un segundo
+  al azar entre el minuto 8 y el 13, rotando entre 10 jefes. Su papel lo tomará el jefe final de mundo.
+- La Muerte aparece en el minuto 15 (en los niveles de jefe, tras abrir su cofre).
 
 ## Fase 7 · Pulido
 - Aviso nocturno (racha en peligro), logros, sonidos de evolución, ajustes finales.
+
+## Cambios del 2026-12-17
+
+- **Cierre diario:** la racha, el crecimiento (evoluciones) y el ADN de los hábitos se procesan al cerrarse el día
+  (00:00, o al abrir la app después). Todo se recalcula desde el historial, así que un día nunca cuenta dos veces.
+- **Reto:** cada hábito diario o semanal es una unidad; un semanal aporta como mucho una al día.
+- **Escudos:** también en los semanales (3 semanas completas seguidas → 1 escudo, máx. 1).
+- **ADN:** 1 por hábito diario cumplido y 1 por día en que se registra alguna porción de un semanal. Cofres: el 30 %
+  da de 1 a 5 al azar, sin relación con el enemigo (tope 15 por partida). Niveles: 2; el 7 y el 14, 7; el 21, 17.
+- **Mundos:** terminan en el 21 (se quitan el contador del 22, las medallas y la esencia). Los pasos van solo al
+  mundo activo; al completar el mundo activo y abrirse otro, los pasos pasan solos al nuevo.
+- **Isla del Infinito** (src/game/content/island.ts): se abre al vencer al jefe del sexto mundo. Altar de 999 niveles
+  sin pasos, cada uno en un mundo al azar; dureza ×6 y +5 % cada 7 niveles; cada 7 niveles, jefes (de 1 a 6, como
+  mucho 3 a la vez). ADN por nivel: de 2 a 5 al azar, +5 cada 7.

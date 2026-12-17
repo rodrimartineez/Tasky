@@ -3,34 +3,30 @@ import { create } from 'zustand';
 import { now } from '../../core/clock';
 import { newId } from '../../core/ids';
 import type { LocalDate } from '../../core/model';
-import type { RunMods } from '../../game/sim/types';
 import { emptyHabitsData, HabitsDataError, parseHabitsData } from '../core/data';
 import { demoHabitsData } from '../core/demo';
 import {
-  archiveHabit,
   reorderHabits,
   createHabit,
   deleteHabit,
   ensureProfile,
-  evaluateRewards,
   logHabit,
   updateHabit,
   setReminders,
   type HabitInput,
   type HabitPatch,
 } from '../core/habits';
-import { beastChoiceOf, setBeast, type EggKind } from '../core/beast';
-import { chooseRoute, mapOf, type MapCheat } from '../core/map';
+import { beastChoiceOf, setBeast, type BeastPatch } from '../core/beast';
+import { mapOf, setActiveWorld, type MapCheat } from '../core/map';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
 import {
   buyUpgrade,
   EconomyError,
+  ISLAND_STAGE,
   economyOf,
   finishRun,
-  setLoadout,
   startRun,
-  unlock,
   type Economy,
   type RunOutcome,
 } from '../core/economy';
@@ -57,7 +53,7 @@ interface HabitsState {
   demo: boolean;
   /** Modo desarrollador: crecimiento simulado de la bestia (null = el real). Lo ven todas las pantallas. */
   devGrowth: number | null;
-  /** Modo desarrollador: pasos de más y jefes vencidos solos en el mapa. */
+  /** Modo desarrollador: pasos de más por mundo y mundos abiertos a la fuerza. */
   devMap: MapCheat;
 
   load(storage: HabitsStorage): Promise<void>;
@@ -74,11 +70,13 @@ interface HabitsState {
   setDemo(on: boolean): void;
   setDevGrowth(growth: number | null): void;
   setDevMap(cheat: MapCheat): void;
-  /** Elige por qué camino seguirá la bestia en la casilla `node` de un mundo. */
-  chooseRoute(world: number, node: number, lane: number): void;
+  /**
+   * Cambia el mundo donde se acumulan los pasos. Los que ya lleva hoy se quedan en el anterior, salvo los que pasen de
+   * `before` (pasos de hoy ya repartidos): esos van al nuevo.
+   */
+  setActiveWorld(world: number, before?: number): void;
   createHabit(input: HabitInput): string;
   updateHabit(id: string, patch: HabitPatch): void;
-  archiveHabit(id: string, archived: boolean): void;
   /** Orden manual de un grupo de hábitos (ids en el orden deseado). */
   reorderHabits(orderedIds: string[]): void;
   deleteHabit(id: string): void;
@@ -88,16 +86,14 @@ interface HabitsState {
 
   // Juego (lanzan EconomyError con un mensaje para el usuario si no se puede).
   buyUpgrade(id: string): void;
-  unlock(key: string): void;
-  /** Elige el huevo de la bestia (la primera vez) o cambia su nombre o su reto. */
-  setBeast(patch: { egg?: EggKind; name?: string; share?: number }): void;
-  setLoadout(character: string, stage: string): void;
+  /** Elige el huevo de la bestia (la primera vez) o cambia su nombre, su reto o la bestia que se muestra. */
+  setBeast(patch: BeastPatch): void;
   /**
    * Gasta un intento y devuelve el número de intento, el nivel (0 si no se pudo) y la ayuda de vuelta.
    * En el modo de pruebas no gasta nada ni se registra, y se juega el nivel elegido (`testLevel`).
-   * El escenario es el de la zona del mapa donde está la bestia (`stage`).
+   * El escenario es el de la zona del mapa donde está la bestia (`stage`), o el altar de la Isla del Infinito (`island`).
    */
-  startRun(mods: RunMods, testLevel?: number, arcana?: string[]): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
+  startRun(testLevel?: number, devStage?: string, island?: boolean): { attempt: number; level: number; comeback: Comeback | null; test: boolean; stage: string };
   /** Registra el resultado de una partida real (las de prueba no se registran). */
   finishRun(attempt: number, outcome: RunOutcome): void;
 }
@@ -170,14 +166,13 @@ function persist(data: HabitsData) {
 
 export const useHabits = create<HabitsState>()((set, get) => {
   /**
-   * Aplica un cambio puro de habits/core y después cierra los periodos pendientes:
-   * las recompensas se conceden en cuanto se detectan, con independencia de qué provocó el cambio.
+   * Aplica un cambio puro de habits/core, guarda el resultado y actualiza el día actual.
    */
   const commit = (change: (data: HabitsData) => HabitsData) => {
     if (get().status !== 'ready') return;
     const changed = change(get().data);
     const today = todayIn(changed);
-    const data = evaluateRewards(changed, today, now());
+    const data = changed;
     if (today !== get().today) set({ today });
     if (data === get().data) return;
     set({ data });
@@ -195,9 +190,10 @@ export const useHabits = create<HabitsState>()((set, get) => {
     demo: false,
     devGrowth: null,
     setDevGrowth: (devGrowth) => set({ devGrowth }),
-    devMap: { steps: 0, bosses: false },
+    devMap: { extra: [0, 0, 0, 0, 0, 0], beaten: [0, 0, 0, 0, 0, 0], unlocked: 1 },
     setDevMap: (devMap) => set({ devMap }),
-    chooseRoute: (world, node, lane) => commit((d) => chooseRoute(d, world, node, lane, now())),
+    setActiveWorld: (world, before) =>
+      commit((d) => setActiveWorld(d, world, before ?? economyOf(d, todayIn(d), releaseFor(false)).steps.get(todayIn(d)) ?? 0, now())),
 
     async load(s) {
       storage = s;
@@ -259,7 +255,6 @@ export const useHabits = create<HabitsState>()((set, get) => {
       return id;
     },
     updateHabit: (id, patch) => commit((d) => updateHabit(d, id, patch, now(), todayIn(d))),
-    archiveHabit: (id, archived) => commit((d) => archiveHabit(d, id, archived, now())),
     reorderHabits: (orderedIds) => commit((d) => reorderHabits(d, orderedIds, now())),
     deleteHabit: (id) => commit((d) => deleteHabit(d, id, now())),
     setReminders: (id, times) => commit((d) => setReminders(d, id, times, now())),
@@ -279,23 +274,22 @@ export const useHabits = create<HabitsState>()((set, get) => {
       commit((d) => buyUpgrade(d, id, todayIn(d), now(), releaseFor(false)));
     },
     setBeast: (patch) => commit((d) => setBeast(d, patch, now())),
-    unlock: (key) => commit((d) => unlock(d, key, todayIn(d), now(), releaseFor(get().testMode))),
-    setLoadout: (character, stage) => commit((d) => setLoadout(d, character, stage, now())),
-    startRun(mods, testLevel = 1, arcana = []) {
+    startRun(testLevel = 1, devStage, island = false) {
       const release = releaseFor(get().testMode);
-      // Se juega en la zona del mapa donde está la bestia.
+      // Se juega en el escenario del mundo activo (en el modo desarrollador, en el que se pida).
       const pick = (d: HabitsData) =>
         mapOf(economyOf(d, todayIn(d), release), d, beastChoiceOf(d, release), release.testMode ? get().devMap : null).stage;
-      if (release.testMode) return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: pick(get().data) };
+      if (release.testMode)
+        return { attempt: 0, level: Math.max(1, Math.floor(testLevel)), comeback: null, test: true, stage: island ? ISLAND_STAGE : (devStage ?? pick(get().data)) };
       let level = 0;
       let attempt = 0;
-      let stage = 'withered_woods';
+      let stage = '';
       let comeback: Comeback | null = null;
       commit((d) => {
         const today = todayIn(d);
         comeback = comebackFor(d, today, economyOf(d, today, release).runs, release);
-        stage = pick(d);
-        const started = startRun(d, d.profile?.character ?? 'wanderer', stage, mods, today, now(), comeback?.strength ?? 0, release, arcana);
+        stage = island ? ISLAND_STAGE : pick(d);
+        const started = startRun(d, stage, today, now(), comeback?.strength ?? 0, release);
         level = started.level;
         attempt = started.attempt;
         return started.data;

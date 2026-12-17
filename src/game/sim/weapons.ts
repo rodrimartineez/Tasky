@@ -1,5 +1,5 @@
-import { behaviourOf, hitFxOf, isFireWeapon, PENTAGRAM_COOLDOWN_MIN, WEAPON_BY_ID } from '../content/weapons';
-import { damageEnemy, emit, hasArcana, heal, healPlayer, HOOKS, hurtPlayer, killEnemy, near, nearestEnemy, ON_HIT, queryNear, rand, weaponBoost } from './core';
+import { behaviourOf, hitFxOf, isFireWeapon, WEAPON_BY_ID } from '../content/weapons';
+import { damageEnemy, emit, heal, healPlayer, HOOKS, hurtPlayer, near, nearestEnemy, ON_HIT, queryNear, rand, weaponBoost } from './core';
 import { statsAt } from './upgrades';
 import type { Enemy, ProjKind, Projectile, WeaponState, World } from './types';
 
@@ -79,18 +79,8 @@ function onScreen(w: World): Enemy[] {
 
 const pick = <T>(w: World, list: T[]): T | null => (list.length > 0 ? list[Math.floor(rand(w) * list.length)] : null);
 
-/** Velocidad de proyectiles del jugador; con Noche sin estrellas oscila entre −50 % y +50 % cada 10 s y gana un 1 % por nivel. */
-function projSpeed(w: World): number {
-  const { stats, level } = w.player;
-  if (!hasArcana(w, 'chaos')) return stats.projSpeed;
-  return stats.projSpeed * (1 + 0.5 * Math.sin((w.time * Math.PI * 2) / 10)) * (1 + 0.01 * (level - 1));
-}
-
-/** Proyectiles rectos: los únicos que rebotan (Danza de nácar, Temple de acero). */
-const BOUNCY = new Set<ProjKind>(['bolt', 'lance']);
-
 /** Proyectil con los valores habituales del arma (daño, tamaño, vida, perforación y retroceso). */
-function shot(w: World, ws: WeaponState, index: number, kind: ProjKind, sprite: string, angle: number, speed = ws.stats.speed * projSpeed(w)) {
+function shot(w: World, ws: WeaponState, index: number, kind: ProjKind, sprite: string, angle: number, speed = ws.stats.speed * w.player.stats.projSpeed) {
   const { player } = w;
   const p = spawnProjectile(w, kind, look(ws, sprite), index, player.x, player.y);
   p.vx = Math.cos(angle) * speed;
@@ -101,11 +91,6 @@ function shot(w: World, ws: WeaponState, index: number, kind: ProjKind, sprite: 
   p.life = ws.stats.duration * player.stats.duration;
   p.pierce = ws.stats.pierce;
   p.knockback = ws.stats.knockback;
-  if (BOUNCY.has(kind)) {
-    const bounces = (hasArcana(w, 'waltz') ? 3 : 0) + (hasArcana(w, 'ironblue') ? 3 : 0);
-    if (bounces > 0) p.bounces = bounces;
-    if (hasArcana(w, 'ironblue')) p.pierce += 2;
-  }
   return p;
 }
 
@@ -195,9 +180,9 @@ const WAND_IDS = new Set(['spark', 'constellation']);
 const wand: Fire = (w, ws, index, n) => {
   for (let i = 0; i < n; i++) {
     const p = shot(w, ws, index, 'bolt', 'x_spark', aimAngle(w) + (rand(w) - 0.5) * 0.08);
-    p.pierce = 1 + (hasArcana(w, 'ironblue') ? 2 : 0); // el arma usa `pierce` como número de rebotes
+    p.pierce = 1; // el arma usa `pierce` como número de rebotes
     p.bounces = (p.bounces ?? 0) + ws.stats.pierce;
-    p.color = ws.id === 'constellation' ? 0xfff0a0 : 0x9fd8ff;
+    p.color = ws.id === 'constellation' ? 0xfff0a0 : tint(ws, 0x9fd8ff);
   }
 };
 
@@ -219,9 +204,9 @@ function riteStep(w: World, p: Projectile): number {
     const { x, y, damage, weapon } = p;
     deferred.push(() => {
       const radius = RITE.blast * Math.sqrt(w.player.stats.area);
-      blast(w, x, y, radius, damage * RITE.damage, weapon, 60, 0xb58cff, 0.6, true);
+      blast(w, x, y, radius, damage * RITE.damage, weapon, 60, 0x4fc8ff, 0.6, true);
       emit(w, { type: 'ring', x, y, radius: radius * 1.5, color: 0xffffff });
-      pool(w, weapon, 'x_cloud', x, y, radius * 0.9, damage * RITE.fireDamage, RITE.fire * w.player.stats.duration, 0.5, 0xb58cff);
+      pool(w, weapon, 'x_cloud', x, y, radius * 0.9, damage * RITE.fireDamage, RITE.fire * w.player.stats.duration, 0.5, 0x4fc8ff);
     });
   }
   return k;
@@ -241,7 +226,7 @@ const bible: Fire = (w, ws, index, n) => {
     const p = spawnProjectile(w, 'orbit', look(ws, 'x_orb'), index, player.x, player.y);
     p.angle = (i / n) * Math.PI * 2;
     p.orbitR = ws.stats.area * player.stats.area;
-    p.vx = ws.stats.speed * projSpeed(w);
+    p.vx = ws.stats.speed * w.player.stats.projSpeed;
     p.damage = ws.stats.damage;
     p.radius = 7 * Math.sqrt(player.stats.area);
     p.life = life;
@@ -316,35 +301,6 @@ const lightning: Fire = (w, ws, index, n) => {
       damageEnemy(w, next, ws.stats.damage * TEMPEST.damage, index, 0, 0, true);
     }
   }
-};
-
-/**
- * Pentáculo: borra a los enemigos normales que hay en su radio (élites y jefes solo reciben su daño) y también la
- * experiencia del suelo. La Luna Llena, en cambio, la atrae toda hacia el jugador.
- */
-const pentagram: Fire = (w, ws, index) => {
-  const { player } = w;
-  const radius = ws.stats.area * player.stats.area;
-  const targets = onScreen(w);
-  for (const e of targets) {
-    if (e.elite || e.def.ai === 'boss' || e.def.ai === 'reaper') damageEnemy(w, e, ws.stats.damage, index, 0, 0);
-    else if (!e.dead) {
-      // Borrado: cuenta la vida que le quedaba (como mucho el daño nominal) para el resumen y el equilibrio; contar
-      // siempre el nominal inflaba la cifra con cada enemigo débil de la pantalla.
-      ws.dealt += Math.min(e.hp, ws.stats.damage);
-      killEnemy(w, e);
-    }
-  }
-  const gather = ws.id === 'fullmoon';
-  const retainExperience = ws.level >= 8 ? 1 : Math.floor((ws.level - 1) / 2) * 0.25;
-  for (const item of w.pickups) {
-    if (item.kind !== 'xp' || (!gather && Math.hypot(item.x - player.x, item.y - player.y) > radius)) continue;
-    if (gather) item.pulled = true;
-    else if (retainExperience === 0 || rand(w) >= retainExperience) item.dead = true;
-  }
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius, color: tint(ws, 0xd9b8ff) });
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius: radius * 0.5, color: 0xffffff });
-  emit(w, { type: 'shake', power: 4 });
 };
 
 /** Segundos entre golpes de una columna a un mismo enemigo. */
@@ -642,7 +598,7 @@ HOOKS.crit = (w, weapon) => {
 /** Daño extra por cada 5000 muertes (Respuesta Definitiva y Cenizas de Exizografía). */
 const killBonus = (w: World) => Math.floor(w.kills / 5000);
 
-/** Respuesta Definitiva: una galaxia que arrasa la pantalla durante 10 s; mientras, el jugador es intocable. */
+/** Ojo del Huracán (antes Respuesta Definitiva): un huracán que arrasa la pantalla durante 10 s; mientras, el jugador es intocable. */
 const soleSolution: Fire = (w, ws, index) => {
   const { player } = w;
   const life = ws.stats.duration;
@@ -655,8 +611,8 @@ const soleSolution: Fire = (w, ws, index) => {
   player.hurtTimer = Math.max(player.hurtTimer, life);
   // Entrada a lo grande: ondas que barren la pantalla y un temblor fuerte.
   emit(w, { type: 'ring', x: player.x, y: player.y, radius: 340, color: 0xffffff });
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius: 240, color: 0x8f7bff });
-  emit(w, { type: 'ring', x: player.x, y: player.y, radius: 140, color: 0xff7ac3 });
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius: 240, color: 0x9ff0e6 });
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius: 140, color: 0x3fb8c8 });
   emit(w, { type: 'shake', power: 8 });
 };
 
@@ -720,6 +676,14 @@ HOOKS.burnt = (w, e) => {
   const ws = w.player.weapons[burnW];
   if (!ws) return;
   const radius = PYRE.eruption * Math.sqrt(w.player.stats.area);
+  // Círculo Infernal: el fuego solo salta a los de alrededor, sin explosión.
+  if (ws.id === 'muspell') {
+    deferred.push(() => {
+      const count = queryNear(x, y, radius);
+      for (let i = 0; i < count; i++) ignite(near[i], burnW, burnD / PYRE.dot);
+    });
+    return;
+  }
   deferred.push(() => {
     blast(w, x, y, radius, (burnD / PYRE.dot) * PYRE.blow, burnW, 80, 0xff7a1a, 0.5, true);
     const count = queryNear(x, y, radius);
@@ -737,7 +701,7 @@ const misspell: Fire = (w, ws, index, n) => {
   ws.step = (ws.step ?? 0) + 1;
   for (let i = 0; i < n; i++) {
     const angle = ring ? (i / n + (ws.step % 2) / (2 * n)) * Math.PI * 2 : facing(w) + (rand(w) - 0.5) * 0.9;
-    const p = shot(w, ws, index, 'flare', 'x_flare', angle, ws.stats.speed * projSpeed(w) * 2); // alcance ×2
+    const p = shot(w, ws, index, 'flare', 'x_flare', angle, ws.stats.speed * w.player.stats.projSpeed * 2); // alcance ×2
     p.damage = ws.stats.damage;
     p.orbitR = p.radius; // radio final de la llamarada
     p.total = p.life;
@@ -881,7 +845,7 @@ const wraith: Fire = (w, ws, index) => {
   p.damage = ws.stats.damage;
   p.radius = ws.stats.area * player.stats.area;
   p.orbitR = ws.stats.duration * player.stats.duration;
-  p.vx = ws.stats.speed * projSpeed(w);
+  p.vx = ws.stats.speed * w.player.stats.projSpeed;
   p.life = 8;
   p.color = tint(ws, 0x9fc4ff);
   p.tx = t.x;
@@ -1130,8 +1094,8 @@ const tuna3: Fire = (w, ws, index, n) => {
     const p = shot(w, ws, index, 'leap', 'x_tuna', -Math.PI / 2);
     p.x = player.x + from * (VIEW.hw - 30) * (0.5 + rand(w) * 0.5);
     p.y = player.y + VIEW.hh;
-    p.vx = -from * ws.stats.speed * 0.45 * projSpeed(w);
-    p.vy = -ws.stats.speed * 1.4 * projSpeed(w);
+    p.vx = -from * ws.stats.speed * 0.45 * w.player.stats.projSpeed;
+    p.vy = -ws.stats.speed * 1.4 * w.player.stats.projSpeed;
     p.radius = Math.max(8, p.radius);
     p.total = 0; // 0 = en el aire; 1 = anclado al jugador
     p.life += 2;
@@ -1287,7 +1251,7 @@ const singularity: Fire = (w, ws, index, n) => {
     const p = spawnProjectile(w, 'vortex', 'px', index, player.x, player.y);
     p.tx = player.x + Math.cos(angle) * dist;
     p.ty = player.y + Math.sin(angle) * dist;
-    const speed = ws.stats.speed * projSpeed(w);
+    const speed = ws.stats.speed * w.player.stats.projSpeed;
     p.vx = Math.cos(angle) * speed;
     p.vy = Math.sin(angle) * speed;
     p.radius = 5;
@@ -1316,7 +1280,7 @@ export const STING = { sow: { min: 0.1, max: 0.24, cap: 36 }, stack: 3, evolvedS
 function sting(w: World, ws: WeaponState, index: number, x: number, y: number, angle: number, shard = false, planted = false) {
   const { player } = w;
   const p = spawnProjectile(w, 'sting', look(ws, 'x_stinger'), index, x, y);
-  const speed = ws.stats.speed * projSpeed(w);
+  const speed = ws.stats.speed * w.player.stats.projSpeed;
   p.vx = Math.cos(angle) * speed;
   p.vy = Math.sin(angle) * speed;
   p.angle = angle;
@@ -1434,8 +1398,8 @@ function press(w: World, ws: WeaponState, index: number, pairs: number, first: E
       const p = shot(w, ws, index, 'ram', 'x_press', axis + (dir > 0 ? Math.PI : 0), 0);
       p.x = cx + Math.cos(axis) * PRESS.gap * dir;
       p.y = cy + Math.sin(axis) * PRESS.gap * dir;
-      p.vx = ((cx - p.x) / life) * projSpeed(w);
-      p.vy = ((cy - p.y) / life) * projSpeed(w);
+      p.vx = ((cx - p.x) / life) * w.player.stats.projSpeed;
+      p.vy = ((cy - p.y) / life) * w.player.stats.projSpeed;
       p.life = life;
       p.pierce = 999;
       p.total = 0;
@@ -1545,14 +1509,15 @@ function land(w: World, p: Projectile) {
     }
     const ws = w.player.weapons[weapon];
     if (ws?.id !== 'scythe') return;
-    // Gran Jackpot: tres caras iguales o dos seises en la misma tirada → lluvia de monedas en toda la pantalla.
+    // Jackpot Voltaico: tres caras iguales o dos seises en la misma tirada → descargas en toda la pantalla.
     const rolls = (ws.rolls ??= []);
     rolls.push(face);
     const same = rolls.filter((r) => r === face).length;
     if (same < 3 && rolls.filter((r) => r === 6).length < 2) return;
     ws.rolls = [];
     for (const e of onScreen(w)) {
-      emit(w, { type: 'puff', x: e.x, y: e.y - 6, color: 0xffd75e, count: 3 });
+      emit(w, { type: 'puff', x: e.x, y: e.y - 6, color: 0xffe14a, count: 3 });
+      emit(w, { type: 'line', x: e.x + 6, y: e.y - 60, x2: e.x, y2: e.y - 4, color: 0x9fe6ff });
       damageEnemy(w, e, damage * DICE.jackpot, weapon, 0, 0, true);
     }
     emit(w, { type: 'shake', power: 2.5 });
@@ -1597,7 +1562,7 @@ const powder: Fire = (w, ws, index, n) => {
     p.damage = ws.stats.damage;
     p.radius = area;
     p.knockback = ws.stats.knockback;
-    p.vx = ws.stats.speed * projSpeed(w);
+    p.vx = ws.stats.speed * w.player.stats.projSpeed;
     p.total = -i * POWDER.waveDelay; // < 0: aún no ha prendido
     p.orbitR = 0; // siguiente grano
     p.life = 30;
@@ -1690,6 +1655,441 @@ ON_HIT.pyre = (w) => healPlayer(w, 0.4);
 ON_HIT.cataract = (_w, e) => void (e.sap = Math.max(0.2, (e.sap ?? 1) * 0.95));
 
 /** Comportamiento por id: el de la propia arma o evolución si lo tiene; si no, el de su arma base. */
+// ── Ataques de bestia (propios: no copian ninguna arma del catálogo) ───────────────────────────────
+
+const TAU = Math.PI * 2;
+/** Gira `a` hacia `b` como mucho `max` radianes. */
+function turnToward(a: number, b: number, max: number) {
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + Math.max(-max, Math.min(max, diff));
+}
+/** ¿Es un enemigo al que se puede inmovilizar o arrastrar? (la Muerte no) */
+const movable = (e: Enemy) => e.def.ai !== 'reaper';
+
+/**
+ * Aliento de Brasa / del Volcán: chorro de fuego continuo (`breath`) pegado a la bestia que gira hacia el grupo más
+ * cercano. Daña en el cono cada `tick` s (media apertura `half`, `halfVolcano` en el Volcán) y deja brasas en el suelo
+ * (`patch`: segundos entre ellas; `patchLife`, `patchTick` y `patchDamage` × el daño del tick). Al apagarse, el Volcán
+ * hace brotar `tongues` lenguas de lava en el extremo, de daño `tongueDamage` × el del tick.
+ */
+export const BREATH = { tick: 0.12, half: 0.4, halfVolcano: 0.5, turn: 4, patch: 0.4, patchLife: 2, patchTick: 0.4, patchDamage: 0.7, tongues: 5, tongueDamage: 4, tongueRadius: 20 };
+const breath: Fire = (w, ws, index, n) => {
+  const { player } = w;
+  const volcano = ws.id === 'beast_fire_evo';
+  const aim = aimAngle(w, 160);
+  for (let i = 0; i < n; i++) {
+    const p = spawnProjectile(w, 'breath', 'px', index, player.x, player.y);
+    p.sy = (i / n) * TAU; // desfase respecto al grupo más cercano (los siguientes alientos, hacia otros lados)
+    p.angle = aim + p.sy;
+    p.orbitR = ws.stats.area * player.stats.area;
+    p.life = p.sx = ws.stats.duration * player.stats.duration;
+    p.damage = ws.stats.damage;
+    p.knockback = ws.stats.knockback;
+    p.tx = volcano ? BREATH.halfVolcano : BREATH.half;
+    p.total = 0;
+    p.color = tint(ws, 0xff7a24);
+  }
+};
+
+/** Daño del chorro en su cono y, de vez en cuando, una brasa en el suelo bajo él. */
+function breathTick(w: World, p: Projectile) {
+  const { player } = w;
+  const reach = p.orbitR;
+  const [dx, dy] = [Math.cos(p.angle), Math.sin(p.angle)];
+  const count = queryNear(player.x + dx * reach * 0.5, player.y + dy * reach * 0.5, reach * 0.62);
+  const targets = near.slice(0, count);
+  for (const e of targets) {
+    const ex = e.x - player.x;
+    const ey = e.y - player.y;
+    const d = Math.hypot(ex, ey) || 1;
+    if (d > reach + e.radius) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(ey, ex) - p.angle), Math.cos(Math.atan2(ey, ex) - p.angle)));
+    if (off > p.tx + Math.atan2(e.radius, d)) continue;
+    damageEnemy(w, e, p.damage, p.weapon, dx * p.knockback, dy * p.knockback);
+    if (rand(w) < 0.25) hitFx(w, p, e.x, e.y);
+  }
+  if (rand(w) < BREATH.tick / BREATH.patch) {
+    const a = p.angle + (rand(w) - 0.5) * p.tx * 1.3;
+    const r = reach * (0.4 + rand(w) * 0.55);
+    const { weapon, damage } = p;
+    const [x, y] = [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r];
+    deferred.push(() => pool(w, weapon, 'x_magma', x, y, 11 + reach * 0.07, damage * BREATH.patchDamage, BREATH.patchLife, BREATH.patchTick, 0xff5a1f));
+  }
+}
+
+/** Lenguas de lava del Aliento del Volcán al apagarse. */
+function lavaTongues(w: World, p: Projectile) {
+  const { player } = w;
+  const radius = BREATH.tongueRadius * Math.sqrt(player.stats.area);
+  for (let k = 0; k < BREATH.tongues; k++) {
+    const a = p.angle + (k / (BREATH.tongues - 1) - 0.5) * p.tx * 1.7;
+    const r = p.orbitR * (0.7 + (k % 2) * 0.28);
+    const [x, y, damage, weapon] = [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, p.damage * BREATH.tongueDamage, p.weapon];
+    deferred.push(() => {
+      blast(w, x, y, radius, damage, weapon, 40, 0xff5a1f, 0.4, true);
+      pool(w, weapon, 'x_magma', x, y, radius * 0.8, damage * 0.15, 2.4, 0.4, 0xff5a1f);
+    });
+  }
+  emit(w, { type: 'shake', power: 1.6 });
+}
+
+/**
+ * Gran Ola / Maremoto: frente de agua (`tide`) que nace `behind` px a la espalda de la bestia y cruza hacia el grupo
+ * más cercano. Golpea una vez a cada enemigo que toca, lo arrastra con ella (`carry` × su velocidad) y lo daña cada
+ * `tick` s por `drag` × su daño; al romper estalla en espuma (`end` × su daño). El Maremoto lanza otra ola de costado y
+ * frena (`chill` s) a lo que golpea.
+ */
+export const TIDE = { behind: 36, body: 30, tick: 0.3, carry: 0.9, drag: 0.25, end: 0.6, chill: 2 };
+const tide: Fire = (w, ws, index, n) => {
+  const { player } = w;
+  const evo = ws.id === 'beast_water_evo';
+  const aim = aimAngle(w, 200);
+  for (let i = 0; i < n; i++) {
+    for (const turn of evo ? [0, Math.PI / 2] : [0]) {
+      const angle = aim + turn;
+      const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+      const p = spawnProjectile(w, 'tide', 'px', index, player.x - dx * TIDE.behind, player.y - dy * TIDE.behind);
+      const speed = ws.stats.speed * player.stats.projSpeed;
+      p.vx = dx * speed;
+      p.vy = dy * speed;
+      p.angle = angle;
+      p.orbitR = ws.stats.area * player.stats.area;
+      p.life = p.sx = ws.stats.duration * player.stats.duration;
+      p.damage = ws.stats.damage;
+      p.knockback = ws.stats.knockback;
+      p.total = 0;
+      p.color = tint(ws, 0x7fd0ff);
+    }
+  }
+  emit(w, { type: 'shake', power: 0.8 });
+};
+
+function tideStep(w: World, p: Projectile, dt: number) {
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  const speed = Math.hypot(p.vx, p.vy) || 1;
+  const [dx, dy] = [p.vx / speed, p.vy / speed];
+  const half = p.orbitR;
+  const evo = weaponOf(w, p) === 'beast_water_evo';
+  const count = queryNear(p.x - dx * TIDE.body * 0.4, p.y - dy * TIDE.body * 0.4, half + TIDE.body);
+  const band: Enemy[] = [];
+  for (const e of near.slice(0, count)) {
+    const ex = e.x - p.x;
+    const ey = e.y - p.y;
+    const along = ex * dx + ey * dy;
+    const across = ey * dx - ex * dy;
+    if (Math.abs(across) > half + e.radius || along < -TIDE.body || along > 8 + e.radius) continue;
+    band.push(e);
+  }
+  p.total -= dt;
+  const pulse = p.total <= 0;
+  if (pulse) p.total += TIDE.tick;
+  for (const e of band) {
+    if (movable(e)) shove(e, p.vx * dt * TIDE.carry, p.vy * dt * TIDE.carry);
+    if (!p.hit.includes(e.uid)) {
+      p.hit.push(e.uid);
+      damageEnemy(w, e, p.damage, p.weapon, dx * p.knockback, dy * p.knockback);
+      hitFx(w, p, e.x, e.y);
+      if (evo && movable(e)) e.chill = Math.max(e.chill ?? 0, TIDE.chill);
+    } else if (pulse) damageEnemy(w, e, p.damage * TIDE.drag, p.weapon, 0, 0, true);
+  }
+  if (p.life <= 0) {
+    const { x, y, damage, weapon } = p;
+    deferred.push(() => {
+      blast(w, x, y, half * 0.7, damage * TIDE.end, weapon, 30, p.color ?? 0x7fd0ff, 0.5, true);
+      if (evo) for (const e of near.slice(0, queryNear(x, y, half * 0.7))) if (movable(e)) e.chill = Math.max(e.chill ?? 0, TIDE.chill);
+    });
+  }
+}
+
+/**
+ * Jaula Tesla / de Tormenta: planta `amount` pilones (`pierce`) en círculo de radio `orbitR` alrededor de la bestia (`sx`,
+ * `sy`: el centro, que la sigue despacio a `follow` por segundo) unidos por vallas de rayos. Cada `tick` s, lo que toca
+ * una valla (`fence` px) recibe el daño y se frena `chill` s. Al acabar, cada pilón descarga (`discharge` × el daño en
+ * `radius` px). El Tormenta gira a `speed` rad/s. `ty` = duración total, para el dibujo.
+ */
+export const CAGE = { tick: 0.25, fence: 7, chill: 0.7, follow: 1.5, discharge: 3, evoDischarge: 5, radius: 30, charge: 0.6 };
+const cage: Fire = (w, ws, index) => {
+  const { player } = w;
+  const life = ws.stats.duration * player.stats.duration;
+  // Si ya hay una jaula de esta arma, se renueva en vez de apilar otra.
+  const live = w.projectiles.find((q) => q.kind === 'cage' && q.weapon === index && !q.dead);
+  const p = live ?? spawnProjectile(w, 'cage', 'px', index, player.x, player.y);
+  p.life = p.ty = life;
+  p.orbitR = ws.stats.area * player.stats.area;
+  p.pierce = Math.max(3, Math.round(ws.stats.amount));
+  p.vx = ws.stats.speed;
+  p.damage = ws.stats.damage;
+  p.color = tint(ws, 0xffe14a);
+  if (!live) {
+    p.sx = player.x;
+    p.sy = player.y;
+    p.angle = facing(w);
+    p.total = 0;
+    emit(w, { type: 'ring', x: player.x, y: player.y, radius: p.orbitR, color: p.color });
+    emit(w, { type: 'shake', power: 1 });
+  }
+};
+
+/** Posición de cada pilón de una jaula. */
+const cagePylons = (p: Projectile) => Array.from({ length: p.pierce }, (_, i) => [p.sx + Math.cos(p.angle + (i / p.pierce) * TAU) * p.orbitR, p.sy + Math.sin(p.angle + (i / p.pierce) * TAU) * p.orbitR] as const);
+
+function cageStep(w: World, p: Projectile, dt: number) {
+  const { player } = w;
+  const k = Math.min(1, CAGE.follow * dt);
+  p.sx += (player.x - p.sx) * k;
+  p.sy += (player.y - p.sy) * k;
+  p.x = p.sx;
+  p.y = p.sy;
+  p.angle += p.vx * dt;
+  const nodes = cagePylons(p);
+  p.total -= dt;
+  if (p.total <= 0) {
+    p.total += CAGE.tick;
+    const zapped = new Set<Enemy>();
+    for (let i = 0; i < nodes.length; i++) {
+      const [ax, ay] = nodes[i];
+      const [bx, by] = nodes[(i + 1) % nodes.length];
+      const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      for (const e of near.slice(0, queryNear(mx, my, len / 2 + CAGE.fence + 8))) {
+        const u = Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / (len * len)));
+        if (Math.hypot(e.x - (ax + (bx - ax) * u), e.y - (ay + (by - ay) * u)) <= CAGE.fence + e.radius * 0.6) zapped.add(e);
+      }
+    }
+    for (const e of zapped) {
+      damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+      if (movable(e)) e.chill = Math.max(e.chill ?? 0, CAGE.chill);
+      if (rand(w) < 0.5) hitFx(w, p, e.x, e.y);
+    }
+  }
+  if (p.life <= 0) {
+    const evo = weaponOf(w, p) === 'beast_electric_evo';
+    const radius = CAGE.radius * Math.sqrt(player.stats.area);
+    const { damage, weapon, color } = p;
+    nodes.forEach(([x, y], i) => {
+      const [nx, ny] = nodes[(i + 1) % nodes.length];
+      emit(w, { type: 'line', x, y: y - 9, x2: nx, y2: ny - 9, color: color ?? 0xffe14a });
+      deferred.push(() => blast(w, x, y, radius, damage * (evo ? CAGE.evoDischarge : CAGE.discharge), weapon, 20, color ?? 0xffe14a, 0.4, true));
+    });
+    emit(w, { type: 'flash', color: color ?? 0xffe14a, power: 0.18 });
+    emit(w, { type: 'shake', power: 1.8 });
+  }
+}
+
+/**
+ * Espinas de Cuarzo / Estrella de Cuarzo: cada línea (`quartz`) parte de la bestia (`sx`, `sy`) hacia `angle` y brota tramo
+ * a tramo (uno cada `vx` s, cada `gap` px) hasta `orbitR`; cada espina golpea una vez a cada enemigo de la línea (`hit`
+ * px). La Estrella sale en estrella (las líneas, repartidas en círculo) y, tras `pause` s, vuelve a brotar hacia dentro
+ * golpeando de nuevo. `tx` = siguiente tramo por brotar, `total` = duración total.
+ */
+export const QUARTZ = { gap: 16, fan: 0.3, hit: 12, pause: 0.15 };
+const quartzSegments = (p: Projectile) => Math.max(2, Math.round(p.orbitR / QUARTZ.gap));
+const quartz: Fire = (w, ws, index, n) => {
+  const { player } = w;
+  const evo = ws.id === 'beast_stone_evo';
+  const aim = aimAngle(w, 180);
+  const reach = ws.stats.area * player.stats.area;
+  const segs = Math.max(2, Math.round(reach / QUARTZ.gap));
+  const stepT = QUARTZ.gap / Math.max(1, ws.stats.speed * player.stats.projSpeed);
+  for (let i = 0; i < n; i++) {
+    const p = spawnProjectile(w, 'quartz', 'px', index, player.x, player.y);
+    p.angle = evo ? aim + (i / n) * TAU : aim + (i - (n - 1) / 2) * QUARTZ.fan;
+    p.orbitR = reach;
+    p.vx = stepT;
+    p.tx = 0;
+    p.radius = QUARTZ.hit * Math.sqrt(player.stats.area);
+    p.life = p.total = segs * (evo ? 2 : 1) * stepT + (evo ? QUARTZ.pause : 0) + ws.stats.duration * player.stats.duration;
+    p.damage = ws.stats.damage;
+    p.knockback = ws.stats.knockback;
+    p.color = tint(ws, 0xc9a06a);
+  }
+};
+
+function quartzStep(w: World, p: Projectile) {
+  const evo = weaponOf(w, p) === 'beast_stone_evo';
+  const segs = quartzSegments(p);
+  const last = evo ? segs * 2 : segs;
+  const elapsed = p.total - p.life;
+  while (p.tx < last && elapsed >= p.tx * p.vx + (p.tx >= segs ? QUARTZ.pause : 0)) {
+    const k = p.tx++;
+    const inward = k >= segs;
+    if (k === segs) p.hit.length = 0; // la pasada hacia dentro vuelve a golpear
+    const dist = ((inward ? last - 1 - k : k) + 1) * QUARTZ.gap;
+    const [dx, dy] = [Math.cos(p.angle), Math.sin(p.angle)];
+    const [x, y] = [p.sx + dx * dist, p.sy + dy * dist];
+    const sign = inward ? -1 : 1;
+    for (const e of near.slice(0, queryNear(x, y, p.radius + 6))) {
+      if (p.hit.includes(e.uid) || Math.hypot(e.x - x, e.y - y) > p.radius + e.radius) continue;
+      p.hit.push(e.uid);
+      damageEnemy(w, e, p.damage, p.weapon, dx * p.knockback * sign, dy * p.knockback * sign);
+      hitFx(w, p, e.x, e.y);
+    }
+    emit(w, { type: 'puff', x, y, color: p.color ?? 0xc9a06a, count: 2 });
+    if (k === segs - 1 || k === last - 1) emit(w, { type: 'shake', power: 0.5 });
+  }
+}
+
+/**
+ * Raíces Voraces / Jardín Voraz: brotan bajo los `amount` enemigos más cercanos (a `range` px) y los inmovilizan
+ * (`root`) mientras duran; cada `tick` s les drenan el daño del arma y curan `heal` a la bestia. Al soltar a su presa, el
+ * Jardín florece (`bloom` × el daño de un tick, en `bloomRadius` × el tamaño de la raíz, durante `bloomTime` s). `hit[0]` =
+ * uid de la presa, `tx` = duración total, `ty` = 1 mientras florece.
+ */
+export const ROOTS = { range: 170, tick: 0.35, heal: 0.9, bloom: 5, bloomRadius: 1.7, bloomTime: 0.4 };
+const roots: Fire = (w, ws, index, n) => {
+  const { player } = w;
+  const evo = ws.id === 'beast_plant_evo';
+  const hold = ws.stats.duration * player.stats.duration;
+  // La Muerte no se atrapa; los jefes y élites, solo una fracción del tiempo.
+  const skip = w.enemies.filter((e) => (e.root ?? 0) > 0 || e.def.ai === 'reaper').map((e) => e.uid);
+  for (let i = 0; i < n; i++) {
+    const e = nearestEnemy(w, player.x, player.y, ROOTS.range, skip);
+    if (!e) break;
+    skip.push(e.uid);
+    const seconds = hold * (e.elite || e.def.ai === 'boss' ? FREEZE_TOUGH : 1);
+    e.root = Math.max(e.root ?? 0, seconds);
+    const p = spawnProjectile(w, 'roots', 'px', index, e.x, e.y);
+    p.hit.push(e.uid);
+    p.radius = ws.stats.area * player.stats.area + e.radius * 0.5;
+    p.life = p.tx = seconds;
+    p.ty = 0;
+    p.total = 0;
+    p.damage = ws.stats.damage;
+    p.color = tint(ws, 0x7bd34a);
+    p.angle = evo ? 1 : 0;
+    emit(w, { type: 'puff', x: e.x, y: e.y, color: 0x6a4a2a, count: 5 });
+  }
+};
+
+function rootsStep(w: World, p: Projectile, dt: number) {
+  const prey = w.enemies.find((e) => e.uid === p.hit[0]);
+  const gone = !prey || prey.dead;
+  if (p.ty === 1) return; // floreciendo: solo se dibuja
+  if (prey && !gone) {
+    p.x = prey.x;
+    p.y = prey.y;
+    p.total -= dt;
+    if (p.total <= 0) {
+      p.total += ROOTS.tick;
+      damageEnemy(w, prey, p.damage, p.weapon, 0, 0);
+      healPlayer(w, ROOTS.heal);
+    }
+  }
+  if (!gone && p.life > 0) return;
+  // Suelta a su presa: el Jardín florece en espinas; las raíces normales se retiran.
+  if (prey) prey.root = 0;
+  if (p.angle === 1) {
+    p.ty = 1;
+    p.life = ROOTS.bloomTime;
+    const { x, y, damage, weapon, radius, color } = p;
+    deferred.push(() => blast(w, x, y, radius * ROOTS.bloomRadius, damage * ROOTS.bloom, weapon, 40, color ?? 0x7bd34a, 0.6, true));
+  } else p.life = 0;
+}
+
+/**
+ * Ojo del Tifón / Corazón del Tifón: cúpula de viento (`eye`) de radio `orbitR` pegada a la bestia. Mientras dura destruye
+ * los proyectiles enemigos que entran y aparta (`knockback` px/s) a los enemigos, que además reciben su daño cada `tick`
+ * s. Los últimos `close` s se cierra arrastrando hacia dentro (`pull` px/s) lo que hay a `reach` × su radio y, al
+ * terminar, implosiona en `burst` × su radio con `implosion` × el daño. El Huracán deja `twisters` remolinos durante
+ * `twisterLife` s, que atraen (`twisterPull` px/s) y trituran cada `twisterTick` s con `twisterDamage` × el daño.
+ * `sx` = duración total (dibujo).
+ */
+export const EYE = { tick: 0.3, open: 0.25, close: 0.4, pull: 150, reach: 1.3, burst: 0.85, implosion: 6, twisters: 4, twisterLife: 3.2, twisterPull: 70, twisterTick: 0.35, twisterDamage: 0.6, twisterRadius: 17 };
+const eye: Fire = (w, ws, index) => {
+  const { player } = w;
+  const p = spawnProjectile(w, 'eye', 'px', index, player.x, player.y);
+  p.orbitR = ws.stats.area * player.stats.area;
+  p.radius = p.orbitR * 0.3;
+  p.life = p.sx = ws.stats.duration * player.stats.duration;
+  p.damage = ws.stats.damage;
+  p.knockback = ws.stats.knockback;
+  p.total = 0;
+  p.color = tint(ws, 0xe6f2ff);
+  emit(w, { type: 'ring', x: player.x, y: player.y, radius: p.orbitR, color: p.color });
+  emit(w, { type: 'shake', power: 0.8 });
+};
+
+function eyeStep(w: World, p: Projectile, dt: number) {
+  const { player } = w;
+  const evo = weaponOf(w, p) === 'beast_wind_evo';
+  p.x = player.x;
+  p.y = player.y;
+  const age = p.sx - p.life;
+  const closing = p.life < EYE.close;
+  const open = Math.min(1, age / EYE.open);
+  p.radius = p.orbitR * (closing ? 0.35 + 0.65 * (p.life / EYE.close) : 0.3 + 0.7 * (1 - (1 - open) * (1 - open)));
+  // Proyectiles enemigos: la cúpula los destruye.
+  for (const s of w.projectiles) {
+    if (s.kind !== 'enemyShot' || s.dead) continue;
+    if (Math.hypot(s.x - p.x, s.y - p.y) < p.radius + s.radius) {
+      s.dead = true;
+      emit(w, { type: 'puff', x: s.x, y: s.y, color: p.color ?? 0xe6f2ff, count: 4 });
+    }
+  }
+  p.total -= dt;
+  const pulse = p.total <= 0;
+  if (pulse) p.total += EYE.tick;
+  const reach = closing ? p.orbitR * EYE.reach : p.radius;
+  for (const e of near.slice(0, queryNear(p.x, p.y, reach + 6))) {
+    if (!movable(e)) continue;
+    const ex = e.x - p.x;
+    const ey = e.y - p.y;
+    const d = Math.hypot(ex, ey) || 1;
+    if (d > reach + e.radius) continue;
+    if (closing) {
+      // Lo arrastra al centro (sin amontonarse sobre la bestia).
+      shove(e, (-ex / d) * Math.min(EYE.pull * dt, Math.max(0, d - 14)), (-ey / d) * Math.min(EYE.pull * dt, Math.max(0, d - 14)));
+    } else {
+      if (d < p.radius + e.radius) shove(e, (ex / d) * p.knockback * dt, (ey / d) * p.knockback * dt);
+      if (pulse && d < p.radius + e.radius) {
+        damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+        hitFx(w, p, e.x, e.y);
+      }
+    }
+  }
+  if (p.life <= 0) {
+    const { x, y, damage, weapon, orbitR, color } = p;
+    deferred.push(() => {
+      blast(w, x, y, orbitR * EYE.burst, damage * EYE.implosion, weapon, 50, color ?? 0xe6f2ff, 1.8, true);
+      if (evo)
+        for (let k = 0; k < EYE.twisters; k++) {
+          const t = spawnProjectile(w, 'twister', 'px', weapon, x, y);
+          t.sx = x;
+          t.sy = y;
+          t.angle = (k / EYE.twisters) * TAU;
+          t.orbitR = orbitR * 0.55;
+          t.vx = 2.2;
+          t.radius = EYE.twisterRadius;
+          t.life = EYE.twisterLife;
+          t.damage = damage * EYE.twisterDamage;
+          t.total = 0;
+          t.color = color;
+        }
+    });
+  }
+}
+
+/** Remolino del Corazón del Tifón: gira alrededor de su centro, atrae a lo que tiene cerca y lo tritura. */
+function twisterStep(w: World, p: Projectile, dt: number) {
+  p.angle += p.vx * dt;
+  p.x = p.sx + Math.cos(p.angle) * p.orbitR;
+  p.y = p.sy + Math.sin(p.angle) * p.orbitR;
+  p.total -= dt;
+  const pulse = p.total <= 0;
+  if (pulse) p.total += EYE.twisterTick;
+  for (const e of near.slice(0, queryNear(p.x, p.y, p.radius * 2.2))) {
+    if (!movable(e)) continue;
+    const d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (d > p.radius * 2.2 + e.radius) continue;
+    if (d > 4) shove(e, ((p.x - e.x) / d) * Math.min(d - 3, EYE.twisterPull * dt), ((p.y - e.y) / d) * Math.min(d - 3, EYE.twisterPull * dt));
+    if (pulse && d < p.radius + e.radius) {
+      damageEnemy(w, e, p.damage, p.weapon, 0, 0);
+      hitFx(w, p, e.x, e.y);
+    }
+  }
+}
+
 const FIRE: Record<string, Fire> = {
   whip,
   spark: wand,
@@ -1702,7 +2102,6 @@ const FIRE: Record<string, Fire> = {
   cloud: holyWater,
   ricochet: mirror,
   storm: lightning,
-  pentagram,
   mana: songOfMana,
   clock: frostClock,
   laurel,
@@ -1717,18 +2116,22 @@ const FIRE: Record<string, Fire> = {
   chain: chainArc,
   quake,
   vortex: singularity,
+  beast_fire: breath,
+  beast_water: tide,
+  beast_electric: cage,
+  beast_stone: quartz,
+  beast_plant: roots,
+  beast_wind: eye,
   ...TUNA_FIRE,
 };
 
 /** Armas que no usan los proyectiles extra del jugador. */
-const OWN_AMOUNT = new Set(['mana', 'cataract', 'clock', 'eternal', 'laurel', 'thornmail', 'pentagram', 'fullmoon', 'sole', 'ember', 'pyre', 'ricochet', 'luckyblades']);
+const OWN_AMOUNT = new Set(['mana', 'cataract', 'clock', 'eternal', 'laurel', 'thornmail', 'sole', 'ember', 'pyre', 'ricochet', 'luckyblades', 'beast_electric', 'beast_electric_evo', 'beast_wind', 'beast_wind_evo']);
 
 /** Proyectiles de un disparo: los del arma, los del jugador y, en el Láser Pulsante, cuatro haces por cada uno. */
 function amountOf(w: World, ws: WeaponState): number {
   if (OWN_AMOUNT.has(ws.id)) return ws.stats.amount;
   let n = ws.stats.amount + w.player.stats.amount;
-  // Principio: el arma inicial y su evolución ganan 3 proyectiles en lugar de 1 (el +1 general ya está en las estadísticas).
-  if (hasArcana(w, 'beginning') && (ws.id === w.config.startingWeapon || WEAPON_BY_ID.get(ws.id)?.evolvedFrom === w.config.startingWeapon)) n += 2;
   const behaviour = behaviourOf(ws.id);
   if (behaviour === 'phaser') n *= 4;
   // Colmena: al menos un aguijón por dirección.
@@ -1759,24 +2162,17 @@ export function updateWeapons(w: World, dt: number) {
         ws.burstT += def.interval;
       }
     }
-    const fixedCooldown = behaviourOf(ws.id) === 'pentagram';
     // Viento Cortante ataca el doble de a menudo mientras se camina.
-    let rate = !fixedCooldown && behaviourOf(ws.id) === 'vento' && w.player.moving ? 2 : 1;
-    // Reina olvidada: todas las armas se recargan un 50 % más rápido al moverse.
-    if (!fixedCooldown && w.player.moving && hasArcana(w, 'tragic')) rate *= 1.5;
+    const rate = behaviourOf(ws.id) === 'vento' && w.player.moving ? 2 : 1;
     ws.timer -= dt * rate;
     if (ws.timer > 0) continue;
-    ws.timer += fixedCooldown
-      ? Math.max(PENTAGRAM_COOLDOWN_MIN, ws.stats.cooldown)
-      : ws.stats.cooldown * (ws.id === 'sole' ? 1 : w.player.stats.cooldown);
+    ws.timer += ws.stats.cooldown * (ws.id === 'sole' ? 1 : w.player.stats.cooldown);
     const n = amountOf(w, ws);
     if (def.interval && n > 1) {
       fire(w, ws, i, 1);
       ws.burst = (ws.burst ?? 0) + n - 1;
       ws.burstT = def.interval;
     } else fire(w, ws, i, n);
-    // Bruma de cobalto: a veces el arma vuelve a atacar casi al instante.
-    if (!fixedCooldown && hasArcana(w, 'sapphire') && rand(w) < 0.25) ws.timer = Math.min(ws.timer, 0.15);
   }
   flush();
 }
@@ -1827,7 +2223,7 @@ function nova(w: World, p: Projectile, x: number, y: number) {
 
 /** Desvía el proyectil hacia el enemigo más cercano que aún no ha golpeado. Devuelve si ha rebotado. */
 function bounceToNext(w: World, p: Projectile): boolean {
-  const wandLike = WAND_IDS.has(weaponOf(w, p) ?? '');
+  const wandLike = WAND_IDS.has(behaviourOf(weaponOf(w, p) ?? ''));
   let prey = nearestEnemy(w, p.x, p.y, WAND.reach, p.hit);
   if (!prey && wandLike) {
     // La varita no se queda sin objetivos: olvida a los golpeados salvo al último y busca otro.
@@ -2201,7 +2597,7 @@ export function updateProjectiles(w: World, dt: number) {
           const e = near[i];
           if (e.def.ai === 'reaper') continue;
           // Choca con la embestida de un enemigo (normal o élite) y la detiene.
-          if (e.def.ai === 'charger' && e.state === 2) {
+          if ((e.def.ai === 'charger' || e.def.ai === 'zigzag') && e.state === 2) {
             e.state = 0;
             e.t2 = 2;
             e.vx = e.vy = 0;
@@ -2311,7 +2707,7 @@ export function updateProjectiles(w: World, dt: number) {
         const count = queryNear(p.x, p.y, p.radius);
         for (let i = 0; i < count; i++) {
           const e = near[i];
-          const dashing = e.def.ai === 'charger' && e.state === 2;
+          const dashing = (e.def.ai === 'charger' || e.def.ai === 'zigzag') && e.state === 2;
           const push = dashing || (e.shoveT ?? 0) <= w.time;
           let kb = 0;
           if (push) {
@@ -2355,7 +2751,49 @@ export function updateProjectiles(w: World, dt: number) {
         }
         break;
       }
+      case 'breath': {
+        p.x = player.x;
+        p.y = player.y;
+        p.angle = turnToward(p.angle, aimAngle(w, 160) + p.sy, BREATH.turn * dt);
+        p.total -= dt;
+        if (p.total <= 0) {
+          p.total += BREATH.tick;
+          breathTick(w, p);
+        }
+        if (p.life <= 0 && weaponOf(w, p) === 'beast_fire_evo') lavaTongues(w, p);
+        break;
+      }
+      case 'tide':
+        tideStep(w, p, dt);
+        break;
+      case 'cage':
+        cageStep(w, p, dt);
+        break;
+      case 'quartz':
+        quartzStep(w, p);
+        break;
+      case 'roots':
+        rootsStep(w, p, dt);
+        break;
+      case 'eye':
+        eyeStep(w, p, dt);
+        break;
+      case 'twister':
+        twisterStep(w, p, dt);
+        break;
       case 'enemyShot': {
+        // Pluma bumerán: frena en contra de su rumbo inicial hasta pararse y volver por donde vino.
+        if (p.back) {
+          p.vx -= Math.cos(p.angle) * p.back * dt;
+          p.vy -= Math.sin(p.angle) * p.back * dt;
+        }
+        // Disparo que tuerce: gira su velocidad (y su dibujo) a ritmo constante.
+        if (p.curve) {
+          const turn = p.curve * dt;
+          const [c, s] = [Math.cos(turn), Math.sin(turn)];
+          [p.vx, p.vy] = [p.vx * c - p.vy * s, p.vx * s + p.vy * c];
+          p.angle += turn;
+        }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const dx = player.x - p.x;
@@ -2382,8 +2820,8 @@ const weaponOf = (w: World, p: Projectile) => w.player.weapons[p.weapon]?.id;
  */
 const ENEMY_SHOT_LIFE = { hard: 10, soft: 3.5 };
 
-/** Disparo de un enemigo hacia un ángulo. `soft`: de enemigo normal (flechas, espinas): dura menos. Solo la Égida Espejo y su evolución (que los devuelven) y los aguijones clavados (que los frenan) pueden pararlos. */
-export function enemyShot(w: World, x: number, y: number, angle: number, speed: number, damage: number, sprite = 'x_thorn', soft = false) {
+/** Disparo de un enemigo hacia un ángulo. `soft`: de enemigo normal (flechas, espinas): dura menos. Solo la Égida Espejo y su evolución (que los devuelven) y los aguijones clavados (que los frenan) pueden pararlos. `color` tiñe su halo y su estela (el del elemento de quien dispara). */
+export function enemyShot(w: World, x: number, y: number, angle: number, speed: number, damage: number, sprite = 'x_thorn', soft = false, color?: number): Projectile {
   const p = spawnProjectile(w, 'enemyShot', sprite, -1, x, y);
   p.vx = Math.cos(angle) * speed;
   p.vy = Math.sin(angle) * speed;
@@ -2392,5 +2830,7 @@ export function enemyShot(w: World, x: number, y: number, angle: number, speed: 
   p.radius = 3;
   p.life = soft ? ENEMY_SHOT_LIFE.soft : ENEMY_SHOT_LIFE.hard;
   if (soft) p.soft = true;
+  if (color !== undefined) p.color = color;
+  return p;
 }
 

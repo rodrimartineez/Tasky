@@ -43,7 +43,7 @@ export function useHabitViews(): HabitView[] {
         const amount = amountIn(amounts, habit.id, key);
         const target = targetFor(habit, key);
         const results = history(habit, amounts, timeZone, today);
-        const { current, best, shield, charge } = streaks(results, habit.kind, habit.period === 'daily');
+        const { current, best, shield, charge } = streaks(results, habit.kind, true);
         const build = habit.kind === 'build';
         return {
           habit,

@@ -26,7 +26,7 @@ export function BeastPower() {
         <DnaIcon size={40} />
         <div>
           <p className={styles.balanceValue}>{Number.isFinite(eco.dna) ? eco.dna.toLocaleString('es-ES') : '∞'}</p>
-          <p className={styles.balanceLabel}>de ADN: cada hábito cumplido da 1. Gástalo en hacer más fuerte a tu bestia.</p>
+          <p className={styles.balanceLabel}>de ADN: cada hábito cumplido da 1 y cada nivel superado, 2 (más con jefe). Gástalo en hacer más fuerte a tu bestia.</p>
         </div>
       </div>
       <ul className={styles.grid}>

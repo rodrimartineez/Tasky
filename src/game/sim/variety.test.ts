@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_BY_ID } from '../content/enemies';
-import { WITHERED_WOODS } from '../content/stages';
+import { WORLD_STAGES } from '../content/worlds';
 import { BOSS_VARIANTS, FURY, MODIFIER_BY_ID, MODIFIERS, RUN_EVENTS, SHRINES, TRAITS, type EliteTrait } from '../content/variety';
 import { botPlay } from './bot';
 import { damageEnemy, FURY_ACTIVE, furyDuration, furyKills, hurtPlayer, killEnemy, rebuildGrid, spawnEnemy } from './core';
-import { BASE_STATS, passiveLimit, weaponLimit, type RunConfig, type World } from './types';
+import { BASE_STATS, passiveLimit, weaponLimit, type RunConfig, type EnemyDef, type World } from './types';
 import { newWeapon, slotsUsed } from './upgrades';
 import { chooseShrine, rollBossVariant, rollModifier } from './variety';
 import { createWorld, step } from './world';
@@ -13,7 +13,7 @@ const DT = 1 / 60;
 const config = (seed: number, variety = true): RunConfig => ({
   seed,
   level: 1,
-  stage: WITHERED_WOODS,
+  stage: WORLD_STAGES.fire,
   stats: { ...BASE_STATS, maxHp: 1e9 },
   startingWeapon: 'spark',
   sprite: 'hero',
@@ -22,7 +22,8 @@ const config = (seed: number, variety = true): RunConfig => ({
 const run = (w: World, seconds: number) => {
   for (let t = 0; t < seconds; t += DT) step(w, DT, 0, 0);
 };
-const slime = () => ENEMY_BY_ID.get('slime')!;
+/** Perseguidor sencillo (los valores del antiguo «Brote», que ahora se embosca). */
+const slime = (): EnemyDef => ({ ...ENEMY_BY_ID.get('pl_larva')!, hp: 8, speed: 32, damage: 6, radius: 5 });
 /** Mundo con variedad sin sucesos ni santuarios propios (cada test pone los suyos). */
 const quiet = (seed = 5) => {
   const w = createWorld(config(seed));
@@ -131,25 +132,23 @@ describe('variedad: santuarios', () => {
     const arsenal = offer('arsenal');
     expect(arsenal.player.weapons.length).toBe(2);
     expect(arsenal.player.stats.maxHp).toBeCloseTo(1e9 * 0.8);
-    // Pacto de sangre: el arma es adicional, no ocupa uno de los seis huecos (con los seis llenos, llega a siete).
+    // Pacto de sangre: el arma es adicional, no ocupa ninguno de los cuatro huecos (con los cuatro llenos, llega a cinco).
     expect(arsenal.player.weapons.filter((x) => x.bonus)).toHaveLength(1);
     const full = offer('arsenal', (w) => {
-      for (const id of ['whip', 'lance', 'boomerang', 'orbs', 'ember']) w.player.weapons.push(newWeapon(id));
+      for (const id of ['whip', 'lance', 'boomerang']) w.player.weapons.push(newWeapon(id));
     });
-    expect(full.player.weapons).toHaveLength(7);
-    expect(slotsUsed(full)).toBe(6);
+    expect(full.player.weapons).toHaveLength(5);
+    expect(slotsUsed(full)).toBe(4);
     // Huecos extra: independientes entre sí y válidos aunque queden huecos normales.
     const slotWeapon = offer('slotweapon');
-    expect(weaponLimit(slotWeapon)).toBe(7);
-    expect(passiveLimit(slotWeapon)).toBe(6);
+    expect(weaponLimit(slotWeapon)).toBe(5);
+    expect(passiveLimit(slotWeapon)).toBe(4);
     const slotPassive = offer('slotpassive');
-    expect(weaponLimit(slotPassive)).toBe(6);
-    expect(passiveLimit(slotPassive)).toBe(7);
+    expect(weaponLimit(slotPassive)).toBe(4);
+    expect(passiveLimit(slotPassive)).toBe(5);
     const cursed = offer('cursed');
     expect(cursed.player.stats.curse).toBeCloseTo(1.15);
     expect(cursed.chestRewards.length).toBeGreaterThan(0);
-    const offering = offer('offering', (w) => (w.gold = 1000));
-    expect(offering.gold).toBeLessThan(1000 + offering.chestGold!);
     expect(offer('wisdom').pendingLevels).toBe(2);
     // Ofertas de ventaja y precio: cada una cambia estadísticas y deja la partida en marcha.
     expect(offer('glass').player.stats.might).toBeGreaterThan(quiet().player.stats.might);
@@ -171,7 +170,7 @@ describe('variedad: variantes de los jefes', () => {
     const variants = new Set<string | undefined>();
     for (let seed = 1; seed < 60; seed++) {
       const w = quiet(seed);
-      const boss = spawnEnemy(w, ENEMY_BY_ID.get(WITHERED_WOODS.boss)!, 100, 0);
+      const boss = spawnEnemy(w, ENEMY_BY_ID.get(WORLD_STAGES.fire.boss)!, 100, 0);
       const speed = boss.speed;
       const before = w.enemies.length;
       rollBossVariant(w, boss);
@@ -191,7 +190,7 @@ describe('variedad: variantes de los jefes', () => {
       const w = quiet(seed);
       let previous: string | undefined;
       for (let i = 0; i < 8; i++) {
-        const boss = spawnEnemy(w, ENEMY_BY_ID.get(WITHERED_WOODS.boss)!, 100, 0);
+        const boss = spawnEnemy(w, ENEMY_BY_ID.get(WORLD_STAGES.fire.boss)!, 100, 0);
         rollBossVariant(w, boss);
         if (previous) expect(boss.variant).toBeUndefined();
         previous = boss.variant;
@@ -257,6 +256,7 @@ describe('variedad: rasgos de los élites', () => {
 describe('variedad: rachas y furia', () => {
   it('las bajas suben la racha; al llegar a la meta, furia (más daño e inmunidad); un golpe la reinicia', () => {
     const w = quiet();
+    w.config.stage = { ...w.config.stage, spawns: [], events: [] }; // solo cuentan las bajas del test
     w.player.stats.critChance = 0;
     for (let i = 0; i < 10; i++) killEnemy(w, spawnEnemy(w, slime(), 200, 0));
     expect(w.streak).toBe(10);
@@ -307,6 +307,6 @@ describe('variedad: partida completa', () => {
     expect(w.runEventsDone).toBe(2);
     expect(w.shrinesSpawned).toBe(2);
     expect(['playing', 'levelup']).toContain(w.phase);
-    expect([w.player.x, w.player.y, w.player.hp, w.gold].every(Number.isFinite)).toBe(true);
+    expect([w.player.x, w.player.y, w.player.hp].every(Number.isFinite)).toBe(true);
   });
 });

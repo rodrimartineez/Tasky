@@ -31,15 +31,12 @@ export interface Stats {
   /** Multiplicador de experiencia. */
   growth: number;
   /** Multiplicador de oro. */
-  greed: number;
   critChance: number;
   critMult: number;
   /** Veces que se puede revivir en la partida (con media vida y 3 s de invulnerabilidad). */
   revival: number;
   /** Veces por partida que se pueden repetir las opciones de una subida de nivel. */
   rerolls: number;
-  /** Opciones que se pueden descartar para siempre en la partida. */
-  banishes: number;
   /** Fracción del daño causado que se recupera como vida. */
   leech: number;
   /** Maldición: multiplica la vida, la velocidad y el número de enemigos (las partidas guardadas antiguas no la tienen). */
@@ -48,6 +45,8 @@ export interface Stats {
   volatile: number;
   /** Multiplicador de la duración de la furia (las partidas guardadas antiguas no lo tienen). */
   furyTime: number;
+  /** Multiplicador de daño del ataque de la bestia (mejora Ferocidad). */
+  beastMight: number;
 }
 
 export const BASE_STATS: Stats = {
@@ -63,16 +62,15 @@ export const BASE_STATS: Stats = {
   amount: 0,
   pickup: 30,
   growth: 1,
-  greed: 1,
   critChance: 0.05,
   critMult: 2,
   revival: 0,
   rerolls: 0,
-  banishes: 0,
   leech: 0,
   curse: 1,
   volatile: 0,
   furyTime: 1,
+  beastMight: 1,
 };
 
 /** Valores de un arma en su nivel actual (cada comportamiento usa los que necesita). */
@@ -118,7 +116,6 @@ export interface WeaponDef {
   interval?: number;
   /** Probabilidad de crítico propia del arma (se suma a la del jugador). */
   crit?: number;
-  /** Regalo: se añade junto al arma base, que se conserva, y no ocupa hueco. */
 }
 
 export interface PassiveDef {
@@ -132,7 +129,50 @@ export interface PassiveDef {
   apply(stats: Stats, level: number): void;
 }
 
-export type EnemyAi = 'chase' | 'charger' | 'waver' | 'shooter' | 'volley' | 'boss' | 'reaper' | 'egg';
+/**
+ * Comportamiento de un enemigo (sim/world.ts). Los de los mundos de elemento tienen cada uno el suyo (content/worlds.ts):
+ * fuego `kamikaze` `trail` `lobber` `pounce` `nova` · agua `splitter` `sidestep` `puffer` `diver` `shell` · electricidad
+ * `blinker` `zigzag` `pulse` `swoop` `beam` · piedra `roller` `burrow` `hitrun` `crystal` `stomper` · planta `ambush`
+ * `charger` `spore` `snare` `lure` · viento `gust` `strafe` `boomerang` `tornado` `leap`.
+ */
+export type EnemyAi =
+  | 'chase'
+  | 'charger'
+  | 'waver'
+  | 'shooter'
+  | 'volley'
+  | 'boss'
+  | 'reaper'
+  | 'egg'
+  | 'kamikaze'
+  | 'trail'
+  | 'lobber'
+  | 'pounce'
+  | 'nova'
+  | 'splitter'
+  | 'sidestep'
+  | 'puffer'
+  | 'diver'
+  | 'shell'
+  | 'blinker'
+  | 'zigzag'
+  | 'pulse'
+  | 'swoop'
+  | 'beam'
+  | 'roller'
+  | 'burrow'
+  | 'hitrun'
+  | 'crystal'
+  | 'stomper'
+  | 'ambush'
+  | 'spore'
+  | 'snare'
+  | 'lure'
+  | 'gust'
+  | 'strafe'
+  | 'boomerang'
+  | 'tornado'
+  | 'leap';
 
 export interface EnemyDef {
   id: string;
@@ -160,81 +200,80 @@ export interface EnemyDef {
   color?: number;
 }
 
-/** Ataques de los jefes de ciclo y de escenario (sim/bosses.ts): cada uno es exclusivo de un jefe. */
+/** Ataques de los jefes de los mundos (sim/bosses.ts), agrupados por su origen. */
 export type BossPattern =
-  // Guardián del Umbral
-  | 'portcullis'
+  // Guardián y nidada
   | 'cage'
-  | 'slam'
-  | 'summon'
-  // Madre de la Nidada
   | 'eggs'
-  | 'spit'
   | 'brood'
   | 'nest'
-  // Coloso de Piedra
+  // Coloso: terremotos y piedras
   | 'quake'
   | 'stomp'
   | 'wall'
   | 'fist'
-  // Mago de las Sombras
+  | 'rockfall'
+  // Magos: copias, saltos y rayos
   | 'clones'
   | 'blink'
   | 'snipe'
-  | 'pentagram'
-  // Hidra del Pantano
+  | 'thunder'
+  // Hidra: cabezas, mordiscos y zambullidas
   | 'heads'
   | 'lash'
   | 'dive'
   | 'fangs'
-  // Señor de la Plaga
+  // Plaga y esporas
   | 'pools'
   | 'infect'
   | 'miasma'
   | 'spores'
-  // Caballero Espectral
+  // Caballeros del viento
   | 'sweep'
   | 'lunge'
   | 'swords'
   | 'cross'
-  // Fauces del Abismo
+  | 'gale'
+  // Abismo y agua
   | 'gravity'
   | 'spiral'
-  | 'bite'
   | 'tentacles'
-  // Tejedora del Tiempo
+  // Tiempo
   | 'slow'
   | 'clockwork'
   | 'echo'
   | 'rewind'
-  // Jefes de escenario: Roble Anciano, Rey del Pantano, Señor de los Huesos, Titán de Cristal y Señor de la Ceniza
+  // Jefes de nivel
   | 'roots'
   | 'acorn'
   | 'bubbles'
   | 'tide'
-  | 'ossuary'
   | 'corridor'
   | 'prism'
   | 'shards'
   | 'firewall'
   | 'eruption'
-  // Dragón del Eclipse
+  | 'thornring'
+  // Fuego: aliento, meteoros, fénix y volcán
   | 'laser'
   | 'meteors'
   | 'flame'
-  | 'embers';
-
-/**
- * Modificadores de la partida, independientes y combinables:
- * - `infinite`: sin La Muerte ni final; la dificultad sigue creciendo. Llegar al minuto 15 (y vencer al jefe en los
- *   niveles de jefe) supera el nivel; la partida acaba al morir o al salir.
- * - `mirror`: enemigos con el doble de vida y de daño, que dan el doble de oro.
- * Sin ninguno: 15 minutos y aparece La Muerte; superarla es llegar al minuto 15 (y vencer al jefe en los niveles de jefe).
- */
-export interface RunMods {
-  infinite: boolean;
-  mirror: boolean;
-}
+  | 'embers'
+  | 'phoenixdive'
+  | 'rebirth'
+  | 'lavafloor'
+  | 'geyser'
+  | 'fissure'
+  // Piedra y cristal
+  | 'spire'
+  | 'boulder'
+  // Agua, rayo y viento
+  | 'rain'
+  | 'chain'
+  | 'arc'
+  | 'cyclone'
+  | 'downdraft'
+  | 'tempest';
 
 /** Aparición continua de un enemigo entre dos minutos, con ritmo (por segundo) interpolado. */
 export interface SpawnRule {
@@ -265,6 +304,9 @@ export interface StageDef {
   /** Jefe del escenario: aparece `MAP_BOSSES.count` veces por partida en momentos al azar (sim/world.ts). */
   boss: string;
   events: StageEvent[];
+  /** Mundos de elemento: jefe de los niveles 7, 14, 28, 35… y jefe del nivel 21 (content/worlds.ts). */
+  cycleBoss?: string;
+  worldBoss?: string;
 }
 
 export interface RunConfig {
@@ -272,26 +314,25 @@ export interface RunConfig {
   /** Nivel de la partida (1 = la primera que juega el usuario). Ver sim/difficulty.ts. */
   level: number;
   stage: StageDef;
-  /** Estadísticas iniciales (personaje + mejoras permanentes). */
+  /** Estadísticas iniciales (mejoras permanentes). */
   stats: Stats;
+  /** Arma inicial. Con `beast`, es el ataque propio de la bestia (o su evolución), con su hueco fijo. */
   startingWeapon: string;
-  /** Armas adicionales con las que se empieza (personajes especiales). */
-  bonusWeapons?: string[];
-  /** Sprite base del personaje elegido (`<sprite>_0` y `<sprite>_1`). */
+  /**
+   * Bestia de la partida: su elemento (afinidad de armas y pasivas, content/elements.ts) y la fuerza de su ataque
+   * (multiplicador de daño por su forma y sus esencias). Su ataque sube de nivel con el jugador y no ocupa hueco.
+   */
+  beast?: { element: string; power: number };
+  /** Sprite base del héroe (`<sprite>_0` y `<sprite>_1`); en la app, el de la bestia. */
   sprite: string;
-  /** Modificadores de la partida (por defecto, ninguno). */
-  infinite?: boolean;
-  mirror?: boolean;
-  /** Multiplicador de dificultad sobre la del nivel (arcanos y estudios de equilibrio; el reflejo va aparte). Por defecto 1. */
+  /** Multiplicador de dificultad sobre la del nivel (mundo de la partida y estudios de equilibrio). Por defecto 1. */
   difficultyScale?: number;
   /** Jefe de ciclo de esta partida (niveles múltiplos de 7) y vuelta de la rotación (0 = primera). */
   cycleBoss?: { id: string; round: number };
-  /** Rasgo del Oráculo: cada carga del Laurel que se rompe estalla en luz (sim/core.ts `SHIELD_BURST`). */
-  shieldBurst?: boolean;
-  /** Arcanas y arcanas oscuras elegidas (hasta dos): sus efectos van en `stats` o los aplica sim/arcana.ts. */
-  arcana?: string[];
-  /** Multiplicador del oro de la partida (estudios de equilibrio). Por defecto 1. */
-  goldScale?: number;
+  /** Más jefes de ciclo tras el primero (Isla del Infinito): salen según hay hueco, nunca más de tres a la vez. */
+  bossQueue?: { id: string; round: number }[];
+  /** Partida del altar de la Isla del Infinito (content/island.ts). */
+  island?: boolean;
   /**
    * Variedad (content/variety.ts): modificador, sucesos, santuarios, variantes de jefe, rasgos de élite y furia. Solo en
    * las partidas reales; sin ella, la partida es la de siempre (tests y estudios de equilibrio).
@@ -304,6 +345,8 @@ export interface WeaponState {
   level: number;
   /** Arma de un santuario: no ocupa ninguno de los huecos de arma. */
   bonus?: boolean;
+  /** Ataque de la bestia: hueco propio, sube con el nivel del jugador y no sale en las mejoras. */
+  beast?: boolean;
   stats: WeaponStats;
   /** Segundos hasta el próximo ataque. */
   timer: number;
@@ -340,17 +383,15 @@ export interface Player {
   moving: boolean;
   /** Segundos de invulnerabilidad tras un golpe. */
   hurtTimer: number;
+  /** Empujón pendiente (nubecillas, ciclones), en px/s: se amortigua enseguida. */
+  kx?: number;
+  ky?: number;
   /** Segundos de protección exclusiva tras revivir (también protege del tajo de La Muerte). */
   reviveTimer?: number;
   /** Resurrecciones ya gastadas (recomputeStats las descuenta de las que dan las pasivas). */
   revivalsUsed?: number;
   /** Pasivas agotadas (el Pastel de Miel tras su última resurrección): ya no ocupan hueco ni se ofrecen, pero siguen contando para las evoluciones. */
   spentPassives?: string[];
-  /** Canto sanador: vida recuperada que aún no se ha convertido en daño a los enemigos cercanos. */
-  healBlast?: number;
-  /** Hijo de la fortuna: bajas con fuego sin canjear y escalones ya ganados. */
-  heirKills?: number;
-  heirSteps?: number;
   /** Cargas del escudo (Laurel): cada una absorbe un golpe entero. */
   shield?: number;
   /** Segundos seguidos en movimiento (Viento Cortante). */
@@ -366,11 +407,8 @@ export interface Player {
   weapons: WeaponState[];
   /** `bonus`: pasiva de un santuario; no ocupa hueco de pasiva. */
   passives: { id: string; level: number; bonus?: boolean }[];
-  /** Repeticiones y descartes que quedan en la partida (las partidas guardadas antiguas no los tienen). */
+  /** Repeticiones que quedan en la partida. */
   rerolls: number;
-  banishes: number;
-  /** Ids de armas y pasivas descartadas: no vuelven a ofrecerse. */
-  banished: string[];
 }
 
 export interface Enemy {
@@ -404,6 +442,8 @@ export interface Enemy {
   freeze?: number;
   /** Segundos ralentizado (mitad de velocidad). */
   chill?: number;
+  /** Segundos atrapado por raíces (Raíces Voraces): como congelado, no se mueve ni hace daño. */
+  root?: number;
   /** Reloj de Escarcha: daño recibido dentro del tiempo detenido, que se le devuelve al reanudarse. */
   echo?: number;
   /** Segundos aterrado por un ánima: huye del jugador (los jefes y los huevos no). */
@@ -437,6 +477,13 @@ export interface Enemy {
   traitT?: number;
   /** Jefes del escenario (variedad): enfurecido o con escolta. */
   variant?: 'enraged' | 'escort';
+  /**
+   * Oculto (bajo el agua, enterrado, en el aire, en su caparazón o dentro del huevo del fénix): no recibe daño, las armas
+   * no lo ven (no entra en la rejilla) y el render lo dibuja apagado.
+   */
+  hidden?: boolean;
+  /** Referencia numérica del comportamiento: vida al salir del caparazón, tramos de un zigzag, uid del huevo del fénix… */
+  ref?: number;
 }
 
 export type ProjKind =
@@ -482,7 +529,21 @@ export type ProjKind =
   /** Chispa de la Mecha Detonante: recorre `path` (x, y, …) haciendo estallar cada grano. */
   | 'fuse'
   /** Espejo de la Égida: arco alrededor del jugador que refleja los proyectiles enemigos (`orbitR` = radio). */
-  | 'mirror';
+  | 'mirror'
+  /** Aliento de Brasa: chorro de fuego en cono que sigue a la bestia (`angle` = rumbo, `orbitR` = alcance, `sx` = duración total, `tx` = mitad del ángulo del cono). */
+  | 'breath'
+  /** Gran Ola: frente de agua que cruza hacia `angle` (`orbitR` = mitad de su anchura, `sx` = duración total); arrastra lo que lleva dentro. */
+  | 'tide'
+  /** Jaula Tesla: `pierce` pilones sobre un círculo de radio `orbitR` alrededor de (sx, sy), unidos por vallas de rayos; giran a `vx` rad/s. */
+  | 'cage'
+  /** Espinas de Cuarzo: una línea de cristales desde (sx, sy) hacia `angle` que brotan tramo a tramo (`orbitR` = alcance, `vx` = segundos por tramo). */
+  | 'quartz'
+  /** Raíces Voraces: raíz bajo un enemigo (su uid en `hit[0]`, `radius` = tamaño) que lo retiene y le drena vida. */
+  | 'roots'
+  /** Ojo del Tifón: cúpula de viento alrededor del jugador (`orbitR` = radio, `sx` = duración total) que se cierra y estalla. */
+  | 'eye'
+  /** Remolino que deja el Corazón del Tifón: gira alrededor de (sx, sy) a radio `orbitR`, atrae y tritura. */
+  | 'twister';
 
 export interface Projectile {
   kind: ProjKind;
@@ -519,10 +580,14 @@ export interface Projectile {
   soft?: boolean;
   /** Recorrido de la chispa de la Mecha Detonante: pares (x, y). */
   path?: number[];
+  /** Pluma bumerán (disparo enemigo): frenada en px/s² en contra de su rumbo inicial; se para y vuelve. */
+  back?: number;
+  /** Disparo enemigo que tuerce su rumbo (rad/s): espirales y arcos. */
+  curve?: number;
   dead: boolean;
 }
 
-export type PickupKind = 'xp' | 'coin' | 'heart' | 'chest' | 'magnet';
+export type PickupKind = 'xp' | 'heart' | 'chest' | 'magnet';
 
 export interface Pickup {
   kind: PickupKind;
@@ -562,6 +627,13 @@ export type Fx =
  * - `zone`: hace daño mientras dura (hasta `until`). `slow`: ralentiza mientras dura.
  * - `beam`: rayo de (x, y) a (x2, y2) con grosor `radius`, activo hasta `until`.
  */
+/**
+ * Avisos con la forma del elemento: sombra que crece con algo cayendo, grietas, columna de energía, rayo que baja del
+ * cielo, ondas de agua, anillo que se cierra, zarpazos, pinzas, rombo de cristal, pétalos que se cierran y, en el suelo
+ * de lava, solo el círculo seguro.
+ */
+export type HazardLook = 'shadow' | 'crack' | 'column' | 'bolt' | 'splash' | 'closing' | 'claw' | 'pincer' | 'shard' | 'petals' | 'safe';
+
 export interface Hazard {
   x: number;
   y: number;
@@ -574,6 +646,8 @@ export interface Hazard {
   x2?: number;
   y2?: number;
   color?: number;
+  /** Forma del aviso de un estallido (el render la dibuja con `color`); sin ella, el círculo de aviso clásico. */
+  look?: HazardLook;
   /** Meteoritos (variedad): al estallar también hacen este daño a los enemigos del círculo. */
   enemyDamage?: number;
 }
@@ -583,7 +657,7 @@ export type PickKind = 'passive' | 'weapon' | 'evolution';
 
 export interface UpgradeChoice {
   /** `form`: forma del Pez Cambiante que se elige tras su evolución. */
-  kind: 'weapon' | 'passive' | 'gold' | 'heal' | 'evolution' | 'purge' | 'form';
+  kind: 'weapon' | 'passive' | 'heal' | 'evolution' | 'purge' | 'form';
   id: string;
   name: string;
   icon: string;
@@ -614,7 +688,6 @@ export interface World {
   fx: Fx[];
   nextUid: number;
   kills: number;
-  gold: number;
   /** Subidas de nivel pendientes de elegir. */
   pendingLevels: number;
   /** Evoluciones del Pez Cambiante pendientes de elegir forma (índice del arma en `player.weapons`). */
@@ -622,8 +695,9 @@ export interface World {
   choices: UpgradeChoice[];
   /** Últimas mejoras concedidas por un cofre (la interfaz las muestra y las vacía). */
   chestRewards: UpgradeChoice[];
-  /** Oro del último cofre (se muestra con sus mejoras). */
-  chestGold?: number;
+  /** ADN del último cofre abierto y el total de la partida (se entrega al registrar el resultado). */
+  chestDna?: number;
+  dna?: number;
   /** Segundos de pausa de la simulación tras una resurrección (el render anima el momento). */
   reviveFreeze?: number;
   /** Oleadas ya empezadas (cada minuto, sim/core.ts WAVES). */
@@ -645,14 +719,14 @@ export interface World {
   bossesSpawned?: number;
   cycleBossAt?: number;
   bossAlive: boolean;
-  /** Se llegó al minuto 15 (sin modo infinito): ha aparecido La Muerte. */
+  /** Se llegó al minuto 15: ha aparecido La Muerte. */
   completed?: boolean;
-  /** Jefe de ciclo: 0 = no ha aparecido, 1 = vivo, 2 = vencido. */
+  /** Jefe de ciclo: 0 = no ha aparecido, 1 = vivo, 2 = vencido (con `bossQueue`, todos). */
   cycleBoss?: number;
+  /** Jefes de `bossQueue` que ya han salido. */
+  bossQueued?: number;
   /** Se ha abierto el cofre del jefe de nivel: desde entonces (y a partir del minuto 15) puede llegar La Muerte. */
   levelChestOpened?: boolean;
-  /** Modo infinito: vueltas completas a los eventos del escenario. */
-  eventLoops?: number;
   /** Ataques de jefe retardados (zonas que estallan tras un aviso). */
   hazards?: Hazard[];
   /** El jugador pisa una zona que ralentiza (se recalcula en cada paso). */
@@ -689,6 +763,8 @@ export interface World {
   furyBase?: number;
   /** Furias seguidas en la racha actual (un golpe la reinicia): cada una dura más. */
   furyChain?: number;
+  /** El ataque de la bestia tiene puesto el refuerzo de la furia (sim/upgrades.ts `syncBeast`). */
+  beastFury?: boolean;
   /** Aviso en pantalla (suceso, jefe enfurecido…) y hasta cuándo se muestra. */
   notice?: { text: string; until: number };
 }
@@ -698,13 +774,11 @@ export interface RunResult {
   won: boolean;
   /** Llegó al minuto 15 (apareció La Muerte). */
   completed: boolean;
-  mods: RunMods;
   time: number;
   level: number;
   kills: number;
-  /** Oro total, incluida la bonificación por supervivencia. */
-  gold: number;
-  survivalBonus: number;
+  /** ADN encontrado en cofres. */
+  dna: number;
   weapons: { id: string; level: number; dealt: number }[];
 }
 
@@ -715,8 +789,8 @@ export const RUN_SECONDS = 15 * 60;
  * reloj de la partida avanza ×2 sobre ellas (`w.time * TIMELINE` = segundos de esas tablas).
  */
 export const TIMELINE = 2;
-export const MAX_WEAPONS = 6;
-export const MAX_PASSIVES = 6;
+export const MAX_WEAPONS = 4;
+export const MAX_PASSIVES = 4;
 /** Huecos de la partida: los seis de siempre más el extra que da un santuario. */
 export const weaponLimit = (w: World) => MAX_WEAPONS + (w.extraWeaponSlot ? 1 : 0);
 export const passiveLimit = (w: World) => MAX_PASSIVES + (w.extraPassiveSlot ? 1 : 0);

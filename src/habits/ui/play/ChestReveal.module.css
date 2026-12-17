@@ -341,40 +341,6 @@
 }
 
 /* Fuente de monedas: suben en arco, giran y caen fuera de la vista (dirección, altura y giro por variables). */
-.coins {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  overflow: hidden;
-  pointer-events: none;
-}
-.coin {
-  position: absolute;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 0 4px rgba(255, 210, 80, 0.9));
-  animation-name: coin;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-}
-/* Sube en arco (frenando) y cae acelerando hasta salir por abajo, girando. */
-@keyframes coin {
-  0% {
-    transform: translate(0, 0) rotate(0) scale(0.5);
-    opacity: 0;
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  6% {
-    opacity: 1;
-  }
-  28% {
-    transform: translate(calc(var(--dx) * 0.35), var(--up)) rotate(calc(var(--spin) * 0.3)) scale(1.1);
-    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
-  }
-  100% {
-    transform: translate(var(--dx), var(--fall)) rotate(var(--spin)) scale(1);
-    opacity: 1;
-  }
-}
 
 /* Cofre grande (3+ mejoras o evolución): todo más intenso y con brillo de colores. */
 .grand .beam {
@@ -451,41 +417,6 @@
   }
 }
 
-.gold {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 30px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #fdba74;
-  text-shadow:
-    0 3px 0 #060504,
-    0 0 16px rgba(255, 200, 60, 0.7);
-  animation: reward 0.4s ease-out both;
-}
-.gold img {
-  width: 30px;
-  height: 30px;
-  image-rendering: pixelated;
-}
-/* Golpe al llegar el contador a su cifra. */
-.goldLanded {
-  animation: gold-land 0.45s cubic-bezier(0.2, 1.8, 0.4, 1) both;
-}
-@keyframes gold-land {
-  from {
-    transform: scale(1.45);
-    color: #fff;
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .shake,
   .shaking,
@@ -495,22 +426,35 @@
   .flash,
   .ring,
   .spark,
-  .coin,
   .charge,
   .lidFront,
   .lidBack,
   .titlePop,
-  .reward,
-  .gold,
-  .goldLanded {
+  .reward {
     animation: none;
   }
   .flash,
   .ring,
   .spark,
-  .coin,
   .charge,
   .lidFront {
     display: none;
   }
+}
+
+.dna {
+  margin: 0;
+  color: #7dffb0;
+  font-weight: 800;
+  text-shadow: 0 0 8px rgba(125, 255, 176, 0.6);
+  animation: dnaPop 0.5s ease-out both;
+}
+
+@keyframes dnaPop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dna { animation: none; }
 }

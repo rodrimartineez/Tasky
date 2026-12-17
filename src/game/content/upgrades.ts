@@ -1,10 +1,10 @@
 import type { Stats } from '../sim/types';
 
 /**
- * Mejoras permanentes del personaje. Se compran con puntos de habilidad: 1 punto por cada paso. Hasta el nivel 999
+ * Mejoras permanentes de la bestia. Se compran con ADN (1 por hábito cumplido). Hasta el nivel 999
  * (`MAX_UPGRADE_LEVEL`): el coste de cada nivel crece (`cost`) y cada nivel suma lo mismo
  * que el anterior o algo menos, así ninguna deja obsoletas a las demás. Las muy potentes (proyectiles, revivir,
- * repeticiones, descartes) tienen coste exponencial: en la práctica solo se compran unas pocas.
+ * repeticiones) tienen coste exponencial: en la práctica solo se compran unas pocas.
  */
 export interface UpgradeDef {
   id: string;
@@ -23,175 +23,95 @@ export interface UpgradeDef {
 
 export const MAX_UPGRADE_LEVEL = 999;
 /**
- * Escala de precios (1 punto por paso): con ~7.000 pasos al día, el primer nivel de cada mejora cuesta 750–1.250 puntos
- * (unas seis compras el primer día), el nivel 5 de Poder ~11.200 (día y medio), el 10 ~31.600 (4–5 días) y el 20
- * ~89.500 (casi dos semanas). Repartiendo entre todas, un año caminando deja cada mejora hacia el nivel 12–13.
+ * Escala de precios (1 de ADN por hábito cumplido y 2 por nivel superado: unos 8–10 al día con 6 hábitos): el primer
+ * nivel de cada mejora cuesta 9–15 (uno o dos días), el 5 de una mejora normal ~130 (dos semanas) y el 10 ~380.
  */
-export const PRICE = 250;
-/** Coste polinómico redondeado a decenas: PRICE · base · nivel^exp. Con exp ≈ 1,5 crece sin dispararse. */
-const poly = (base: number, exp: number) => (level: number) => Math.ceil((PRICE * base * Math.pow(level, exp)) / 10) * 10;
+export const PRICE = 3;
+/** Coste polinómico: PRICE · base · nivel^exp. Con exp ≈ 1,5 crece sin dispararse. */
+const poly = (base: number, exp: number) => (level: number) => Math.ceil(PRICE * base * Math.pow(level, exp));
 /** Coste exponencial para mejoras muy potentes (proyectiles extra): en la práctica, pocas unidades en años. */
 const expo = (base: number, factor: number) => (level: number) => PRICE * Math.ceil(base * Math.pow(factor, level - 1));
 
 const pct = (n: number) => `${Math.round(n * 100)} %`;
 const fixed = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-ES');
 
+/**
+ * Mejoras de ADN, iguales para todas las bestias: vida, daño, velocidad, armadura, recogida, el ataque propio de la
+ * bestia, la duración de la furia, la experiencia y revivir.
+ */
 const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
   {
-    id: 'might',
-    name: 'Poder',
-    icon: 'p_whetstone',
-    effect: (n) => `+${pct(0.05 * n)} de daño`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.might *= 1 + 0.05 * n),
-  },
-  {
     id: 'maxHp',
-    name: 'Vitalidad',
+    name: 'Vigor',
     icon: 'p_heart',
     effect: (n) => `+${pct(0.05 * n)} de vida máxima`,
     cost: poly(4, 1.5),
     apply: (s, n) => void (s.maxHp *= 1 + 0.05 * n),
   },
   {
+    id: 'might',
+    name: 'Garras',
+    icon: 'p_whetstone',
+    effect: (n) => `+${pct(0.05 * n)} de daño`,
+    cost: poly(4, 1.5),
+    apply: (s, n) => void (s.might *= 1 + 0.05 * n),
+  },
+  {
+    id: 'moveSpeed',
+    name: 'Agilidad',
+    icon: 'p_boots',
+    // Rendimiento decreciente: se acerca a +50 % sin pasarlo.
+    effect: (n) => `+${pct(0.5 * (1 - Math.pow(0.97, n)))} de velocidad`,
+    cost: poly(5, 1.5),
+    apply: (s, n) => void (s.moveSpeed *= 1 + 0.5 * (1 - Math.pow(0.97, n))),
+  },
+  {
     id: 'armor',
-    name: 'Armadura',
+    name: 'Piel dura',
     icon: 'u_armor',
     effect: (n) => `−${fixed(0.5 * n)} de daño recibido por golpe`,
     cost: poly(5, 1.55),
     apply: (s, n) => void (s.armor += 0.5 * n),
   },
   {
-    id: 'regen',
-    name: 'Recuperación',
-    icon: 'u_regen',
-    effect: (n) => `+${fixed(0.1 * n)} de vida por segundo`,
-    cost: poly(5, 1.5),
-    apply: (s, n) => void (s.regen += 0.1 * n),
-  },
-  {
-    id: 'cooldown',
-    name: 'Celeridad',
-    icon: 'p_hourglass',
-    effect: (n) => `+${pct(0.03 * n)} de velocidad de ataque`,
-    cost: poly(5, 1.55),
-    // Ataques más frecuentes: el tiempo entre ataques se divide (nunca llega a cero).
-    apply: (s, n) => void (s.cooldown /= 1 + 0.03 * n),
-  },
-  {
-    id: 'area',
-    name: 'Alcance',
-    icon: 'p_lens',
-    effect: (n) => `+${pct(0.03 * n)} de área`,
-    cost: poly(5, 1.55),
-    apply: (s, n) => void (s.area *= 1 + 0.03 * n),
-  },
-  {
-    id: 'moveSpeed',
-    name: 'Agilidad',
-    icon: 'p_boots',
-    // Rendimientos decrecientes: correr demasiado rompería el juego (huir de todo).
-    effect: (n) => `+${pct(0.5 * (1 - Math.pow(0.97, n)))} de velocidad`,
-    cost: poly(5, 1.5),
-    apply: (s, n) => void (s.moveSpeed *= 1 + 0.5 * (1 - Math.pow(0.97, n))),
-  },
-  {
-    id: 'duration',
-    name: 'Persistencia',
-    icon: 'u_duration',
-    effect: (n) => `+${pct(0.04 * n)} de duración de efectos`,
-    cost: poly(5, 1.5),
-    apply: (s, n) => void (s.duration *= 1 + 0.04 * n),
-  },
-  {
-    id: 'projSpeed',
-    name: 'Ímpetu',
-    icon: 'u_speed',
-    effect: (n) => `+${pct(0.04 * n)} de velocidad de proyectiles`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.projSpeed *= 1 + 0.04 * n),
-  },
-  {
-    id: 'crit',
-    name: 'Precisión',
-    icon: 'u_crit',
-    // Se acerca al 100 % sin llegar nunca.
-    effect: (n) => `+${pct(1 - Math.pow(0.985, n))} de probabilidad de crítico`,
-    cost: poly(5, 1.5),
-    apply: (s, n) => void (s.critChance = 1 - (1 - s.critChance) * Math.pow(0.985, n)),
-  },
-  {
-    id: 'critMult',
-    name: 'Brutalidad',
-    icon: 'u_critmult',
-    effect: (n) => `+${pct(0.08 * n)} de daño crítico`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.critMult += 0.08 * n),
-  },
-  {
     id: 'pickup',
-    name: 'Magnetismo',
+    name: 'Instinto',
     icon: 'p_lodestone',
     effect: (n) => `+${pct(0.08 * n)} de alcance de recogida`,
     cost: poly(3, 1.45),
     apply: (s, n) => void (s.pickup *= 1 + 0.08 * n),
   },
   {
-    id: 'growth',
-    name: 'Sabiduría',
-    icon: 'i_xp2',
-    effect: (n) => `+${pct(0.03 * n)} de experiencia`,
-    cost: poly(4, 1.55),
-    apply: (s, n) => void (s.growth *= 1 + 0.03 * n),
+    id: 'beastMight',
+    name: 'Ferocidad',
+    icon: 'u_crit',
+    effect: (n) => `+${pct(0.08 * n)} de daño del ataque de la bestia`,
+    cost: poly(4, 1.5),
+    apply: (s, n) => void (s.beastMight = (s.beastMight ?? 1) * (1 + 0.08 * n)),
   },
   {
     id: 'fury',
-    name: 'Furor',
+    name: 'Vínculo',
     icon: 'u_fury',
     effect: (n) => `+${pct(0.04 * n)} de duración de la furia`,
     cost: poly(4, 1.5),
     apply: (s, n) => void (s.furyTime = (s.furyTime ?? 1) * (1 + 0.04 * n)),
   },
   {
-    id: 'greed',
-    name: 'Codicia',
-    icon: 'i_coin',
-    effect: (n) => `+${pct(0.04 * n)} de oro`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.greed *= 1 + 0.04 * n),
-  },
-  {
-    id: 'amount',
-    name: 'Multiplicidad',
-    icon: 'u_amount',
-    effect: (n) => `+${n} ${n === 1 ? 'proyectil' : 'proyectiles'} en cada arma`,
-    cost: expo(120, 4),
-    apply: (s, n) => void (s.amount += n),
+    id: 'growth',
+    name: 'Hambre',
+    icon: 'i_xp2',
+    effect: (n) => `+${pct(0.04 * n)} de experiencia`,
+    cost: poly(4, 1.55),
+    apply: (s, n) => void (s.growth *= 1 + 0.04 * n),
   },
   {
     id: 'revival',
-    name: 'Segunda vida',
+    name: 'Segundo aliento',
     icon: 'u_revive',
-    // Muy potente: el coste se multiplica por 5 en cada nivel, así que en la práctica son 2–3 en años.
-    effect: (n) => `Revive ${n === 1 ? 'una vez' : `${n} veces`} por partida con media vida`,
-    cost: expo(500, 5),
+    effect: (n) => `${n} ${n === 1 ? 'resurrección' : 'resurrecciones'} por partida`,
+    cost: expo(40, 4),
     apply: (s, n) => void (s.revival += n),
-  },
-  {
-    id: 'rerolls',
-    name: 'Repetir elección',
-    icon: 'u_reroll',
-    effect: (n) => `${n} ${n === 1 ? 'repetición' : 'repeticiones'} de las opciones al subir de nivel por partida`,
-    cost: expo(150, 3),
-    apply: (s, n) => void (s.rerolls += n),
-  },
-  {
-    id: 'banishes',
-    name: 'Descartar',
-    icon: 'u_banish',
-    effect: (n) => `${n} ${n === 1 ? 'descarte' : 'descartes'} por partida: la opción elegida no vuelve a salir`,
-    cost: expo(200, 3),
-    apply: (s, n) => void (s.banishes += n),
   },
 ];
 

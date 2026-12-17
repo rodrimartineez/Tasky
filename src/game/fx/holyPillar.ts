@@ -4,7 +4,7 @@ import { fromPixi } from './palette';
 import type { Painter } from './pixelfx/painter.js';
 
 /**
- * Remate de la Espada Triunfal: columna de luz dorada que cae del cielo sobre el objetivo, con el origen en el
+ * Remate del Tajo Vendaval: columna de viento que cae del cielo sobre el objetivo, con el origen en el
  * punto de impacto. Nada de rectángulos: la columna baja como un haz de bordes irregulares que se deshilachan, con un
  * filo de espada brillante en la punta; al tocar el suelo estalla en un fogonazo con onda, runas, rayos cortos y motas
  * que suben, y se apaga estrechándose. Función pura de `u` (0–1 de su vida).
@@ -22,7 +22,7 @@ export function drawHolyPillar(p: Painter, u: number, o: HolyPillarOptions) {
   const { height: H, seed } = o;
   const base = fromPixi(o.color);
   const hot = mix(base, WHITE, 0.6);
-  const deep = mix(base, fromPixi(0xff8a1e), 0.45);
+  const deep = mix(base, fromPixi(0x1e8a7a), 0.45);
   p.fade = 1 - smooth(0.65, 1, u);
 
   // Caída: la punta baja del cielo en el primer quinto de la vida; luego la columna se ensancha y se estrecha al apagarse.

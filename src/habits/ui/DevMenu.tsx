@@ -1,4 +1,5 @@
 import { FlaskConical } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useHabits } from '../state/store';
 import styles from './HabitsLayout.module.css';
 
@@ -29,6 +30,12 @@ export function DevMenu() {
             <small>5 hábitos con 40 días de historial. Tus datos reales no se tocan ni se sincroniza nada.</small>
           </span>
         </label>
+        <Link to="/habits/sprites">
+          <span>
+            <b>Catálogo de sprites</b>
+            <small>Bestias, armas, pasivas, enemigos y el resto de sprites del juego.</small>
+          </span>
+        </Link>
       </div>
     </details>
   );

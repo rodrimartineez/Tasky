@@ -50,6 +50,8 @@ describe('la mascota', () => {
     expect(beastAt(one, D0).today).toMatchObject({ done: 1, needed: 2, mark: 'pending' });
     const two = doDays(one, [ids[1]], D0, 1);
     expect(beastAt(two, D0).today.mark).toBe('met');
+    // Hoy cumplido aún no suma racha: eso llega al cerrarse el día.
+    expect(beastAt(two, D0).streak).toBe(0);
   });
 
   it('hoy sin cumplir no rompe la racha', () => {
@@ -110,4 +112,17 @@ describe('la mascota', () => {
     d = setBeast(d, { share: 1 }, `${addDays(D0, 3)}T09:00:00.000Z`);
     expect(beastChoiceOf(d)).toMatchObject({ egg: 'water', name: 'Nube', since: D0, share: 1 });
   });
+
+  it('cada bestia tiene su racha y su crecimiento, y solo avanza mientras está activa', () => {
+    const { data, ids } = setup(read);
+    const d = doDays(data, ids, D0, 10);
+    // Fuego activa los días 0–5 (6 días); agua desde el día 6 (días 6–8: hoy, el 9, aún no cuenta). Fuego descansa sin perder nada.
+    const switches = [{ day: addDays(D0, 6), egg: 'water' as const }];
+    const water = beastOf(d, addDays(D0, 9), undefined, D0, { egg: 'fire', shown: 'water', switches });
+    expect([water.streak, water.growth]).toEqual([3, 3]);
+    expect(water.growths).toEqual({ fire: 6, water: 3 });
+    const fire = beastOf(d, addDays(D0, 9), undefined, D0, { egg: 'fire', shown: 'fire', switches });
+    expect([fire.streak, fire.best, fire.growth]).toEqual([6, 6, 6]);
+  });
+
 });

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ChartColumn, Egg, ListChecks, Map, Swords, TriangleAlert } from 'lucide-react';
+import { ChartColumn, Dna, Egg, ListChecks, Map, TriangleAlert } from 'lucide-react';
 import { TopBar } from '../../ui/app/TopBar';
 import { toast, Toaster } from '../../ui/components/Toaster';
 import { UPGRADES } from '../../game/content/upgrades';
@@ -17,7 +17,7 @@ const TABS = [
   { to: '/habits', label: 'Hoy', icon: <ListChecks />, end: true },
   { to: '/habits/bestia', label: 'Bestia', icon: <Egg />, end: false },
   { to: '/habits/map', label: 'Mapa', icon: <Map />, end: false },
-  { to: '/habits/play', label: 'Jugar', icon: <Swords />, end: false },
+  { to: '/habits/mejoras', label: 'Mejoras', icon: <Dna />, end: false },
   { to: '/habits/progress', label: 'Progreso', icon: <ChartColumn />, end: false },
 ];
 

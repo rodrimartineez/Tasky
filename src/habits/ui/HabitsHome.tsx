@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -12,7 +12,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronRight, GripVertical, Plus } from 'lucide-react';
+import { GripVertical, Plus } from 'lucide-react';
 import { useHabits } from '../state/store';
 import { Button } from '../../ui/components/Button';
 import { Fab } from '../../ui/components/Fab';
@@ -30,13 +30,11 @@ const daysLeftLabel = (n: number) => (n === 0 ? 'se cierra hoy' : n === 1 ? 'que
 export function HabitsHome() {
   const views = useHabitViews();
   const [creating, setCreating] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const isMobile = useMediaQuery('(max-width: 640px)');
 
   const activeViews = views.filter((v) => v.habit.archivedAt === null);
   const daily = activeViews.filter((v) => v.habit.period === 'daily');
   const weekly = activeViews.filter((v) => v.habit.period === 'weekly');
-  const archived = views.filter((v) => v.habit.archivedAt !== null);
   const dailyDone = daily.filter((v) => v.met).length;
 
   return (
@@ -59,8 +57,8 @@ export function HabitsHome() {
           <SwordIcon size={40} />
           <p className={styles.emptyTitle}>Empieza tu aventura</p>
           <p className={styles.emptyText}>
-            Crea un hábito para hacer más (leer, caminar…) o uno para hacer menos (mirar el móvil…). Cada día cumplido da puntos para
-            mejorar a tu personaje, y más cuanto más larga sea la racha.
+            Crea un hábito para hacer más (leer, caminar…) o uno para hacer menos (mirar el móvil…). Cada hábito cumplido da energía para
+            jugar y ADN para hacer más fuerte a tu bestia.
           </p>
           <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
             Crear el primer hábito
@@ -69,25 +67,10 @@ export function HabitsHome() {
       ) : (
         <>
           {daily.length > 0 && (
-            <Section title="Hoy" meta={`${dailyDone}/${daily.length} cumplidos`} views={daily} />
+            <Section title="Hoy" meta={`${dailyDone}/${daily.length} cumplidos`} views={daily} progress={dailyDone / daily.length} />
           )}
           {weekly.length > 0 && <Section title="Esta semana" meta={daysLeftLabel(weekly[0].daysLeft)} views={weekly} />}
         </>
-      )}
-
-      {archived.length > 0 && (
-        <section className={styles.section}>
-          <button type="button" className={styles.archivedToggle} onClick={() => setShowArchived((v) => !v)} aria-expanded={showArchived}>
-            <ChevronRight className={showArchived ? styles.open : ''} /> Archivados ({archived.length})
-          </button>
-          {showArchived && (
-            <div className={styles.list}>
-              {archived.map((v) => (
-                <HabitCard key={v.habit.id} view={v} />
-              ))}
-            </div>
-          )}
-        </section>
       )}
 
       {isMobile && <Fab label="Nuevo hábito" onClick={() => setCreating(true)} />}
@@ -120,7 +103,7 @@ function SortableHabitCard({ view }: { view: HabitView }) {
   );
 }
 
-function Section({ title, meta, views }: { title: string; meta: string; views: HabitView[] }) {
+function Section({ title, meta, views, progress }: { title: string; meta: string; views: HabitView[]; progress?: number }) {
   const reorder = useHabits((s) => s.reorderHabits);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -138,6 +121,11 @@ function Section({ title, meta, views }: { title: string; meta: string; views: H
       <header className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>{title}</h2>
         <span className={styles.sectionMeta}>{meta}</span>
+        {progress !== undefined && (
+          <span className={`${styles.sectionBar} ${progress >= 1 ? styles.sectionDone : ''}`} style={{ '--p': progress } as CSSProperties} aria-hidden="true">
+            <span />
+          </span>
+        )}
       </header>
       <div className={styles.list}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>

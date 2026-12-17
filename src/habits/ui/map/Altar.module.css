@@ -1,0 +1,215 @@
+.sky {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 38%, #fffdf3 0%, #fff3c4 28%, #f3d98a 60%, #c99a3c 100%);
+  image-rendering: pixelated;
+}
+
+.rays {
+  position: absolute;
+  inset: -50%;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 255, 255, 0.55) 0deg 6deg, transparent 6deg 18deg);
+  animation: spin 80s linear infinite;
+  opacity: 0.55;
+}
+
+.clouds i {
+  position: absolute;
+  top: calc(12% + var(--i) * 13%);
+  left: -30%;
+  width: 96px;
+  height: 16px;
+  background: #fff;
+  box-shadow:
+    16px -8px 0 #fff,
+    40px -8px 0 #fff,
+    32px -16px 0 #fff,
+    64px 0 0 #fff,
+    0 4px 0 #f6e6b0;
+  opacity: 0.85;
+  animation: drift calc(40s + var(--i) * 9s) linear infinite;
+  animation-delay: calc(var(--i) * -11s);
+}
+
+.motes i {
+  position: absolute;
+  left: calc(5% + var(--i) * 5.2%);
+  bottom: -10px;
+  width: 4px;
+  height: 4px;
+  background: #ffd24a;
+  box-shadow: 0 0 6px #fff1a8;
+  animation: rise calc(6s + (var(--i) * 0.7s)) linear infinite;
+  animation-delay: calc(var(--i) * -0.9s);
+}
+
+.head {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+
+.head h2 {
+  margin: 0;
+  font-family: Silkscreen, monospace;
+  font-size: 18px;
+  color: #8a5a00;
+  text-shadow: 2px 2px 0 #fff;
+  letter-spacing: 1px;
+}
+
+.head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #a5741a;
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: #fffaf0;
+  color: #8a5a00;
+  box-shadow: 0 0 0 2px #d4a537, 2px 2px 0 2px #8a5a00;
+  cursor: pointer;
+}
+
+.temple {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(16px, 8vw, 72px);
+}
+
+/* Columnas de mármol con capitel dorado. */
+.column {
+  width: 28px;
+  height: 200px;
+  background: repeating-linear-gradient(90deg, #fff 0 6px, #efe6cf 6px 8px, #fff 8px 14px);
+  box-shadow:
+    0 -10px 0 -2px #ffd24a,
+    0 -14px 0 0 #c99a3c,
+    0 6px 0 0 #e6d49a,
+    3px 3px 0 0 rgba(138, 90, 0, 0.25);
+}
+
+.shrine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.halo {
+  position: absolute;
+  top: -10px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 228, 140, 0.6) 45%, transparent 70%);
+  animation: pulse 3s ease-in-out infinite;
+}
+
+.beast {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  animation: float 3.2s ease-in-out infinite;
+}
+
+.altar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 52px;
+  background: linear-gradient(#fffdf6, #efe2bd);
+  box-shadow:
+    0 -6px 0 0 #ffd24a,
+    0 -8px 0 0 #c99a3c,
+    -12px 10px 0 -2px #f4e8c6,
+    12px 10px 0 -2px #f4e8c6,
+    0 14px 0 4px #d9c48a,
+    4px 18px 0 4px rgba(138, 90, 0, 0.25);
+}
+
+.altar b {
+  font-family: Silkscreen, monospace;
+  font-size: 20px;
+  color: #b07a10;
+  text-shadow: 1px 1px 0 #fff;
+}
+
+.reward {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16% - 70px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  width: min(92%, 380px);
+  z-index: 2;
+}
+
+.reward span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-weight: 800;
+  font-size: 12px;
+  color: #1d6b3d;
+  background: #f4fff6;
+  box-shadow: 0 0 0 2px #5ccf8a, 2px 2px 0 2px #1d6b3d;
+}
+
+.reward .boss {
+  color: #7a1426;
+  background: #fff1f3;
+  box-shadow: 0 0 0 2px #ff5a7a, 2px 2px 0 2px #7a1426;
+}
+
+.reward small {
+  width: 100%;
+  text-align: center;
+  color: #8a5a00;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes drift {
+  to { transform: translateX(160vw); }
+}
+
+@keyframes rise {
+  to { transform: translateY(-110vh); opacity: 0; }
+}
+
+@keyframes pulse {
+  50% { transform: scale(1.08); opacity: 0.8; }
+}
+
+@keyframes float {
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rays, .clouds i, .motes i, .halo, .beast { animation: none; }
+}

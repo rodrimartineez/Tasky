@@ -1,8 +1,7 @@
 import { EVOLUTION_BY_WEAPON, EVOLUTIONS, passiveLevelNeeded, type EvolutionDef } from '../content/evolutions';
 import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
-import { maxLevelOf, PENTAGRAM_COOLDOWN_MIN, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
+import { maxLevelOf, TUNA_IDS, WEAPON_BY_ID, WEAPONS, weaponStatsAt } from '../content/weapons';
 import { emit, heal, rand } from './core';
-import { runGold } from './difficulty';
 import { MAX_PASSIVES, MAX_WEAPONS, passiveLimit, weaponLimit, type PickKind, type UpgradeChoice, type WeaponDef, type WeaponState, type WeaponStats, type World } from './types';
 
 /** Subidas de nivel, evoluciones, cofres y cálculo de estadísticas. */
@@ -50,7 +49,6 @@ const OVER_TRACKS: Record<string, OverKind[]> = {
   orbs: ['damage', 'speed', 'duration'],
   firewand: ['damage', 'area', 'length'],
   ricochet: ['damage', 'knockback', 'area'],
-  pentagram: ['damage', 'area'],
   mana: ['damage', 'area', 'duration'],
   clock: ['damage', 'area', 'duration'],
   laurel: ['haste', 'duration', 'amount'],
@@ -75,7 +73,6 @@ export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponSta
   const max = maxLevelOf(def.id);
   const stats = weaponStatsAt(def, Math.min(level, max));
   for (const key in carry) stats[key as keyof WeaponStats] += carry[key as keyof WeaponStats] ?? 0;
-  const fixedCooldown = def.id === 'pentagram' || def.evolvedFrom === 'pentagram';
   const extra = overLevels(def.id, level);
   if (extra > 0) {
     const tracks = tracksOf(def);
@@ -95,12 +92,11 @@ export function statsAt(def: WeaponDef, level: number, carry?: Partial<WeaponSta
       } else stats.pierce += Math.min(OVERLEVEL.lengthMax, OVERLEVEL.length * n);
     });
   }
-  if (fixedCooldown) stats.cooldown = Math.max(PENTAGRAM_COOLDOWN_MIN, stats.cooldown);
   return stats;
 }
 
 /** Huecos de arma ocupados (los regalos de una evolución no ocupan hueco). */
-export const slotsUsed = (w: World) => w.player.weapons.filter((x) => !x.bonus).length;
+export const slotsUsed = (w: World) => w.player.weapons.filter((x) => !x.bonus && !x.beast).length;
 
 /**
  * Build completa: las seis armas y las seis pasivas, todas al máximo. Solo entonces las armas siguen subiendo
@@ -139,12 +135,34 @@ function overlevelText(id: string, level: number): string {
   return `Sobremejora +${extra}: ${OVER_TEXT[kind]}${tierUp}`;
 }
 
+/** Arma recién conseguida: empieza en el nivel 1 (las evoluciones, en el máximo de su arma base). */
 export function newWeapon(id: string): WeaponState {
   const def = WEAPON_BY_ID.get(id);
   if (!def) throw new Error(`Arma desconocida: ${id}`);
-  // Las armas de recarga muy larga (Pentáculo) no se gastan nada más cogerlas, con la pantalla vacía.
+  // Las armas de recarga muy larga no se gastan nada más cogerlas, con la pantalla vacía.
   const level = def.evolvedFrom ? maxLevelOf(def.evolvedFrom) : 1;
   return { id, level, stats: statsAt(def, level), timer: def.base.cooldown >= 20 ? 5 : 0.5, dealt: 0 };
+}
+
+/** Daño y área del ataque de la bestia durante la furia (solo el suyo). */
+export const BEAST_FURY = 3;
+
+/**
+ * Ataque de la bestia: su nivel es el del jugador (la evolución, nunca por debajo del máximo de su base) y su daño se
+ * multiplica por la fuerza de la bestia; en la furia, daño y área ×3. Se llama al subir de nivel y al empezar o acabar
+ * la furia.
+ */
+export function syncBeast(w: World) {
+  const ws = w.player.weapons.find((x) => x.beast);
+  if (!ws) return;
+  const def = WEAPON_BY_ID.get(ws.id)!;
+  const fury = (w.furyUntil ?? 0) > w.time;
+  ws.level = Math.max(def.evolvedFrom ? maxLevelOf(def.evolvedFrom) : 1, Math.min(WEAPON_LEVEL_CAP, w.player.level));
+  const stats = statsAt(def, ws.level);
+  stats.damage *= (w.config.beast?.power ?? 1) * (w.player.stats.beastMight ?? 1) * (fury ? BEAST_FURY : 1);
+  if (fury) stats.area *= BEAST_FURY;
+  ws.stats = stats;
+  w.beastFury = fury;
 }
 
 /** Recalcula las estadísticas del jugador: las iniciales de la partida más las pasivas. */
@@ -155,10 +173,6 @@ export function recomputeStats(w: World) {
   for (const owned of p.passives) PASSIVE_BY_ID.get(owned.id)?.apply(stats, owned.level);
   // Las resurrecciones gastadas no vuelven al recalcular (p. ej. al coger otra pasiva); con La Muerte, ninguna.
   stats.revival = w.completed ? 0 : Math.max(0, stats.revival - (p.revivalsUsed ?? 0));
-  // Hijo de la fortuna: +1 de vida máxima y +0,4 % de daño por escalón de bajas con fuego.
-  const heir = p.heirSteps ?? 0;
-  stats.maxHp += heir;
-  stats.might += 0.004 * heir;
   p.stats = stats;
   // La vida máxima ganada se suma también a la vida actual.
   if (stats.maxHp > before) p.hp += stats.maxHp - before;
@@ -274,7 +288,7 @@ function canAddWeapon(w: World, def: WeaponDef): boolean {
   const evolvedId = EVOLUTION_BY_WEAPON.get(def.id)?.def.id;
   // El pez, solo una vez (en cualquiera de sus formas).
   const tunaOwned = isTuna(def.id) && p.weapons.some((x) => isTuna(x.id) || x.id === 'miracle');
-  return !tunaOwned && !p.weapons.some((x) => x.id === def.id || x.id === evolvedId) && !(p.banished ?? []).includes(def.id);
+  return !tunaOwned && !p.weapons.some((x) => x.id === def.id || x.id === evolvedId);
 }
 
 /** Arma nueva al azar que no ocupa hueco (Pacto de sangre): se suma a las que ya se llevan, aunque estén los seis llenos. */
@@ -291,16 +305,14 @@ export function grantBonusWeapon(w: World): boolean {
 function pool(w: World): { choice: UpgradeChoice; weight: number }[] {
   const p = w.player;
   const out: { choice: UpgradeChoice; weight: number }[] = [];
-  const banished = p.banished ?? [];
   // Las armas evolucionadas no están en WEAPONS, pero también suben por encima del máximo.
   const complete = buildComplete(w);
   if (complete)
     for (const owned of p.weapons) {
       const def = WEAPON_BY_ID.get(owned.id);
-      if (def?.evolvedFrom && owned.level < WEAPON_LEVEL_CAP) out.push({ choice: weaponChoice(w, def, owned.level + 1), weight: 2 });
+      if (def?.evolvedFrom && !owned.beast && owned.level < WEAPON_LEVEL_CAP) out.push({ choice: weaponChoice(w, def, owned.level + 1), weight: 2 });
     }
   for (const def of [...WEAPONS, ...p.weapons.filter((x) => isTuna(x.id) && x.id !== 'tuna1').map((x) => WEAPON_BY_ID.get(x.id)!)]) {
-    if (banished.includes(def.id)) continue;
     const owned = p.weapons.find((x) => x.id === def.id);
     if (owned) {
       if (owned.level < maxLevelOf(def.id)) out.push({ choice: weaponChoice(w, def, owned.level + 1), weight: 3 });
@@ -308,7 +320,7 @@ function pool(w: World): { choice: UpgradeChoice; weight: number }[] {
     } else if (slotsUsed(w) < weaponLimit(w) && canAddWeapon(w, def)) out.push({ choice: weaponChoice(w, def, 1), weight: 2 });
   }
   for (const def of PASSIVES) {
-    if (banished.includes(def.id) || p.spentPassives?.includes(def.id)) continue;
+    if (p.spentPassives?.includes(def.id)) continue;
     const owned = p.passives.find((x) => x.id === def.id);
     const level = (owned?.level ?? 0) + 1;
     if (level > def.maxLevel || (!owned && slottedPassives(p) >= passiveLimit(w))) continue;
@@ -349,11 +361,10 @@ const PURGE_CHOICE: UpgradeChoice = {
 };
 
 const FALLBACKS: UpgradeChoice[] = [
-  { kind: 'gold', id: 'gold', name: 'Bolsa de oro', icon: 'i_coin', level: 1, text: '+30 de oro' },
   { kind: 'heal', id: 'heal', name: 'Poción', icon: 'i_heart', level: 1, text: 'Recupera 40 de vida' },
 ];
 
-/** Opciones de una subida de nivel: 3. Con todo al máximo, oro o curación. */
+/** Opciones de una subida de nivel: 3. Con todo al máximo, curación. */
 export function rollChoices(w: World): UpgradeChoice[] {
   const options = pool(w);
   const choices: UpgradeChoice[] = [];
@@ -364,7 +375,7 @@ export function rollChoices(w: World): UpgradeChoice[] {
   return choices;
 }
 
-/** La pantalla de mejora es la elección de forma del pez (sin repetir ni descartar). */
+/** La pantalla de mejora es la elección de forma del pez (sin repetir). */
 export const choosingForm = (w: World) => w.choices.some((c) => c.kind === 'form');
 
 /** Repite las opciones de la subida de nivel (gasta una repetición). Devuelve si se pudo. */
@@ -372,17 +383,6 @@ export function rerollChoices(w: World): boolean {
   const p = w.player;
   if (w.phase !== 'levelup' || (p.rerolls ?? 0) <= 0 || choosingForm(w) || w.choices.some((c) => c.bonus)) return false;
   p.rerolls -= 1;
-  w.choices = rollChoices(w);
-  return true;
-}
-
-/** Descarta una opción para el resto de la partida (gasta un descarte) y vuelve a sacar opciones. */
-export function banishChoice(w: World, index: number): boolean {
-  const p = w.player;
-  const choice = w.choices[index];
-  if (w.phase !== 'levelup' || (p.banishes ?? 0) <= 0 || !choice || choice.bonus || (choice.kind !== 'weapon' && choice.kind !== 'passive')) return false;
-  (p.banished ??= []).push(choice.id);
-  p.banishes -= 1;
   w.choices = rollChoices(w);
   return true;
 }
@@ -418,8 +418,7 @@ export function applyForm(w: World, index: number, id: string) {
 
 export function applyChoice(w: World, choice: UpgradeChoice) {
   const p = w.player;
-  if (choice.kind === 'gold') w.gold += 30;
-  else if (choice.kind === 'heal') heal(w, 40);
+  if (choice.kind === 'heal') heal(w, 40);
   else if (choice.kind === 'weapon') {
     const owned = p.weapons.find((x) => x.id === choice.id);
     if (!owned) p.weapons.push(choice.bonus ? Object.assign(newWeapon(choice.id), { bonus: true }) : newWeapon(choice.id));
@@ -452,7 +451,7 @@ export function applyChoice(w: World, choice: UpgradeChoice) {
  */
 export function pickChoices(w: World, kind: PickKind): UpgradeChoice[] {
   const p = w.player;
-  const skip = (id: string) => p.banished?.includes(id) || p.spentPassives?.includes(id);
+  const skip = (id: string) => p.spentPassives?.includes(id);
   if (kind === 'passive')
     return PASSIVES.filter((def) => !skip(def.id) && !p.passives.some((x) => x.id === def.id)).map((def) => ({
       kind,
@@ -498,29 +497,28 @@ export function startPicks(w: World): boolean {
   return false;
 }
 
-/**
- * Cofres: la cantidad de oro es aleatoria y crece con las mejoras. Los rangos son para
- * nivel 1, modo normal y Greed 1; el nivel, el modo reflejo y Greed los escalan después.
- */
+/** Cofres: probabilidades de 5, 4, 3 y 2 mejoras y curación al abrirlos. */
 export const CHEST = {
   odds: [0.03, 0.05, 0.1, 0.17],
-  // Rangos amplios (09/12/2026): un cofre de 5 mejoras puede dar el doble que otro igual.
-  gold: [
-    { min: 200, max: 1000 },
-    { min: 1000, max: 2000 },
-    { min: 2000, max: 4000 },
-    { min: 3000, max: 6000 },
-    { min: 4000, max: 8000 },
-  ],
-  /** Cofre de jefe de escenario: siempre más que el mejor cofre normal. */
-  boss: { min: 8500, max: 10_000 },
-  /** Cofre del jefe de nivel: su oro es fijo, sin los multiplicadores de los demás. */
-  levelBoss: { min: 10_000, max: 15_000 },
   heal: 0.3,
+  /**
+   * ADN: solo algunos cofres lo dan (`dnaChance`), de 1 a 5 al azar con estos pesos. No depende de quién soltó el
+   * cofre: un enemigo pequeño puede dar 5 y un jefe 1. De media, ~0,7 de ADN por cofre.
+   */
+  dnaChance: 0.3,
+  dnaWeights: [35, 25, 18, 13, 9],
 };
 
-/** Cofre: evoluciona las armas que lo tengan listo y, si no, mejora al azar objetos que ya tengas; da oro. */
-export function openChest(w: World, boss = false, levelBoss = false) {
+/** ADN que trae un cofre (0 la mayoría de las veces). */
+function chestDna(w: World): number {
+  if (rand(w) >= CHEST.dnaChance) return 0;
+  let r = rand(w) * CHEST.dnaWeights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < CHEST.dnaWeights.length; i++) if ((r -= CHEST.dnaWeights[i]) < 0) return i + 1;
+  return 1;
+}
+
+/** Cofre: evoluciona las armas que lo tengan listo y, si no, mejora al azar objetos que ya tengas. */
+export function openChest(w: World) {
   const roll = rand(w);
   // Probabilidades acumuladas de 5, 4, 3 y 2 mejoras; si no, 1.
   let count = 1;
@@ -547,10 +545,7 @@ export function openChest(w: World, boss = false, levelBoss = false) {
     rewards.push(choice);
   }
   heal(w, w.player.stats.maxHp * CHEST.heal);
-  const range = levelBoss ? CHEST.levelBoss : boss ? CHEST.boss : CHEST.gold[count - 1];
-  const baseGold = range.min + Math.floor(rand(w) * (range.max - range.min + 1));
-  const gold = levelBoss ? baseGold : Math.round(baseGold * runGold(w.config) * w.player.stats.greed);
-  w.gold += gold;
-  w.chestGold = gold;
   w.chestRewards = rewards;
+  w.chestDna = chestDna(w);
+  w.dna = (w.dna ?? 0) + w.chestDna;
 }

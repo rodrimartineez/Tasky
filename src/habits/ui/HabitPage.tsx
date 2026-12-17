@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowLeft, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../../ui/components/ConfirmDialog';
 import { Menu, type MenuItem } from '../../ui/components/Menu';
 import type { PeriodResult } from '../core/habits';
@@ -23,7 +23,6 @@ export function HabitPage() {
   const goBack = useGoBack();
   const view = useHabitViews().find((v) => v.habit.id === habitId);
   const today = useHabits((s) => s.today);
-  const archiveHabit = useHabits((s) => s.archiveHabit);
   const deleteHabit = useHabits((s) => s.deleteHabit);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -38,9 +37,6 @@ export function HabitPage() {
 
   const items: MenuItem[] = [
     { label: 'Editar', icon: <Pencil />, onSelect: () => setEditing(true) },
-    archived
-      ? { label: 'Restaurar', icon: <ArchiveRestore />, onSelect: () => archiveHabit(habit.id, false) }
-      : { label: 'Archivar', icon: <Archive />, onSelect: () => archiveHabit(habit.id, true) },
     { label: 'Eliminar', icon: <Trash2 />, danger: true, onSelect: () => setConfirmDelete(true) },
   ];
 
@@ -67,15 +63,20 @@ export function HabitPage() {
           {build ? 'objetivo' : 'límite'} {withUnit(target, habit.unit)}
         </span>
         <h1 className={styles.title}>{habit.name}</h1>
-        {archived && <p className={styles.archived}>Archivado: no se registra ni da energía hasta que lo restaures.</p>}
       </header>
 
       <HabitCard view={view} />
 
       <div className={styles.stats}>
-        <Stat label="Racha actual" value={streak} unit={unitWord} icon={<FlameIcon size={16} />} />
-        <Stat label="Mejor racha" value={best} unit={unitWord} />
-        <Stat label="Cumplidos" value={metCount} unit={`de ${closed.length}`} />
+        <Stat label="Racha actual" value={streak} unit={unitWord} icon={<FlameIcon size={22} />} tone={styles.toneFlame} />
+        <Stat label="Mejor racha" value={best} unit={unitWord} tone={styles.toneGold} />
+        <Stat
+          label="Cumplidos"
+          value={metCount}
+          unit={`de ${closed.length}`}
+          tone={styles.toneBuild}
+          pct={closed.length > 0 ? metCount / closed.length : undefined}
+        />
       </div>
       {habit.period === 'daily' && !archived && (
         <p className={styles.milestone}>
@@ -90,11 +91,11 @@ export function HabitPage() {
 
       <section className={styles.historySection}>
         <h2 className={styles.sectionTitle}>Historial</h2>
-        {habit.period === 'daily' ? <DailyHistory results={results} today={today} /> : <WeeklyHistory results={results} today={today} />}
+        {habit.period === 'daily' ? <DailyHistory results={results} today={today} build={build} /> : <WeeklyHistory results={results} today={today} build={build} />}
         <div className={styles.legend}>
           <span><i className={styles.met} /> Cumplido</span>
           <span><i className={styles.missed} /> No cumplido</span>
-          {habit.period === 'daily' && <span><i className={styles.shielded} /> Día libre usado</span>}
+          <span><i className={styles.shielded} /> {habit.period === 'daily' ? 'Día libre usado' : 'Semana libre usada'}</span>
           <span><i className={styles.open} /> En curso</span>
         </div>
       </section>
@@ -151,7 +152,7 @@ function Evolution({ results, build, daily, unit }: { results: PeriodResult[]; b
           return (
             <li key={month}>
               <span className={styles.evoMonth}>{monthFormat.format(new Date(`${month}-15T12:00:00Z`))}</span>
-              <span className={styles.evoBar} aria-hidden>
+              <span className={`${styles.evoBar} ${styles.segBar}`} aria-hidden>
                 <span style={{ width: `${share * 100}%` }} />
               </span>
               <span className={styles.evoText}>
@@ -166,15 +167,23 @@ function Evolution({ results, build, daily, unit }: { results: PeriodResult[]; b
   );
 }
 
-function Stat({ label, value, unit, icon }: { label: string; value: number; unit: string; icon?: React.ReactNode }) {
+function Stat({ label, value, unit, icon, tone, pct }: { label: string; value: number; unit: string; icon?: React.ReactNode; tone: string; pct?: number }) {
   return (
-    <div className={styles.stat}>
+    <div className={`${styles.stat} ${tone}`}>
       <span className={styles.statLabel}>{label}</span>
       <span className={styles.statValue}>
         {icon}
         {value}
         {unit && <small>{unit}</small>}
       </span>
+      {pct !== undefined && (
+        <span className={styles.statPct}>
+          <span className={styles.calBar} aria-hidden>
+            <span style={{ width: `${pct * 100}%` }} />
+          </span>
+          <b>{Math.round(pct * 100)} %</b>
+        </span>
+      )}
     </div>
   );
 }
@@ -188,9 +197,17 @@ function cellClass(r: PeriodResult | undefined) {
   return r.met ? styles.met : r.shielded ? styles.shielded : styles.missed;
 }
 
+/** Intensidad (1-3) de un día cumplido: cuánto se pasó del objetivo (o cuánto quedó por debajo del límite). */
+function levelClass(r: PeriodResult | undefined, build: boolean) {
+  if (!r || !r.met || r.target <= 0) return '';
+  const ratio = r.amount / r.target;
+  const lv = build ? (ratio >= 2 ? 3 : ratio >= 1.4 ? 2 : 1) : ratio <= 0.4 ? 3 : ratio <= 0.7 ? 2 : 1;
+  return styles[`lv${lv}`];
+}
+
 function cellTitle(r: PeriodResult | undefined, label: string) {
   if (!r) return `${label}: sin hábito`;
-  return `${label}: ${r.amount} de ${r.target}${r.closed ? (r.met ? ' · cumplido' : r.shielded ? ' · día libre usado' : ' · no cumplido') : ' · en curso'}`;
+  return `${label}: ${r.amount} de ${r.target}${r.closed ? (r.met ? ' · cumplido' : r.shielded ? ' · escudo usado' : ' · no cumplido') : ' · en curso'}`;
 }
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -203,7 +220,7 @@ const keepsStreak = (r: PeriodResult | undefined) => !!r && (r.met || r.shielded
  * día. Los cumplidos brillan y los seguidos se unen en una tira, para ver las rachas de un vistazo; encima, el
  * porcentaje cumplido del periodo mostrado.
  */
-function DailyHistory({ results, today }: { results: PeriodResult[]; today: string }) {
+function DailyHistory({ results, today, build }: { results: PeriodResult[]; today: string; build: boolean }) {
   const byKey = new Map(results.map((r) => [r.key, r]));
   const firstMonday = addDays(mondayOf(today), -7 * (WEEKS_SHOWN - 1));
   const weeks = Array.from({ length: WEEKS_SHOWN }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(firstMonday, w * 7 + d)));
@@ -234,13 +251,13 @@ function DailyHistory({ results, today }: { results: PeriodResult[]; today: stri
               return (
                 <span
                   key={day}
-                  className={`${styles.day} ${cellClass(r)} ${joinNext ? styles.joinNext : ''} ${day === today ? styles.today : ''}`}
+                  className={`${styles.day} ${cellClass(r)} ${levelClass(r, build)} ${joinNext ? styles.joinNext : ''} ${day === today ? styles.today : ''}`}
                   title={cellTitle(r, formatDay(day))}
                 >
                   {Number(day.slice(8))}
                   {r?.shielded && (
                     <span className={styles.dayBadge}>
-                      <ShieldIcon size={10} />
+                      <ShieldIcon size={11} />
                     </span>
                   )}
                 </span>
@@ -276,7 +293,7 @@ const WEEKS_SHOWN_WEEKLY = 26;
  * Historial semanal con el mismo estilo que el diario: una fila por mes con sus semanas (día en que empiezan y lo
  * registrado frente al objetivo); las cumplidas brillan y las seguidas se unen en una tira.
  */
-function WeeklyHistory({ results, today }: { results: PeriodResult[]; today: string }) {
+function WeeklyHistory({ results, today, build }: { results: PeriodResult[]; today: string; build: boolean }) {
   const byKey = new Map(results.map((r) => [r.key, r]));
   const current = periodKey('weekly', today);
   const keys = Array.from({ length: WEEKS_SHOWN_WEEKLY }, (_, i) => `W${addDays(periodStart(current), -7 * (WEEKS_SHOWN_WEEKLY - 1 - i))}`);
@@ -304,11 +321,16 @@ function WeeklyHistory({ results, today }: { results: PeriodResult[]; today: str
               return (
                 <span
                   key={key}
-                  className={`${styles.day} ${styles.weekCell} ${cellClass(r)} ${joinNext ? styles.joinNext : ''} ${key === current ? styles.today : ''}`}
+                  className={`${styles.day} ${styles.weekCell} ${cellClass(r)} ${levelClass(r, build)} ${joinNext ? styles.joinNext : ''} ${key === current ? styles.today : ''}`}
                   title={cellTitle(r, `Semana del ${formatDay(periodStart(key))}`)}
                 >
                   <b>{Number(periodStart(key).slice(8))}</b>
                   {r && <small>{`${r.amount}/${r.target}`}</small>}
+                  {r?.shielded && (
+                    <span className={styles.dayBadge}>
+                      <ShieldIcon size={11} />
+                    </span>
+                  )}
                 </span>
               );
             })}

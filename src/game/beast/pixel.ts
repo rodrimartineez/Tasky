@@ -184,3 +184,35 @@ export const tube =
       c.arc(x, y, Math.max(0.3, r), 0, Math.PI * 2);
     }
   };
+
+export const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => (c: CanvasRenderingContext2D) => {
+  c.moveTo(ax, ay);
+  c.quadraticCurveTo((ax + bx) / 2 - 1.5, (ay + by) / 2, bx, by);
+  c.quadraticCurveTo((bx + cx) / 2 + 1.5, (by + cy) / 2, cx, cy);
+  c.closePath();
+};
+
+/** Elipse con el borde de pelo: mechones en punta entre los ángulos a0 y a1 (radianes; 0 = derecha, π/2 = abajo). */
+export const furry =
+  (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number, len: number) =>
+  (c: CanvasRenderingContext2D) => {
+    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((a1 - a0) * (i + 0.5)) / n;
+      const w = (a1 - a0) / n / 2;
+      const at = (ang: number, k: number) => [cx + Math.cos(ang) * rx * k, cy + Math.sin(ang) * ry * k] as const;
+      const [x0, y0] = at(a - w, 0.92);
+      const [xt, yt] = at(a + w * 0.4, 1 + len / Math.max(rx, ry));
+      const [x1, y1] = at(a + w, 0.92);
+      c.moveTo(x0, y0);
+      c.lineTo(xt, yt);
+      c.lineTo(x1, y1);
+      c.closePath();
+    }
+  };
+
+/** Corazón de 5×4 píxeles de diseño. */
+export const heart = (pc: PixelCanvas, x: number, y: number) => {
+  for (const [dx, dy, w] of [[0, 0, 2], [3, 0, 2], [-0.5, 1, 6], [0.5, 2, 4], [1.5, 3, 2]] as const) pc.dot(x + dx, y + dy, '#ff5e7e', w, 1);
+  pc.dot(x + 0.5, y + 0.5, '#ffc2cf');
+};

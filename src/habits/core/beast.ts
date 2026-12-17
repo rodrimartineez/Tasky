@@ -2,13 +2,15 @@ import type { LocalDate, Timestamp } from '../../core/model';
 import { amountIn, amountsOf, isMet, targetFor, type Amounts } from './habits';
 import type { Habit, HabitsData, LedgerEntry } from './model';
 import { GAME_RELEASE, type GameRelease } from './release';
-import { addDays, dateInZone, deviceTimeZone } from './periods';
+import { addDays, dateInZone, deviceTimeZone, periodKey } from './periods';
 
 /**
  * La mascota (docs/ROADMAP_JUEGO.md, fase 2). Todo se deduce del historial de hábitos, sin datos propios:
- * - Un día cuenta si se cumple el reto: al menos una parte (60 % por defecto, elegible) de los hábitos diarios que
- *   existían ese día.
- *   Los semanales no cuentan. Un día sin hábitos diarios es neutro (ni suma ni rompe).
+ * - Un día cuenta si se cumple el reto: al menos una parte (60 % por defecto, elegible) de los hábitos que existían
+ *   ese día. Cada hábito es una unidad: un diario, si se cumple ese día; un semanal, como mucho una al día (si se
+ *   registra alguna porción ese día, o si su semana ya estaba cumplida). Un día sin hábitos es neutro.
+ * - El día se procesa al cerrarse (a las 00:00, o al abrir la app después): hasta entonces no suma racha ni crecimiento.
+ *   Como todo se recalcula desde el historial, un día nunca se procesa dos veces.
  * - Racha: días seguidos cumpliendo el reto. Cada 7 días cumplidos se gana 1 leña (máx. 2); un día fallado con leña
  *   la gasta y la racha sigue.
  * - Crecimiento: sube 1 por día cumplido y marca la etapa (huevo → cría → joven → forma final → niveles de aura).
@@ -25,15 +27,16 @@ export const LADDER: readonly number[] = [0, 3, 7, 30, 45, 100, 200, 365];
 
 export type BeastStage = 'egg' | 'cria' | 'joven' | 'adulto';
 
-/** Las cinco bestias, por el color de su huevo. De momento todas eclosionan en el zorro de fuego. */
-export const EGG_KINDS = ['fire', 'water', 'electric', 'light', 'shadow'] as const;
+/** Las seis bestias, por el elemento de su huevo. */
+export const EGG_KINDS = ['fire', 'water', 'electric', 'stone', 'plant', 'wind'] as const;
 export type EggKind = (typeof EGG_KINDS)[number];
 export const EGG_INFO: Record<EggKind, { name: string; label: string }> = {
   fire: { name: 'Foxy', label: 'Huevo de fuego' },
   water: { name: 'Marea', label: 'Huevo de agua' },
   electric: { name: 'Chispa', label: 'Huevo eléctrico' },
-  light: { name: 'Nívea', label: 'Huevo blanco' },
-  shadow: { name: 'Umbra', label: 'Huevo negro' },
+  stone: { name: 'Roca', label: 'Huevo de piedra' },
+  plant: { name: 'Brote', label: 'Huevo de planta' },
+  wind: { name: 'Céfiro', label: 'Huevo de viento' },
 };
 
 /** Bestia elegida: su huevo, su nombre, el reto y el día en que empezó (de ahí en adelante cuenta todo). */
@@ -42,7 +45,14 @@ export interface BeastChoice {
   name: string;
   share: number;
   since: LocalDate;
+  /** Bestia que se muestra (la elegida u otra de los huevos encontrados) y los nombres puestos a las demás. */
+  shown: EggKind;
+  names: Partial<Record<EggKind, string>>;
+  /** Desde qué día está activa cada bestia (en orden): la activa es la que crece con los días cumplidos. */
+  switches: { day: LocalDate; egg: EggKind }[];
 }
+
+const asEgg = (v: unknown): EggKind | null => ((EGG_KINDS as readonly unknown[]).includes(v) ? (v as EggKind) : null);
 
 const BEAST_PREFIX = (release: GameRelease) => `unlock:s${release.season}:beast:`;
 
@@ -57,19 +67,41 @@ export function beastChoiceOf(data: HabitsData, release: GameRelease = GAME_RELE
   own.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const timeZone = data.profile?.timeZone ?? deviceTimeZone();
   const first = own[0].details ?? {};
-  const egg = (EGG_KINDS as readonly unknown[]).includes(first.egg) ? (first.egg as EggKind) : 'fire';
-  const choice: BeastChoice = { egg, name: EGG_INFO[egg].name, share: GOAL_SHARE, since: dateInZone(new Date(own[0].createdAt), timeZone) };
+  // Huevos de versiones anteriores: el blanco pasó a ser el de viento; el negro ya no existe (fuego).
+  const raw = first.egg === 'light' ? 'wind' : first.egg;
+  const egg = asEgg(raw) ?? 'fire';
+  const choice: BeastChoice = { egg, name: EGG_INFO[egg].name, share: GOAL_SHARE, since: dateInZone(new Date(own[0].createdAt), timeZone), shown: egg, names: {}, switches: [] };
   for (const e of own) {
-    if (typeof e.details?.name === 'string' && e.details.name.trim()) choice.name = e.details.name.trim().slice(0, 24);
+    if (typeof e.details?.name === 'string' && e.details.name.trim()) {
+      const of = asEgg(e.details.of);
+      if (of && of !== egg) choice.names[of] = e.details.name.trim().slice(0, 24);
+      else choice.name = e.details.name.trim().slice(0, 24);
+    }
+    const shown = asEgg(e.details?.shown);
+    if (shown) {
+      choice.shown = shown;
+      const day = dateInZone(new Date(e.createdAt), timeZone);
+      if (choice.switches.at(-1)?.day === day) choice.switches.pop();
+      choice.switches.push({ day, egg: shown });
+    }
     if (typeof e.details?.share === 'number' && e.details.share > 0 && e.details.share <= 1) choice.share = e.details.share;
   }
   return choice;
 }
 
-/** Añade un asiento de la bestia: elegir el huevo (el primero) o cambiar su nombre o su reto. */
+/** Cambios de la bestia: el huevo (solo el primero cuenta), el nombre (de la bestia `of`, o de la elegida), el reto o la bestia que se muestra. */
+export interface BeastPatch {
+  egg?: EggKind;
+  name?: string;
+  of?: EggKind;
+  share?: number;
+  shown?: EggKind;
+}
+
+/** Añade un asiento de la bestia: elegir el huevo (el primero) o cambiar su nombre, su reto o la bestia que se muestra. */
 export function setBeast(
   data: HabitsData,
-  patch: { egg?: EggKind; name?: string; share?: number },
+  patch: BeastPatch,
   now: Timestamp,
   release: GameRelease = GAME_RELEASE,
 ): HabitsData {
@@ -79,6 +111,8 @@ export function setBeast(
   if (patch.egg) details.egg = patch.egg;
   if (patch.name !== undefined) details.name = patch.name.trim().slice(0, 24);
   if (patch.share !== undefined) details.share = patch.share;
+  if (patch.of) details.of = patch.of;
+  if (patch.shown) details.shown = patch.shown;
   const e: LedgerEntry = {
     id: `${prefix}${n + 1}`,
     kind: 'unlock',
@@ -110,6 +144,8 @@ export interface BeastState {
   /** Días cumplidos desde la última leña (0–6). */
   woodCharge: number;
   growth: number;
+  /** Crecimiento de cada bestia (la que no aparece aún no ha crecido). `growth` es el de la que se muestra. */
+  growths: Partial<Record<EggKind, number>>;
   stage: BeastStage;
   /** 0 = sin aura; 1–4 = rojo, azul, morado, blanco. */
   aura: number;
@@ -146,39 +182,83 @@ export function ladderOf(growth: number): Pick<BeastState, 'growth' | 'stage' | 
   };
 }
 
-function dayOf(habits: Habit[], amounts: Amounts, timeZone: string, day: LocalDate, share: number): Omit<BeastDay, 'mark'> {
+/** Cantidad neta registrada por hábito semanal y día local: `${habitId}|${día}` → cantidad. */
+function weeklyByDay(data: HabitsData, timeZone: string): Map<string, number> {
+  const weekly = new Set(data.habits.filter((h) => h.period === 'weekly').map((h) => h.id));
+  const out = new Map<string, number>();
+  for (const log of data.logs) {
+    if (log.deletedAt || !weekly.has(log.habitId)) continue;
+    const key = `${log.habitId}|${dateInZone(new Date(log.createdAt), timeZone)}`;
+    out.set(key, (out.get(key) ?? 0) + log.delta);
+  }
+  return out;
+}
+
+/** Un hábito semanal cumple su unidad del día: porción registrada ese día o semana ya cumplida (reducir: sin pasarse). */
+function weeklyUnitMet(h: Habit, byDay: Map<string, number>, day: LocalDate): boolean {
+  const week = periodKey('weekly', day);
+  const monday = week.slice(1) as LocalDate;
+  let before = 0;
+  for (let d = monday; d < day; d = addDays(d, 1)) before += byDay.get(`${h.id}|${d}`) ?? 0;
+  const todayAmount = byDay.get(`${h.id}|${day}`) ?? 0;
+  const target = targetFor(h, week);
+  if (h.kind === 'reduce') return isMet('reduce', before + todayAmount, target);
+  return todayAmount > 0 || isMet('build', before, target);
+}
+
+function dayOf(habits: Habit[], amounts: Amounts, byDay: Map<string, number>, timeZone: string, day: LocalDate, share: number): Omit<BeastDay, 'mark'> {
   let active = 0;
   let done = 0;
   for (const h of habits) {
     if (dateInZone(new Date(h.createdAt), timeZone) > day) continue;
     if (h.archivedAt && dateInZone(new Date(h.archivedAt), timeZone) <= day) continue;
     active++;
-    if (isMet(h.kind, amountIn(amounts, h.id, day), targetFor(h, day))) done++;
+    const met = h.period === 'daily' ? isMet(h.kind, amountIn(amounts, h.id, day), targetFor(h, day)) : weeklyUnitMet(h, byDay, day);
+    if (met) done++;
   }
   return { day, done, needed: active ? Math.max(1, Math.ceil(active * share)) : 0 };
 }
 
 /**
  * `share`: parte de los hábitos diarios que pide el reto (0–1). `since`: día en que se eligió el huevo (antes no
- * cuenta nada; null = aún sin elegir, solo cuenta hoy).
+ * cuenta nada; null = aún sin elegir, solo cuenta hoy). `beasts`: qué bestia está activa cada día (sin él, una sola).
+ *
+ * Cada bestia tiene su propia racha y su propio crecimiento: un día cumplido solo cuenta para la activa, y un día
+ * perdido solo le rompe la racha y la hace retroceder a ella; las demás descansan sin ganar ni perder. La leña es del
+ * jugador (protege a la que esté activa ese día).
  */
-export function beastOf(data: HabitsData, today: LocalDate, share = GOAL_SHARE, since: LocalDate | null = null): BeastState {
+export function beastOf(
+  data: HabitsData,
+  today: LocalDate,
+  share = GOAL_SHARE,
+  since: LocalDate | null = null,
+  beasts?: Pick<BeastChoice, 'egg' | 'shown' | 'switches'>,
+): BeastState {
   const timeZone = data.profile?.timeZone ?? deviceTimeZone();
-  const habits = data.habits.filter((h) => h.period === 'daily' && h.deletedAt === null);
+  const habits = data.habits.filter((h) => h.deletedAt === null);
   const amounts = amountsOf(data);
-  let streak = 0;
-  let best = 0;
+  const byDay = weeklyByDay(data, timeZone);
+  const streaks: Partial<Record<EggKind, number>> = {};
+  const bests: Partial<Record<EggKind, number>> = {};
   let wood = 0;
   let woodCharge = 0;
-  let growth = 0;
-  let peak = 0;
+  const growths: Partial<Record<EggKind, number>> = {};
+  const peaks: Partial<Record<EggKind, number>> = {};
   const marks = new Map<LocalDate, BeastDay>();
+  const first: EggKind = beasts?.egg ?? 'fire';
+  let active = first;
+  let next = 0;
+  const activate = (day: LocalDate) => {
+    while (beasts && next < beasts.switches.length && beasts.switches[next].day <= day) active = beasts.switches[next++].egg;
+  };
 
   const meet = () => {
-    streak++;
-    best = Math.max(best, streak);
-    growth = growth < peak ? Math.min(peak, growth + 2) : growth + 1;
-    peak = Math.max(peak, growth);
+    streaks[active] = (streaks[active] ?? 0) + 1;
+    bests[active] = Math.max(bests[active] ?? 0, streaks[active]!);
+    const growth = growths[active] ?? 0;
+    const peak = peaks[active] ?? 0;
+    growths[active] = growth < peak ? Math.min(peak, growth + 2) : growth + 1;
+    peaks[active] = Math.max(peak, growths[active]!);
     if (++woodCharge >= WOOD_EVERY) {
       woodCharge = 0;
       wood = Math.min(WOOD_MAX, wood + 1);
@@ -191,7 +271,8 @@ export function beastOf(data: HabitsData, today: LocalDate, share = GOAL_SHARE, 
   }, null);
   const from = since === null ? today : start !== null && start > since ? start : since;
   for (let day = from; day < today; day = addDays(day, 1)) {
-    const r = dayOf(habits, amounts, timeZone, day, share);
+    activate(day);
+    const r = dayOf(habits, amounts, byDay, timeZone, day, share);
     let mark: DayMark = 'none';
     if (r.needed > 0) {
       if (r.done >= r.needed) {
@@ -201,28 +282,31 @@ export function beastOf(data: HabitsData, today: LocalDate, share = GOAL_SHARE, 
         wood--;
         mark = 'saved';
       } else {
-        streak = 0;
+        streaks[active] = 0;
         woodCharge = 0;
         // Con el huevo vuelve a empezar; tras eclosionar, lo más bajo es la cría.
-        growth = Math.max(peak >= LADDER[1] ? LADDER[1] : 0, LADDER[Math.max(0, rungOf(growth) - 1)]);
+        const growth = growths[active] ?? 0;
+        growths[active] = Math.max((peaks[active] ?? 0) >= LADDER[1] ? LADDER[1] : 0, LADDER[Math.max(0, rungOf(growth) - 1)]);
         mark = 'missed';
       }
     }
     marks.set(day, { ...r, mark });
   }
 
-  // Hoy aún no ha terminado: si ya se cumple el reto cuenta; si no, queda pendiente (no rompe nada).
-  const t = dayOf(habits, amounts, timeZone, today, share);
+  // Hoy aún no ha terminado: se ve si el reto ya se cumple, pero la racha y el crecimiento llegan al cerrarse el día.
+  activate(today);
+  const t = dayOf(habits, amounts, byDay, timeZone, today, share);
   const todayMet = t.needed > 0 && t.done >= t.needed;
-  if (todayMet) meet();
   const todayDay: BeastDay = { ...t, mark: todayMet ? 'met' : t.needed > 0 ? 'pending' : 'none' };
 
+  const shown = beasts?.shown ?? first;
   return {
-    streak,
-    best,
+    streak: streaks[shown] ?? 0,
+    best: bests[shown] ?? 0,
     wood,
     woodCharge,
-    ...ladderOf(growth),
+    ...ladderOf(growths[shown] ?? 0),
+    growths,
     today: todayDay,
     days: Array.from({ length: 14 }, (_, i) => {
       const day = addDays(today, i - 13);

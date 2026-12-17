@@ -1,8 +1,9 @@
 import { ENEMY_BY_ID } from '../content/enemies';
-import { BOSS_VARIANTS, ELITE_TRAITS, FURY, MODIFIER_BY_ID, TRAITS, type EliteTrait } from '../content/variety';
+import { ELITE_TRAITS, FURY, MODIFIER_BY_ID, TRAITS, type EliteTrait } from '../content/variety';
+import { AFFINITY, WEAPON_ELEMENT } from '../content/elements';
 import { WEAPON_BY_ID } from '../content/weapons';
-import { runDamage, runDensity, runGold, runHp } from './difficulty';
-import { TIMELINE, type Enemy, type EnemyDef, type Fx, type PickupKind, type World } from './types';
+import { runDamage, runDensity, runHp } from './difficulty';
+import { TIMELINE, type Enemy, type EnemyDef, type Fx, type PickupKind, type WeaponState, type World } from './types';
 
 /** Utilidades compartidas por los sistemas de la simulación: azar, consulta espacial, daño y botín. */
 
@@ -42,7 +43,8 @@ export function emit(w: World, fx: Fx) {
 }
 
 // ── Rejilla espacial ────────────────────────────────────────────────────────────────────────────
-// Tabla hash de celdas de 32 px reconstruida en cada paso. Es estado derivado: no forma parte del mundo.
+// Tabla hash de celdas de 32 px reconstruida en cada paso. Es estado derivado: no forma parte del mundo. Los enemigos
+// ocultos (`hidden`) no entran: las armas no los ven.
 const CELL = 32;
 const BUCKETS = 1024;
 const buckets: Enemy[][] = Array.from({ length: BUCKETS }, () => []);
@@ -52,7 +54,7 @@ let stamp = 0;
 export function rebuildGrid(w: World) {
   for (const b of buckets) b.length = 0;
   for (const e of w.enemies) {
-    if (!e.dead) buckets[bucketOf(Math.floor(e.x / CELL), Math.floor(e.y / CELL))].push(e);
+    if (!e.dead && !e.hidden) buckets[bucketOf(Math.floor(e.x / CELL), Math.floor(e.y / CELL))].push(e);
   }
 }
 
@@ -93,7 +95,7 @@ export function nearestEnemy(w: World, x: number, y: number, range: number, skip
   let best: Enemy | null = null;
   let bestD = range * range;
   for (const e of w.enemies) {
-    if (e.dead || (skip && skip.includes(e.uid))) continue;
+    if (e.dead || e.hidden || (skip && skip.includes(e.uid))) continue;
     const dx = e.x - x;
     const dy = e.y - y;
     const d = dx * dx + dy * dy;
@@ -111,8 +113,7 @@ export function nearestEnemy(w: World, x: number, y: number, range: number, skip
 const minutes = (w: World) => (w.time * TIMELINE) / 60;
 /**
  * Escalada dentro de cada partida (se multiplica por la dureza del nivel, así cada nivel empieza más arriba y vuelve
- * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo (en el modo
- * infinito sigue igual). Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
+ * a subir durante sus 15 minutos). Es exponencial: el mismo porcentaje cada segundo, sin saltos ni techo. Cada curva se fija con su multiplicador en el minuto real 15 (05/12/2026):
  * - Vida (09/12/2026, medido con dps y ttk.study): normales ×13, élites (vida base ×ELITE_HP, y luego ×100: flojos al
  *   principio para matarlos con armas base y conseguir cofres, duros al final contra evoluciones) y jefes
  *   de escenario ×22 en el minuto 15. Los jefes de ciclo solo escalan con el nivel (y tienen menos vida base).
@@ -130,10 +131,6 @@ export const RAMP = {
 };
 /** Vida base de un élite: veces la de su enemigo normal (antes de la escalada por minutos). */
 export const ELITE_HP = 11;
-/** Oro de un élite: veces el valor de una moneda del suelo en ese momento. */
-const ELITE_COIN = 4;
-/** Valor de una moneda del suelo: empieza en 1 y llega a 15 en el minuto 15 (por `grow`), además de la dificultad. */
-export const coinGold = (w: World) => grow(15, w) * TIMELINE * runGold(w.config);
 /** Probabilidad de crítico: sube muy poco a poco durante la partida, hasta +2 puntos en el minuto 15. */
 export const CRIT_GROWTH = 0.02;
 /** Crecimiento exponencial que vale `end` en el minuto real 15 (el 30 de las tablas). */
@@ -264,20 +261,19 @@ export function killEnemy(w: World, e: Enemy) {
   dropPickup(w, 'xp', e.x, e.y, (e.def.xp * (e.elite ? 10 : e.champion ? RAMP.champion.xp : 1)) / runDensity(w.config));
   if (boss) {
     w.bossAlive = w.enemies.some((o) => !o.dead && o.def.ai === 'boss');
-    if (e.def.patterns) w.cycleBoss = 2;
+    // Con varios jefes (Isla del Infinito), el nivel se vence cuando han caído todos, también los que faltan por salir.
+    const left = (w.config.bossQueue?.length ?? 0) - (w.bossQueued ?? 0);
+    if (e.def.patterns && left <= 0 && !w.enemies.some((o) => !o.dead && o.def.patterns)) w.cycleBoss = 2;
     dropPickup(w, 'chest', e.x + 10, e.y, e.def.patterns ? 3 : 2); // valor 2 = cofre de jefe; 3 = el del jefe de nivel
-    // Enfurecido: un segundo cofre de jefe y más oro.
+    // Enfurecido: un segundo cofre de jefe.
     const enraged = e.variant === 'enraged';
     if (enraged) dropPickup(w, 'chest', e.x, e.y + 12, 2);
-    dropPickup(w, 'coin', e.x - 10, e.y, (e.def.patterns ? 300 : 60) * runGold(w.config) * (enraged ? BOSS_VARIANTS.enraged.gold : 1));
     emit(w, { type: 'shake', power: 6 });
   } else if (e.elite) {
     dropPickup(w, 'chest', e.x, e.y + 6, 1);
-    dropPickup(w, 'coin', e.x - 6, e.y, ELITE_COIN * coinGold(w));
   } else {
     const roll = rand(w);
-    if (roll < 0.05) dropPickup(w, 'coin', e.x + 4, e.y, coinGold(w));
-    else if (roll > 0.996) dropPickup(w, 'heart', e.x, e.y, HEART_HEAL_FRACTION);
+    if (roll > 0.996) dropPickup(w, 'heart', e.x, e.y, HEART_HEAL_FRACTION);
     else if (roll > 0.9945) dropPickup(w, 'magnet', e.x, e.y, 1);
   }
   // Élite divisible: se parte en veteranos.
@@ -346,8 +342,6 @@ export const ON_HIT: Record<string, (w: World, e: Enemy, dmg: number, weapon: nu
 /** Ganchos que registra sim/weapons.ts: al recibir un golpe (contraataques) y críticos especiales por arma. */
 export const HOOKS: {
   hurt?: (w: World, amount: number) => void;
-  /** Un arma (índice en `player.weapons`) abate a un enemigo. */
-  kill?: (w: World, weapon: number) => void;
   /** Muere un enemigo en llamas (Círculo Infernal). */
   burnt?: (w: World, e: Enemy) => void;
   /** Se rompe una carga del escudo del arma de ese índice (Laurel, Sudario). */
@@ -364,31 +358,11 @@ export function healPlayer(w: World, amount: number) {
   heal(w, healed);
 }
 
-/** ¿Lleva la partida esa arcana o arcana oscura? */
-export const hasArcana = (w: World, id: string) => w.config.arcana?.includes(id) ?? false;
-
-/** Radio y umbral de la onda de la Canto sanador. */
-const SARABANDE = { radius: 90, threshold: 4 };
-
-/**
- * Toda la curación pasa por aquí. Con la Canto sanador se duplica y la vida recuperada se devuelve como
- * daño a los enemigos cercanos (acumulada, para que la regeneración continua no haga daño a cada fotograma).
- */
+/** Toda la curación pasa por aquí. */
 export function heal(w: World, amount: number) {
   const p = w.player;
   if (amount <= 0) return;
-  const sarabande = hasArcana(w, 'sarabande');
-  const before = p.hp;
-  p.hp = Math.min(p.stats.maxHp, p.hp + (sarabande ? amount * 2 : amount));
-  if (!sarabande) return;
-  p.healBlast = (p.healBlast ?? 0) + (p.hp - before);
-  if (p.healBlast < SARABANDE.threshold) return;
-  const damage = p.healBlast;
-  p.healBlast = 0;
-  const count = queryNear(p.x, p.y, SARABANDE.radius * p.stats.area);
-  const targets = near.slice(0, count);
-  for (const e of targets) damageEnemy(w, e, damage / p.stats.might, -1, 0, 0, true);
-  emit(w, { type: 'ring', x: p.x, y: p.y, radius: SARABANDE.radius * p.stats.area, color: 0xff7a9a });
+  p.hp = Math.min(p.stats.maxHp, p.hp + amount);
 }
 
 /** Ajuste general de dificultad (02/12/2026): el daño de las armas sube un 4 %, y hasta un 12 % al empezar (baja hasta el minuto 10). */
@@ -404,8 +378,8 @@ const shroudMight = (w: World) => ((w.player.shield ?? 0) > 0 && w.player.weapon
  * crítico, represalias) que no vuelve a disparar los efectos al golpear.
  */
 export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx: number, ky: number, secondary = false) {
-  // La Muerte no recibe daño.
-  if (e.dead || e.def.ai === 'reaper') return;
+  // La Muerte no recibe daño, ni los enemigos ocultos (bajo tierra, en el aire, en su caparazón…).
+  if (e.dead || e.hidden || e.def.ai === 'reaper') return;
   const stats = w.player.stats;
   const ws = w.player.weapons[weapon];
   const extra = ws && !secondary ? (WEAPON_BY_ID.get(ws.id)?.crit ?? 0) + (HOOKS.crit?.(w, weapon) ?? 0) : 0;
@@ -414,7 +388,7 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   // Élite acorazado: lo que le golpea de frente (empujándolo lejos del jugador) apenas le hace daño.
   const p = w.player;
   const front = e.trait === 'armored' && kx * (p.x - e.x) + ky * (p.y - e.y) < 0;
-  const dmg = Math.max(1, Math.round(base * (weapon < 0 ? 1 : weaponBoost(w)) * stats.might * shroudMight(w) * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1)));
+  const dmg = Math.max(1, Math.round(base * (weapon < 0 ? 1 : weaponBoost(w)) * stats.might * shroudMight(w) * mult * (FURY_ACTIVE(w) ? FURY.might : 1) * (front ? TRAITS.armored : 1) * (ws ? affinityOf(w, ws) : 1)));
   e.hp -= dmg;
   if (e.echo !== undefined) e.echo += dmg; // Reloj de Escarcha: lo recibido en el tiempo detenido vuelve como eco
   e.flash = 0.1;
@@ -432,15 +406,16 @@ export function damageEnemy(w: World, e: Enemy, base: number, weapon: number, kx
   if (ws && !secondary) ON_HIT[ws.id]?.(w, e, dmg, weapon, crit);
   if (e.hp <= 0 && !e.dead) {
     killEnemy(w, e);
-    if (ws) HOOKS.kill?.(w, weapon);
   }
 }
 
-/**
- * Estallido del Oráculo al romperse una carga del Laurel: daño (× daño del personaje y +`perLevel` por nivel del Laurel),
- * radio (× área) y empuje. Sin él, el Oráculo no tendría con qué abatir enemigos.
- */
-export const SHIELD_BURST = { damage: 60, perLevel: 0.15, radius: 60, knockback: 90 };
+
+/** Afinidad: las armas del elemento de la bestia (o evolucionadas de una) hacen un 25 % más; su propio ataque no. */
+const affinityOf = (w: World, ws: WeaponState) => {
+  const element = w.config.beast?.element;
+  if (!element || ws.beast) return 1;
+  return WEAPON_ELEMENT[WEAPON_BY_ID.get(ws.id)?.evolvedFrom ?? ws.id] === element ? AFFINITY : 1;
+};
 
 /** Manto Escarlata: tope de daño por golpe y represalia (daño recibido, con tope, +10 % por nivel de Coraza). */
 const SHROUD = { cap: 8, retaliationCap: 150, armorBonus: 0.1, might: 0.08 };
@@ -478,19 +453,6 @@ export function hurtPlayer(w: World, amount: number) {
         emit(w, { type: 'ring', x: cx, y: cy, radius: radius * 0.55, color: 0xffd0d6 });
       }
       emit(w, { type: 'shake', power: 3 });
-    } else if (w.config.shieldBurst) {
-      const radius = SHIELD_BURST.radius * p.stats.area;
-      const dmg = SHIELD_BURST.damage * p.stats.might * (1 + SHIELD_BURST.perLevel * (ws.level - 1));
-      const count = queryNear(p.x, p.y, radius);
-      const targets = near.slice(0, count);
-      for (const e of targets) {
-        const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
-        damageEnemy(w, e, dmg, laurel, ((e.x - p.x) / d) * SHIELD_BURST.knockback, ((e.y - p.y) / d) * SHIELD_BURST.knockback);
-      }
-      emit(w, { type: 'ring', x: p.x, y: p.y, radius, color: 0xfff2b0 });
-      emit(w, { type: 'ring', x: p.x, y: p.y, radius: radius * 0.6, color: 0x9fe8a0 });
-      emit(w, { type: 'puff', x: p.x, y: p.y, color: 0xfff2b0, count: 10 });
-      emit(w, { type: 'shake', power: 2 });
     }
     return;
   }

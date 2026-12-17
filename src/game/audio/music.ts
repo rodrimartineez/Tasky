@@ -19,14 +19,6 @@ const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
 const STYLES: Record<string, Style> = {
   // Bosque: la menor, aventurero.
   t_grass: { root: 57, scale: AEOLIAN, bpm: 116, chords: [0, 5, 2, 6], seed: 11 },
-  // Pantano: re dórico, lento y pegajoso.
-  t_bog: { root: 50, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 98, chords: [0, 3, 0, 6], seed: 23 },
-  // Cripta: mi frigio, inquietante.
-  t_crypt: { root: 52, scale: [0, 1, 3, 5, 7, 8, 10], bpm: 104, chords: [0, 1, 0, 6], seed: 37 },
-  // Cavernas: fa# menor, brillante y rápido.
-  t_cave: { root: 54, scale: AEOLIAN, bpm: 124, chords: [0, 2, 5, 4], seed: 41 },
-  // Páramo de ceniza: do menor armónico, agresivo.
-  t_ash: { root: 48, scale: [0, 2, 3, 5, 7, 8, 11], bpm: 136, chords: [0, 5, 6, 4], seed: 53 },
 };
 
 const STEPS = 16;

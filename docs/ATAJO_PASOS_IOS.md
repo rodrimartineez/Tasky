@@ -1,7 +1,7 @@
 # Atajo de iOS: enviar los pasos de Apple Salud a Tasky
 
-Cada paso que registra tu iPhone se convierte en **1 punto de habilidad** en Tasky. Esos puntos se gastan en las
-mejoras permanentes del personaje (Hábitos → Mejoras). Esta guía explica cómo crear en el iPhone el Atajo que lee
+Los pasos que registra tu iPhone hacen avanzar a tu bestia por el mapa, solo en el **mundo activo**. Solo llegan
+cuando ejecutas el Atajo; al abrir el mapa verás cuántos se han añadido. Esta guía explica cómo crear en el iPhone el Atajo que lee
 tus pasos y se los envía a Tasky, sin dar nada por sabido.
 
 **Por qué no se duplican los pasos:** el Atajo siempre envía el **total del día** (no los pasos nuevos desde la última

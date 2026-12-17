@@ -37,14 +37,10 @@
   top: 0;
   left: 0;
   z-index: 1;
-  width: 84px;
-  height: 84px;
+  width: 126px;
+  height: 126px;
   transform-origin: 50% 88%;
   pointer-events: none;
-}
-
-.fork {
-  color: var(--tint);
 }
 
 .status {
@@ -54,67 +50,91 @@
   right: 10px;
   z-index: 2;
   display: grid;
-  gap: 6px;
-  max-width: 560px;
+  gap: 5px;
+  max-width: 420px;
   margin: 0 auto;
-  padding: 10px 12px;
-  background: rgba(16, 14, 18, 0.86);
+  padding: 6px 10px;
+  background: rgba(16, 14, 18, 0.62);
   border-radius: var(--radius-lg);
   box-shadow: var(--hb-pixel-edge);
   backdrop-filter: blur(4px);
 }
 
-.status small {
-  color: var(--text-muted);
-}
-
-.status p {
+.slim {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  font-size: 0.88rem;
-}
-
-.worlds {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.worlds > * {
-  flex: none;
-  padding: 3px 9px;
+  gap: 12px;
   font-family: var(--hb-pixel-font);
   font-size: 0.72rem;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.06);
-  border: 0;
-  border-radius: 999px;
 }
 
-.worlds button {
-  cursor: pointer;
-}
-
-.worlds button[aria-pressed='true'] {
-  color: #111;
-  background: var(--tint);
+.slim > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .bar {
-  height: 7px;
+  display: block;
+  height: 4px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.08);
   border-radius: 4px;
 }
 
-.bar span {
+.progress {
+  display: grid;
+  gap: 3px;
+}
+
+.steps {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.bar > span {
   display: block;
   height: 100%;
-  background: var(--hb-gold);
+  background: var(--tint);
+}
+
+.ready > span {
+  animation: barPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes barPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Botón de jugar, abajo en el centro. */
+.play {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 26px;
+  font-family: var(--hb-pixel-font);
+  font-size: 0.95rem;
+  color: #111;
+  background: var(--tint);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--hb-pixel-edge);
+  transform: translateX(-50%);
+  cursor: pointer;
 }
 
 .tools {
@@ -140,17 +160,6 @@
   cursor: pointer;
 }
 
-.found {
-  display: flex;
-  gap: 2px;
-  margin-right: 6px;
-}
-
-.egg {
-  width: 30px;
-  height: 38px;
-}
-
 .dev {
   position: absolute;
   left: 12px;
@@ -173,4 +182,232 @@
 .dev label {
   display: grid;
   gap: 2px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--hb-pixel-font);
+  font-size: 0.85rem;
+  color: var(--tint);
+}
+
+.worldTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.worldTop .title {
+  flex: 1;
+}
+
+.back,
+.activate,
+.victoryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.activate {
+  color: #111;
+  background: var(--tint);
+}
+
+/* Insignia del mundo activo: aquí van los pasos. */
+.activeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  font-family: var(--hb-pixel-font);
+  font-size: 0.7rem;
+  color: #111;
+  background: var(--tint);
+  border-radius: 999px;
+  animation: badge 2s ease-in-out infinite;
+}
+
+@keyframes badge {
+  50% {
+    box-shadow: 0 0 14px var(--tint);
+  }
+}
+
+/* Velo de las transiciones entre el mapa general y los mundos. */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  animation: veil 0.5s ease-in-out both;
+}
+
+@keyframes veil {
+  0% {
+    opacity: 0;
+  }
+  45%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Victoria sobre un jefe: tarjeta con destello y rayos de la luz del mundo. */
+.victory {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tint) 35%, transparent), rgba(0, 0, 0, 0.82) 70%);
+  animation: fadeIn 0.5s ease-out both;
+}
+
+.victory::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--tint) 22%, transparent) 0 8deg, transparent 8deg 22deg);
+  animation: spin 18s linear infinite;
+  pointer-events: none;
+}
+
+.victoryCard {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 420px;
+  padding: 22px 20px;
+  text-align: center;
+  background: rgba(14, 12, 18, 0.94);
+  border: 2px solid var(--tint);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--tint) 50%, transparent);
+  animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.victoryCard h2 {
+  margin: 0;
+  font-family: var(--hb-pixel-font);
+  color: var(--tint);
+}
+
+.victoryCard p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.victoryEgg {
+  width: 90px;
+  height: 112px;
+  animation: hoverEgg 2.4s ease-in-out infinite;
+}
+
+.victoryBtn {
+  color: #111;
+  background: var(--tint);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hoverEgg {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.devRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.devRow button {
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.devRow button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pending {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint) 30%, transparent);
+  color: #fff;
+  animation: pendingPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pendingPulse {
+  50% {
+    background: color-mix(in srgb, var(--tint) 40%, transparent);
+  }
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(10, 10, 18, 0.88);
+  border: 1px solid var(--tint);
+  color: #fff;
+  font-weight: 600;
+  transform: translateX(-50%);
+  animation: toastIn 0.35s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
 }

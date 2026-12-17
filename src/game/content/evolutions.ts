@@ -89,11 +89,11 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'clover',
     {
       id: 'scythe',
-      name: 'Gran Jackpot',
-      description: 'Dados de oro por toda la pantalla, con más daño y críticos; con tres caras iguales o dos seises llueven monedas.',
+      name: 'Jackpot Voltaico',
+      description: 'Dados electrizados por toda la pantalla, con más daño y críticos; con tres caras iguales o dos seises cae una tormenta de descargas.',
       icon: 'w_jackpot',
       proj: 'x_golddie',
-      color: 0xffd75e,
+      color: 0x7fe3ff,
       crit: 0.1,
     },
     { damage: 42, cooldown: 1.2, amount: 5, area: 32, duration: 0.5, knockback: 35 },
@@ -101,7 +101,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'orbs',
     'candle',
-    { id: 'eclipse', name: 'Biblia Profana', description: 'Libros eternos que cada pocos segundos se lanzan hacia fuera, estallan en un rito de fuego sagrado y dejan llamas en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0xb58cff },
+    { id: 'eclipse', name: 'Géiser Orbital', description: 'Esferas eternas que cada pocos segundos salen despedidas, estallan en un géiser hirviente y dejan agua que quema en el suelo.', icon: 'w_eclipse', proj: 'x_eclipse', color: 0x4fc8ff },
     { damage: 129, cooldown: 3, amount: 4, area: 51, speed: 5.1, duration: 4, knockback: 50 },
   ),
   evolution(
@@ -148,15 +148,9 @@ export const EVOLUTIONS: EvolutionDef[] = [
     { damage: 47, cooldown: 2.6, amount: 5, area: 80 },
   ),
   evolution(
-    'pentagram',
-    'tome',
-    { id: 'fullmoon', name: 'Luna Llena', description: 'Borra a los enemigos normales en pantalla, daña a élites y jefes y te entrega toda la experiencia.', icon: 'w_fullmoon', color: 0xfff2b0 },
-    { damage: 700, cooldown: 40, area: 260 },
-  ),
-  evolution(
     'mana',
     'skull',
-    { id: 'cataract', name: 'Himno Estelar', description: 'Columna enorme que atrae lo que la rodea y ralentiza para siempre a quien golpea; al apagarse implosiona con gran daño.', icon: 'w_cataract', proj: 'x_cataract' },
+    { id: 'cataract', name: 'Tornado Celeste', description: 'Tornado enorme que atrae lo que lo rodea y ralentiza para siempre a quien golpea; al apagarse estalla con gran daño.', icon: 'w_cataract', proj: 'x_cataract' },
     { damage: 72, cooldown: 3, area: 48, duration: 2.5 },
   ),
   evolution(
@@ -185,13 +179,13 @@ export const EVOLUTIONS: EvolutionDef[] = [
   evolution(
     'victory',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'sole', name: 'Respuesta Definitiva', description: 'Cada 20 s, una galaxia arrasa la pantalla durante 10 s y te vuelve intocable.', icon: 'w_sole', color: 0x8f7bff },
+    { id: 'sole', name: 'Ojo del Huracán', description: 'Cada 20 s, un huracán arrasa la pantalla durante 10 s y te vuelve intocable en su centro.', icon: 'w_sole', color: 0x9ff0e6 },
     { damage: 19, cooldown: 20, area: 400, duration: 10 },
   ),
   evolution(
     'misspell',
     { passives: ['puzzlebox'], maxed: true },
-    { id: 'muspell', name: 'Círculo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones: prenden a los enemigos, el fuego salta de uno a otro y los que mueren ardiendo estallan.', icon: 'w_muspell', proj: 'x_ashflame' },
+    { id: 'muspell', name: 'Círculo Infernal', description: 'Un anillo de llamas lentas sale en todas direcciones: prenden a los enemigos y, cuando uno muere ardiendo, el fuego salta a los de alrededor.', icon: 'w_muspell', proj: 'x_ashflame' },
     { damage: 60, cooldown: 1.3, amount: 14, area: 14, speed: 90, duration: 0.55, knockback: 2 },
   ),
   evolution(
@@ -215,8 +209,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   ),
   evolution(
     'ammo',
-    { passives: ['feather'], maxed: true },
-    { id: 'gunastrophe', name: 'Lluvia de Plomo', description: 'Diez postas rebotan por la pantalla; cada rebote contra un borde las divide en dos y las hace más fuertes.', icon: 'w_gunastrophe', proj: 'x_slug' },
+    { passives: ['tome'], maxed: true },
+    { id: 'gunastrophe', name: 'Tormenta de Hojas', description: 'Diez hojas rebotan por la pantalla; cada rebote contra un borde las divide en dos y las hace más fuertes.', icon: 'w_gunastrophe', proj: 'x_slug' },
     { damage: 40, cooldown: 1.8, amount: 1, pierce: 3, area: 6, speed: 200, duration: 3.2, knockback: 5 },
   ),
   evolution(
@@ -235,7 +229,7 @@ export const EVOLUTIONS: EvolutionDef[] = [
     'vortex',
     'lodestone',
     { id: 'eventhorizon', name: 'Horizonte de Sucesos', description: 'Vórtices que engullen todo, incluida la experiencia, y acaban en una implosión devastadora.', icon: 'w_eventhorizon', color: 0xff7ac3 },
-    { damage: 45, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
+    { damage: 50, cooldown: 3.5, amount: 2, area: 60, speed: 160, duration: 3 },
   ),
 ];
 

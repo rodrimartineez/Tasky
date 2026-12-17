@@ -85,3 +85,9 @@
   height: auto;
   image-rendering: pixelated;
 }
+.name {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}

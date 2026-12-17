@@ -5,8 +5,8 @@ import { GameAudio } from './audio/listener';
 import { FURY_ACTIVE, inWave, modifierOf, timeHpScale } from './sim/core';
 import { SHRINE_BY_ID, type ShrineOffer } from './content/variety';
 import { chooseShrine } from './sim/variety';
-import { banishChoice, evolutionReady, rerollChoices } from './sim/upgrades';
-import { chooseUpgrade, createWorld, migrateWorld, purgeItems, runResult, skipUpgrade, step } from './sim/world';
+import { evolutionReady, rerollChoices } from './sim/upgrades';
+import { chooseUpgrade, createWorld, purgeItems, runResult, skipUpgrade, step } from './sim/world';
 
 /**
  * Partida en pantalla: une la simulación, el render y los controles con un bucle de paso fijo.
@@ -22,7 +22,6 @@ export interface Hud {
   xp: number;
   xpNext: number;
   kills: number;
-  gold: number;
   /** `ready`: al nivel máximo y con la pasiva de su evolución (el próximo cofre la evoluciona). */
   weapons: { id: string; level: number; ready: boolean }[];
   passives: { id: string; level: number }[];
@@ -40,9 +39,8 @@ export interface Hud {
   threat: number;
   /** Multiplicador de velocidad de la partida. */
   speed: number;
-  /** Repeticiones y descartes que quedan en la partida. */
+  /** Repeticiones que quedan en la partida. */
   rerolls: number;
-  banishes: number;
   fps: number;
   /** Motor gráfico en uso («webgl», «canvas»…). */
   graphics: string;
@@ -81,7 +79,7 @@ export interface GameCallbacks {
   /** Santuario: la partida espera a que se elija una de sus ofertas con `shrine()`. */
   onShrine(offers: ShrineOffer[]): void;
   /** Cofre abierto: la partida queda detenida hasta llamar a `closeChest()`. */
-  onChest(rewards: UpgradeChoice[], gold: number): void;
+  onChest(rewards: UpgradeChoice[], dna: number): void;
   onPause(paused: boolean): void;
   onEnd(result: RunResult): void;
 }
@@ -121,7 +119,7 @@ export class Game {
     private callbacks: GameCallbacks,
     resume: World | null,
   ) {
-    this.world = resume ? migrateWorld(resume) : createWorld(config);
+    this.world = resume ? resume : createWorld(config);
     // Una partida reanudada empieza en pausa: el jugador decide cuándo seguir.
     if (resume && resume.phase === 'playing') this.paused = true;
     this.sound = new GameAudio(this.world);
@@ -137,7 +135,7 @@ export class Game {
     return game;
   }
 
-  /** Termina la partida ya (modo infinito pasado el minuto 15: «Salir» no deja volver a ella). */
+  /** Termina la partida ya (pasado el minuto 15: «Salir» no deja volver a ella). */
   finish() {
     if (this.ended || this.world.phase === 'dead') return;
     this.ended = true;
@@ -178,7 +176,7 @@ export class Game {
     if (w.chestRewards.length > 0) {
       this.chestOpen = true;
       this.input.release();
-      this.callbacks.onChest(w.chestRewards, w.chestGold ?? 0);
+      this.callbacks.onChest(w.chestRewards, w.chestDna ?? 0);
       w.chestRewards = [];
     }
     if (w.phase !== this.announced) {
@@ -233,10 +231,9 @@ export class Game {
       xp: p.xp,
       xpNext: p.xpNext,
       kills: w.kills,
-      gold: Math.floor(w.gold),
       weapons: p.weapons.map((x) => ({ id: x.id, level: x.level, ready: evolutionReady(w, x) !== null })),
       passives: p.passives.map((x) => ({ id: x.id, level: x.level })),
-      weaponSlots: weaponLimit(w) + p.weapons.filter((x) => x.bonus).length,
+      weaponSlots: weaponLimit(w) + p.weapons.filter((x) => x.bonus || x.beast).length,
       passiveSlots: passiveLimit(w),
       bossAlive: w.bossAlive,
       cycleBoss: cycleBossHud(w),
@@ -245,7 +242,6 @@ export class Game {
       threat: timeHpScale(w),
       speed: this.speed,
       rerolls: p.rerolls ?? 0,
-      banishes: p.banishes ?? 0,
       fps: Math.round(this.fps),
       graphics: this.renderer.kind,
       streak: w.streak ?? 0,
@@ -292,11 +288,6 @@ export class Game {
   /** Repite las opciones de la subida de nivel (gasta una repetición). */
   reroll() {
     if (rerollChoices(this.world)) this.refreshChoices();
-  }
-
-  /** Descarta la opción `index` para el resto de la partida (gasta un descarte) y saca otras. */
-  banish(index: number) {
-    if (banishChoice(this.world, index)) this.refreshChoices();
   }
 
   private refreshChoices() {

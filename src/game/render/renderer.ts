@@ -1,15 +1,16 @@
 // La CSP de producción (public/_headers) prohíbe eval; este módulo hace que PixiJS genere sus shaders sin él.
 import 'pixi.js/unsafe-eval';
-import { Application, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
+import { Application, CanvasSource, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
 import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
 import { COLUMN_HALF, DICE, MIRROR, WRAITH, emberRadius } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
 import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
-import type { Fx, Hazard, Projectile, World } from '../sim/types';
+import type { Enemy, Fx, Hazard, Projectile, World } from '../sim/types';
 import { buildAtlas, buildGroundTile, CIRCLE_RADIUS, WHITE } from '../sprites/atlas';
 import { GROUNDS } from '../sprites/grounds';
+import { BEAST_RES, BEAST_SIZE, beastFrames, isBeastSprite, RUN_FRAMES } from '../beast/runSprite';
 import { drawArcBolt } from '../fx/arcBolt';
 import { drawBlackHole, HOLE_LOOP } from '../fx/blackHole';
 import { drawFlame } from '../fx/flame';
@@ -19,12 +20,14 @@ import { drawFury, drawSurge, surgeHeight } from '../fx/surge';
 import { drawAimFan, drawBossBeam, drawEliteShield, drawMeteorRock, drawShrineSeal, drawTelegraph } from '../fx/threat';
 import { drawShieldOrbit } from '../fx/shieldOrbit';
 import { drawSwordSweep } from '../fx/swordSweep';
-import { drawBullet } from '../fx/bullet';
+import { drawLeaf } from '../fx/leaf';
+import { FOE_ART, FOE_WALK, foeFrames, whiten } from '../foes/art';
+import { hiCanvas, hiSize } from '../hires';
 import { drawLaser } from '../fx/laser';
 import { drawDiceImpact } from '../fx/diceImpact';
 import { drawGust } from '../fx/gust';
 import { drawRuneCharge } from '../fx/runeCharge';
-import { drawHolyBook } from '../fx/holyBook';
+import { drawWaterOrb } from '../fx/waterOrb';
 import { drawSoul } from '../fx/soul';
 import { drawCrystalArc } from '../fx/crystalArc';
 import { drawSparkBolt } from '../fx/sparkBolt';
@@ -35,6 +38,12 @@ import { drawGroundPool, POOL_LOOP, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
 import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
+import { drawBreath } from '../fx/emberBreath';
+import { drawTide } from '../fx/tideWave';
+import { drawCage } from '../fx/teslaCage';
+import { drawQuartzSpike } from '../fx/quartzSpike';
+import { drawRoots } from '../fx/rootTangle';
+import { drawEye, drawTwister } from '../fx/typhoon';
 import { PixelfxCanvas, type Painted } from './pixelfxCanvas';
 import type { Painter } from '../fx/pixelfx/painter.js';
 
@@ -69,8 +78,14 @@ const GLOW_SIZE = 256;
 const SHADE_CLEAR = 52;
 
 /** Altura en pantalla de los jefes (de ciclo y del escenario), sea cual sea el tamaño de su sprite. */
+/** El pájaro eléctrico pasa sus fotogramas de carrera más despacio: un aleteo lento (1,5 s) en vez de un paso. */
+const FLAP_FPS = 4;
+/** Escala de las gemas de experiencia en el suelo. */
+const XP_SCALE = 0.7;
 const BOSS_HEIGHT = { cycle: 64, stage: 54 };
 /** Destello de golpe de los jefes: cada cuánto puede repetirse, cuánto dura, su intensidad y su sacudida (px). */
+/** Tinte de los enemigos ocultos: aleta azul, montículo de tierra, sombra en el aire, brote, caparazón. */
+const HIDDEN_TINT: Partial<Record<string, number>> = { diver: 0x6fb8ff, burrow: 0x8a6a4a, leap: 0x202020, ambush: 0x5cc24a, shell: 0xffb08a };
 const BOSS_HIT = { every: 0.22, length: 0.12, alpha: 0.6, shake: 1.5 };
 
 /** Reserva de sprites: se piden en orden cada fotograma y los que sobran se ocultan. */
@@ -99,6 +114,7 @@ class Pool {
     s.tint = 0xffffff;
     s.rotation = 0;
     s.scale.set(1);
+    s.skew.set(0, 0);
     s.blendMode = 'normal';
     return s;
   }
@@ -162,7 +178,28 @@ const BOSS_YIELD = 0.35;
 /** Dados del Destino en el aire: fotogramas del cubo dando vueltas (sprites/art/arsenal.ts). */
 const DIE_TUMBLE = ['x_die', 'x_die2', 'x_die3'];
 /** Brillo de cada cara del dado al caer: blanco las bajas, celeste las medias, violeta el 5 y oro el 6. */
-const DIE_COLORS = [0xffffff, 0xffffff, 0x9fe6ff, 0x9fe6ff, 0xd0a8ff, 0xffd75e];
+const DIE_COLORS = [0x9fe6ff, 0x9fe6ff, 0x7fc8ff, 0x7fc8ff, 0xfff27a, 0xffe14a];
+/** Pseudoaleatorio fijo en [0, 1) a partir de una semilla (para que un dibujo no tiemble entre fotogramas). */
+const rand01 = (seed: number) => {
+  const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/**
+ * Transformación de la furia de cada bestia: tamaño, color del pulso (`tint`, alterna con `base` `pulse` veces por
+ * segundo), deformación (`wobble`: se estira y encoge como el agua; `lean`: se inclina hacia donde corre) y
+ * probabilidad por fotograma de soltar una chispa de su color.
+ */
+const FURY_LOOK: Record<string, { scale: number; tint: number; base: number; pulse: number; wobble?: number; lean?: number; spark: number }> = {
+  fire: { scale: 1.45, tint: 0xffb070, base: 0xffe0c0, pulse: 8, spark: 0.5 },
+  water: { scale: 1.4, tint: 0x8fd0ff, base: 0xd8f0ff, pulse: 3, wobble: 0.08, spark: 0.3 },
+  electric: { scale: 1.35, tint: 0xfff6a0, base: 0xa8e8ff, pulse: 14, spark: 0.7 },
+  stone: { scale: 1.6, tint: 0xc8a878, base: 0xa89880, pulse: 2, spark: 0.15 },
+  plant: { scale: 1.45, tint: 0xa8f070, base: 0xd8ffc0, pulse: 4, wobble: 0.04, spark: 0.35 },
+  wind: { scale: 1.35, tint: 0xc8fff6, base: 0xffffff, pulse: 6, lean: 0.25, spark: 0.45 },
+};
+/** Color del halo de los disparos del ataque de bestia, por elemento. */
+/** Tono del cuerpo de los Dados Voltaicos: acero azulado. */
+const DIE_TINT = 0xbfdcff;
 
 interface Ring {
   x: number;
@@ -244,7 +281,7 @@ export class Renderer {
   private actors: Pool;
   private shots: Pool;
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
-  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas() };
+  private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas(), breath: new PixelfxCanvas(), tide: new PixelfxCanvas(), cage: new PixelfxCanvas(), quartz: new PixelfxCanvas(), roots: new PixelfxCanvas(), typhoon: new PixelfxCanvas(), twister: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
   private ringsDrawn = new Set<string>();
   private effects: Pool;
@@ -282,12 +319,15 @@ export class Renderer {
   private flashAlpha = 0;
   private hitstop = 0;
   /** Por arma del jugador (índice): id, tramo de sobremejora y color de brillo; se recalculan en cada fotograma. */
+  /** Enemigos de 128 px ya horneados (o sin dibujo). */
+  private baked = new Set<string>();
   private weaponIds: string[] = [];
+  /** Elemento de cada arma si es el ataque de la bestia (para sus partículas propias), o `undefined`. */
   private tiers: number[] = [];
   private glows: number[] = [];
   private heroAt = { x: 0, y: 0 };
   /** Partículas de ambiente: posición en el mundo, fase del vaivén y color. */
-  private motes: { x: number; y: number; phase: number; color: number }[] = [];
+  private motes: { x: number; y: number; phase: number; color: number; kind: number }[] = [];
   private shake = 0;
   /** Segundos que quedan de la animación de resurrección (0 = ninguna). */
   private reviveAnim = 0;
@@ -499,9 +539,55 @@ export class Renderer {
     return Texture.from(canvas);
   }
 
+  /** Fotograma del personaje; los de la bestia se dibujan la primera vez que se piden. */
+  private heroTex(sprite: string, frame: number): Texture {
+    const name = `${sprite}_${frame}`;
+    if (isBeastSprite(sprite) && !this.textures.has(name))
+      // se dibuja a 128 px y se muestra al tamaño de los personajes: la resolución reparte esos píxeles en el mismo hueco
+      beastFrames(sprite, BEAST_RES).forEach((canvas, i) => {
+        const source = new CanvasSource({ resource: canvas, resolution: BEAST_RES / BEAST_SIZE, scaleMode: 'linear' });
+        this.textures.set(`${sprite}_${i}`, new Texture({ source }));
+      });
+    return this.tex(name);
+  }
+
   private tex(name: string, white = false): Texture {
     const key = name + (white ? WHITE : '');
+    // Los enemigos de 128 px sustituyen la primera vez a su sprite de 16 px del atlas.
+    if (!this.baked.has(name)) this.bake(name);
     return this.textures.get(key) ?? Texture.WHITE;
+  }
+
+  /**
+   * Enemigo dibujado a 128 px (game/foes): se guardan su reposo (`e_<id>`, y en blanco para el destello) y sus pasos
+   * (`e_<id>~1`…), con la resolución que lo deja a su alto de partida. Sustituye al sprite de 16 px del mismo nombre.
+   */
+  private bake(name: string) {
+    this.baked.add(name);
+    const hi = hiCanvas(name);
+    if (hi) {
+      // Sprite de 128 px: a la resolución que lo deja del tamaño del de 16 px.
+      const texture = (canvas: HTMLCanvasElement) =>
+        new Texture({ source: new CanvasSource({ resource: canvas, resolution: hi.height / hiSize(name)[1], scaleMode: 'linear' }) });
+      this.textures.set(name, texture(hi));
+      this.textures.set(name + WHITE, texture(whiten(hi)));
+      return;
+    }
+    if (!name.startsWith('e_')) return;
+    const id = name.slice(2);
+    const frames = foeFrames(id);
+    if (!frames) return;
+    const resolution = frames[0].height / FOE_ART[id].height;
+    const texture = (canvas: HTMLCanvasElement) => new Texture({ source: new CanvasSource({ resource: canvas, resolution, scaleMode: 'linear' }) });
+    frames.forEach((canvas, i) => this.textures.set(i === 0 ? name : `${name}~${i}`, texture(canvas)));
+    this.textures.set(name + WHITE, texture(whiten(frames[0])));
+  }
+
+  /** Textura de un enemigo al andar: sus pasos si está dibujado a 128 px; si no, su sprite. */
+  private foeTex(e: Enemy, white: boolean): Texture {
+    const base = this.tex(e.def.sprite, white);
+    if (white) return base;
+    return this.textures.get(`${e.def.sprite}~${1 + (Math.floor(this.clock * 8 + e.uid * 0.37) % FOE_WALK)}`) ?? base;
   }
 
   /** Incorpora los efectos emitidos por la simulación desde el último fotograma. */
@@ -716,8 +802,8 @@ export class Renderer {
   }
 
   /**
-   * Libro de Biblia Profana: resplandor violeta y estela de copias que se alarga en el rito (`shot.tx` = 0–1), con un aro en el
-   * suelo por el que se lanzan y chispas sagradas.
+   * Esfera del Géiser Orbital: estela de copias de agua que se alarga al lanzarse (`shot.tx` = 0–1), con un aro en el
+   * suelo por el que salen y salpicaduras.
    */
   private drawRiteBook(pool: Pool, shot: Projectile) {
     const k = shot.tx;
@@ -725,11 +811,11 @@ export class Renderer {
     const r = Math.hypot(shot.x - hx, shot.y - hy);
     const a = Math.atan2(shot.y - hy, shot.x - hx);
     for (let j = 1; j <= 6; j++) {
-      const ghost = pool.next(this.tex(shot.sprite));
+      const ghost = pool.next(this.tex('disc'));
       const back = a - j * 0.13 * (0.7 + k);
       ghost.position.set(hx + Math.cos(back) * r, hy + Math.sin(back) * r);
-      ghost.scale.set(1 - j * 0.08);
-      ghost.tint = 0xb58cff;
+      ghost.scale.set((7 - j * 0.8) / CIRCLE_RADIUS);
+      ghost.tint = 0x4fc8ff;
       ghost.alpha = (0.4 - j * 0.055) * (0.5 + k);
       ghost.blendMode = 'add';
     }
@@ -737,11 +823,11 @@ export class Renderer {
       const ring = pool.next(this.tex('ring'));
       ring.position.set(hx, hy);
       ring.scale.set(r / CIRCLE_RADIUS);
-      ring.tint = 0xb58cff;
+      ring.tint = 0x4fc8ff;
       ring.alpha = 0.3 * k;
       ring.blendMode = 'add';
     }
-    if (Math.random() < 0.25 + 0.5 * k) this.spark(shot.x, shot.y, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.4, Math.random() < 0.5 ? 0xb58cff : 0xffe9a8, { size: 1.2, drag: 3 });
+    if (Math.random() < 0.25 + 0.5 * k) this.spark(shot.x, shot.y, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.4, Math.random() < 0.5 ? 0x4fc8ff : 0xe8fbff, { size: 1.2, drag: 3 });
   }
 
   /**
@@ -812,11 +898,11 @@ export class Renderer {
       const height = Math.round(shot.radius * 1.9);
       const half = Math.max(4, shot.radius * 0.22);
       const reach = Math.ceil(height * 0.5 + half * 3) + 8;
-      const options = { height, half, color: 0xffd86a, seed: Math.floor(shot.sx * 3) & 0xffff };
+      const options = { height, half, color: 0x9ff0e6, seed: Math.floor(shot.sx * 3) & 0xffff };
       this.drawPixelfx(pool, this.pixelfx.pillar, x, y + 4, [reach * 2, height + reach * 0.6 + 12, reach, height + 6], (p) => drawHolyPillar(p, t, options));
       if (t < 0.5 && Math.random() < 0.8) {
         const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-        this.spark(x, y, Math.cos(a) * 110, Math.sin(a) * 110, 0.4, Math.random() < 0.5 ? 0xffe08a : 0xffffff, { streak: true, drag: 3, grav: 200 });
+        this.spark(x, y, Math.cos(a) * 110, Math.sin(a) * 110, 0.4, Math.random() < 0.5 ? 0x9ff0e6 : 0xffffff, { streak: true, drag: 3, grav: 200 });
       }
       return;
     }
@@ -846,7 +932,7 @@ export class Renderer {
     // Tajo de combo: la punta del arco avanza y la cola se apaga; más dorado y grande cuanto más alto el combo.
     const power = Math.min(5, Math.max(1, mark));
     const heat = (power - 1) / 4;
-    const edge = heat > 0.5 ? 0xffd86a : 0xdff4ff;
+    const edge = heat > 0.5 ? 0x6fe8d8 : 0xe8fffc;
     const R = shot.radius * (1 + heat * 0.25);
     // Precalculado por tamaño, calor y fotograma; el ángulo se aplica girando el sprite.
     const radius = Math.max(12, Math.round(R / 4) * 4);
@@ -945,6 +1031,11 @@ export class Renderer {
     this.veil.alpha = style.tint.alpha;
     // Destello de pantalla (evoluciones, jefes) y, con poca vida, un latido rojo.
     this.flashAlpha *= Math.exp(-5 * dt);
+    // Mundos de tormenta: relámpagos de pantalla a intervalos al azar.
+    if (style.ambient.lightning && dying === null && Math.random() < dt / style.ambient.lightning) {
+      this.flash.tint = 0xcfe6ff;
+      this.flashAlpha = Math.max(this.flashAlpha, 0.45);
+    }
     const danger = dying === null && p.hp / p.stats.maxHp < 0.25 ? 0.05 + 0.05 * Math.sin(this.clock * 6) : 0;
     this.flash.width = width;
     this.flash.height = height;
@@ -971,28 +1062,35 @@ export class Renderer {
     }
     // Ambiente: cuando una partícula sale de la vista reaparece por el borde opuesto.
     const amb = GROUNDS[this.groundKey].ambient;
+    const kinds = [amb, ...(amb.more ?? [])];
     if (this.motes.length > this.cap(AMBIENT_COUNT)) this.motes.length = this.cap(AMBIENT_COUNT);
     while (this.motes.length < this.cap(AMBIENT_COUNT)) {
+      const n = this.motes.length;
+      const kind = n % kinds.length;
       this.motes.push({
         x: p.x + (Math.random() * 2 - 1) * halfW,
         y: p.y + (Math.random() * 2 - 1) * halfH,
         phase: Math.random() * Math.PI * 2,
-        color: amb.colors[this.motes.length % amb.colors.length],
+        color: kinds[kind].colors[Math.floor(n / kinds.length) % kinds[kind].colors.length],
+        kind,
       });
     }
     for (const m of this.motes) {
+      const k = kinds[m.kind];
       m.phase += dt;
-      m.x += (amb.vx + Math.cos(m.phase * 1.3) * amb.sway) * dt;
-      m.y += amb.vy * dt;
+      m.x += (k.vx + Math.cos(m.phase * 1.3) * k.sway) * dt;
+      m.y += k.vy * dt;
       if (m.x < p.x - halfW) m.x += halfW * 2;
       else if (m.x > p.x + halfW) m.x -= halfW * 2;
       if (m.y < p.y - halfH) m.y += halfH * 2;
       else if (m.y > p.y + halfH) m.y -= halfH * 2;
-      const s = this.props.next(this.tex('px'));
+      const s = this.props.next(this.tex(k.sprite ?? 'px'));
       s.position.set(m.x, m.y);
-      s.scale.set(0.5);
+      s.scale.set(k.scale ?? (k.sprite ? 1 : 0.5));
+      if (k.spin) s.rotation = m.phase * k.spin;
+      if (k.additive) s.blendMode = 'add';
       s.tint = m.color;
-      s.alpha = amb.twinkle ? amb.alpha * (0.35 + 0.65 * Math.abs(Math.sin(m.phase * 2))) : amb.alpha;
+      s.alpha = k.twinkle ? k.alpha * (0.35 + 0.65 * Math.abs(Math.sin(m.phase * 2))) : k.alpha;
     }
     this.props.end();
 
@@ -1033,10 +1131,19 @@ export class Renderer {
         continue;
       }
       if (kind === 'ring') {
-        // Onda sísmica: la corona que va a golpear.
-        for (const r of [h.inner ?? 0, h.radius]) {
-          this.threatRing(h.x, h.y, r, 0xffb45a, 0.7 + (1 - left) * 0.3);
+        // Onda sísmica: la corona que va a golpear. Suelo de lava (corona enorme con color): solo el círculo seguro.
+        if (h.look === 'safe') {
+          if (!armed) this.threatRing(h.x, h.y, h.inner ?? 0, h.color ?? 0x8aff8a, 0.7 + (1 - left) * 0.3);
+          continue;
         }
+        // La corona, del color de quien la lanza, se rellena de fuera adentro según se acerca el golpe.
+        const color = h.color ?? 0xffb45a;
+        for (const r of [h.inner ?? 0, h.radius]) this.threatRing(h.x, h.y, r, color, 0.7 + (1 - left) * 0.3);
+        const fill = this.under.next(this.tex('ring'));
+        fill.position.set(h.x, h.y);
+        fill.scale.set((h.radius - (h.radius - (h.inner ?? 0)) * (1 - left)) / CIRCLE_RADIUS);
+        fill.tint = color;
+        fill.alpha = 0.35;
         continue;
       }
       const lasting = kind === 'zone' || kind === 'slow';
@@ -1045,8 +1152,10 @@ export class Renderer {
         continue;
       }
       if (!lasting && !armed) {
-        // Aviso de estallido (pixelfx): rayado, borde de trazos con contorno oscuro y un aro que crece hasta el borde.
-        this.drawTelegraph(this.threats, h.x, h.y, h.radius, h.color ?? 0xff3c2e, 1 - left);
+        // Aviso de estallido: con la forma de su elemento o, sin ella, el clásico de pixelfx (rayado, borde de trazos
+        // con contorno oscuro y un aro que crece hasta el borde).
+        if (h.look) this.drawLook(h, 1 - left);
+        else this.drawTelegraph(this.threats, h.x, h.y, h.radius, h.color ?? 0xff3c2e, 1 - left);
       } else {
         if (lasting) {
           // Charco de un élite (pixelfx): veneno que burbujea o escarcha que ondula, precalculado.
@@ -1109,9 +1218,7 @@ export class Renderer {
             : item.value >= 3
               ? 'i_xp2'
               : 'i_xp1'
-          : item.kind === 'coin'
-            ? 'i_coin'
-            : `i_${item.kind}`;
+          : `i_${item.kind}`;
       // Gemas y cofres brillan (las atraídas dejan estela); el resto, tal cual.
       if (item.kind === 'xp' || item.kind === 'chest') {
         const glow = layer.next(this.tex('disc'));
@@ -1135,6 +1242,8 @@ export class Renderer {
         }
       }
       const s = layer.next(this.tex(name));
+      // Gemas de experiencia algo más pequeñas que su sprite.
+      s.scale.set(item.kind === 'xp' ? XP_SCALE : 1);
       s.position.set(item.x, item.y + (item.kind === 'chest' ? Math.sin(this.clock * 4) * 1.5 : item.kind === 'xp' ? Math.sin(this.clock * 4 + item.x) * 0.8 : 0));
     }
     this.pickups.end();
@@ -1143,7 +1252,7 @@ export class Renderer {
     this.enemies.begin();
     for (const e of w.enemies) {
       if (!visible(e.x, e.y) || e.def.ai === 'boss') continue;
-      const s = this.enemies.next(this.tex(e.def.sprite, e.flash > 0));
+      const s = this.enemies.next(this.foeTex(e, e.flash > 0));
       // Sombras y cabezas son copias pequeñas y oscuras de su jefe.
       const copy = e.def.id === 'clone' || e.def.id === 'head';
       // La Muerte se dibuja a ~48 px de alto, sea cual sea su sprite.
@@ -1151,9 +1260,25 @@ export class Renderer {
       const size = e.def.ai === 'reaper' ? 48 / s.texture.height : (e.elite ? 1.5 : e.champion ? 1.2 : copy ? 0.6 : 1) * giant;
       // Rebote al andar (aplastar y estirar) y orientación hacia el jugador.
       const bounce = 1 + Math.sin(this.clock * 9 + e.uid) * 0.07;
-      s.scale.set((p.x < e.x ? -size : size) * (2 - bounce), size * bounce);
+      // Chispa y pez globo a punto de estallar: hinchados.
+      const swell = (e.def.ai === 'kamikaze' || e.def.ai === 'puffer') && e.state === 1 ? 1.35 : 1;
+      s.scale.set((p.x < e.x ? -size : size) * (2 - bounce) * swell, size * bounce * swell);
       s.position.set(e.x, e.y);
-      if (e.elite && e.flash <= 0) s.tint = 0xffe08a;
+      if (e.hidden) {
+        // Oculto (bajo el agua, enterrado, en el aire o en su caparazón): una sombra en el suelo y el sprite apagado.
+        const shade = this.enemies.next(this.tex('disc'));
+        shade.position.set(e.x, e.y + e.radius * 0.6);
+        shade.scale.set((e.radius * 1.2) / CIRCLE_RADIUS, (e.radius * 0.5) / CIRCLE_RADIUS);
+        shade.tint = 0x000000;
+        shade.alpha = 0.35;
+        s.alpha = e.def.ai === 'shell' ? 0.6 : 0.22;
+        s.tint = HIDDEN_TINT[e.def.ai] ?? 0x404040;
+        if (e.def.ai === 'shell') s.rotation = this.clock * 14;
+        continue;
+      }
+      if (e.def.id === 'phoenix_egg') s.tint = e.flash > 0 ? 0xffffff : 0xff9a3c;
+      // Élites: tinte dorado, salvo los dibujados a 128 px (ya llevan su propio aspecto).
+      if (e.elite && e.flash <= 0 && !FOE_ART[e.def.id]) s.tint = 0xffe08a;
       // Veteranos: más grandes y rojizos.
       else if (e.champion && e.flash <= 0) s.tint = 0xff9c8a;
       if (copy && e.flash <= 0) {
@@ -1182,7 +1307,8 @@ export class Renderer {
     this.spotlight = [];
     if (!w.bossAlive && this.bossHits.size > 0) this.bossHits.clear();
     for (const e of w.enemies) {
-      if (!visible(e.x, e.y) || e.def.ai !== 'boss') continue;
+      // Dentro del huevo (renacer del fénix) no se dibuja: se ve el huevo.
+      if (!visible(e.x, e.y) || e.def.ai !== 'boss' || e.hidden) continue;
       const color = e.def.color ?? 0xff5a5a;
       // Altura en pantalla fija (jefes de ciclo ~64 px, de escenario ~54 px), sea cual sea el tamaño de su sprite.
       const size = BOSS_HEIGHT[e.def.patterns ? 'cycle' : 'stage'] / this.tex(e.def.sprite).height;
@@ -1263,18 +1389,46 @@ export class Renderer {
 
     this.actors.begin();
     if (FURY_ACTIVE(w) && dying === null) {
-      // Aura de fuego (pixelfx): ciclo precalculado de lenguas, brasas y resplandor.
+      // Aura de la furia (pixelfx), del elemento de la bestia: ciclo precalculado.
+      const element = w.config.beast?.element ?? 'fire';
       const frame = Math.floor(this.clock * 12) % 8;
-      const painted = this.pixelfx.surge.bake(`fury:${frame}`, 64, 64, 32, 36, (q) => drawFury(q, frame / 8, { seed: 3 }));
+      const painted = this.pixelfx.surge.bake(`fury:${element}:${frame}`, 64, 64, 32, 36, (q) => drawFury(q, frame / 8, { seed: 3, element }));
       const aura = this.actors.next(painted.texture);
       aura.anchor.set(painted.anchorX, painted.anchorY);
       aura.position.set(p.x, p.y - 2);
     }
     // Las partidas guardadas antes de existir los demás personajes no traen sprite: usan el del héroe base.
     const sprite = w.config.sprite ?? 'hero';
-    const hero = this.actors.next(this.tex(`${sprite}_${p.moving && Math.floor(this.clock * 8) % 2 === 1 ? 1 : 0}`));
+    // Corriendo, la bestia pasa por sus fotogramas de carrera; los personajes alternan dos.
+    const frame = !p.moving ? 0 : isBeastSprite(sprite) ? 1 + (Math.floor(this.clock * (sprite.endsWith(':electric') ? FLAP_FPS : 12)) % RUN_FRAMES) : Math.floor(this.clock * 8) % 2;
+    // Furia: la bestia se transforma a su manera (tamaño, forma, color y pulso de su elemento).
+    const transformed = FURY_ACTIVE(w) && dying === null;
+    const look = transformed ? (FURY_LOOK[w.config.beast?.element ?? 'fire'] ?? FURY_LOOK.fire) : null;
+    // Doble del elemento detrás de la bestia: una silueta brillante que late.
+    const ghost = look ? this.actors.next(this.heroTex(sprite, frame)) : null;
+    const hero = this.actors.next(this.heroTex(sprite, frame));
     hero.position.set(p.x, p.y - 2);
-    hero.scale.x = p.dirX < 0 ? -1 : 1;
+    // Las bestias se dibujan con la cola a la derecha (miran a la izquierda): se giran al ir hacia la derecha.
+    const faces = isBeastSprite(sprite) ? -1 : 1;
+    const big = look ? look.scale : 1;
+    // El agua se estira y encoge como una gota; el viento se inclina hacia donde va; la piedra pesa y no se mueve.
+    const squash = look?.wobble ? 1 + Math.sin(this.clock * 9) * look.wobble : 1;
+    hero.scale.set((p.dirX < 0 ? -1 : 1) * faces * big * squash, big / squash);
+    if (look && ghost) {
+      if (look.lean) hero.skew.x = -p.dirX * look.lean;
+      hero.tint = Math.floor(this.clock * look.pulse) % 2 === 0 ? look.tint : look.base;
+      ghost.position.set(p.x, p.y - 2);
+      const g = 1.12 + Math.sin(this.clock * 6) * 0.05;
+      ghost.scale.set(hero.scale.x * g, hero.scale.y * g);
+      ghost.skew.x = hero.skew.x;
+      ghost.tint = look.tint;
+      ghost.alpha = 0.35;
+      ghost.blendMode = 'add';
+      if (Math.random() < look.spark) {
+        const a = Math.random() * Math.PI * 2;
+        this.spark(p.x + Math.cos(a) * 12, p.y - 2 + Math.sin(a) * 12, Math.cos(a) * 40, Math.sin(a) * 40 - 20, 0.4, look.tint, { size: 1.2, drag: 3 });
+      }
+    }
     // Al recibir daño destella en rojo, sin volverse transparente: el personaje se ve siempre.
     if (p.hurtTimer > 0 && dying === null && Math.floor(this.clock * 20) % 2 === 0) hero.tint = 0xff7a7a;
     // Resurrección: halo dorado que se expande y el héroe se alza con un destello blanco-dorado.
@@ -1432,6 +1586,125 @@ export class Renderer {
     const rock = this.threats.next(painted.texture);
     rock.anchor.set(painted.anchorX, painted.anchorY);
     rock.position.set(h.x + 0.4 * 190 * fall, h.y - 190 * fall);
+  }
+
+  /** Trazo recto de `length` px desde (x, y) hacia `angle`, del grosor y color dados (avisos con forma). */
+  private stroke(x: number, y: number, angle: number, length: number, width: number, color: number, alpha: number) {
+    const line = this.threats.next(this.tex('px'));
+    line.position.set(x + (Math.cos(angle) * length) / 2, y + (Math.sin(angle) * length) / 2);
+    line.rotation = angle;
+    line.scale.set(length, width);
+    line.tint = color;
+    line.alpha = alpha;
+  }
+
+  /**
+   * Aviso con la forma del elemento (`Hazard.look`), siempre con su borde para que se lea dónde golpea; `u` va de 0
+   * (recién avisado) a 1 (estalla).
+   */
+  private drawLook(h: Hazard, u: number) {
+    const color = h.color ?? 0xff3c2e;
+    const { x, y, radius } = h;
+    const seed = (Math.floor(h.x * 7 + h.y * 13) & 0xff) / 40;
+    this.threatRing(x, y, radius, color, 0.45 + u * 0.5);
+    switch (h.look) {
+      case 'shadow': {
+        // Sombra que crece y, encima, lo que cae (roca, gota o bestia) acercándose desde lo alto.
+        const shade = this.under.next(this.tex('disc'));
+        shade.position.set(x, y);
+        shade.scale.set((radius * (0.3 + 0.7 * u)) / CIRCLE_RADIUS);
+        shade.tint = 0x000000;
+        shade.alpha = 0.2 + u * 0.35;
+        const fall = (1 - u) * (1 - u);
+        const body = this.threats.next(this.tex('disc'));
+        body.position.set(x, y - 150 * fall);
+        body.scale.set(Math.max(3, radius * 0.22) / CIRCLE_RADIUS);
+        body.tint = color;
+        break;
+      }
+      case 'crack':
+        // Grietas que se abren desde el centro hasta el borde.
+        for (let i = 0; i < 6; i++) {
+          const a = seed + i * 1.05 + Math.sin(i * 2.3) * 0.3;
+          this.stroke(x, y, a, radius * u, 1.5, color, 0.9);
+          this.stroke(x + Math.cos(a) * radius * u * 0.6, y + Math.sin(a) * radius * u * 0.6, a + 0.6, radius * u * 0.3, 1, color, 0.7);
+        }
+        break;
+      case 'column': {
+        // Columna de energía que sube del suelo, cada vez más gruesa y brillante.
+        const beam = this.threats.next(this.tex('px'));
+        beam.position.set(x, y - 45);
+        beam.scale.set(2 + u * radius * 0.4, 90);
+        beam.tint = color;
+        beam.alpha = 0.25 + u * 0.45;
+        beam.blendMode = 'add';
+        break;
+      }
+      case 'bolt': {
+        // Rayo en zigzag que baja del cielo y titila.
+        if (Math.sin(this.clock * 40 + seed) < -0.3 && u < 0.8) break;
+        let [bx, by] = [x + Math.sin(seed * 5) * 10, y - 110];
+        for (let k = 0; k < 4; k++) {
+          const [nx, ny] = [k === 3 ? x : x + Math.sin(seed * 3 + k * 2.1) * 12, by + 110 / 4];
+          this.stroke(bx, by, Math.atan2(ny - by, nx - bx), Math.hypot(nx - bx, ny - by), 1 + u * 1.5, color, 0.4 + u * 0.6);
+          [bx, by] = [nx, ny];
+        }
+        break;
+      }
+      case 'splash':
+        // Ondas que se abren en el agua hasta el borde, una tras otra.
+        for (let k = 0; k < 3; k++) {
+          const r = ((this.clock * 0.9 + k / 3) % 1) * radius;
+          const ripple = this.threats.next(this.tex('ring'));
+          ripple.position.set(x, y);
+          ripple.scale.set(Math.max(1, r) / CIRCLE_RADIUS);
+          ripple.tint = color;
+          ripple.alpha = 0.7 * (1 - r / radius);
+        }
+        break;
+      case 'closing': {
+        // Anillo que se cierra desde el doble de su radio hasta el borde.
+        const ring = this.threats.next(this.tex('ring'));
+        ring.position.set(x, y);
+        ring.scale.set((radius * (2 - u)) / CIRCLE_RADIUS);
+        ring.tint = color;
+        ring.alpha = 0.5 + u * 0.4;
+        break;
+      }
+      case 'claw':
+        // Tres zarpazos paralelos que se marcan de un lado a otro.
+        for (let k = -1; k <= 1; k++) {
+          const a = seed + 0.7;
+          const [ox, oy] = [Math.cos(a + Math.PI / 2) * k * radius * 0.4, Math.sin(a + Math.PI / 2) * k * radius * 0.4];
+          this.stroke(x + ox - Math.cos(a) * radius, y + oy - Math.sin(a) * radius, a, radius * 2 * u, 2, color, 0.9);
+        }
+        break;
+      case 'pincer':
+        // Pinzas: dos tajos en aspa que se cierran.
+        for (const a of [Math.PI / 4, -Math.PI / 4])
+          this.stroke(x - Math.cos(a) * radius, y - Math.sin(a) * radius, a, radius * 2 * u, 2, color, 0.9);
+        break;
+      case 'shard':
+        // Rombo de cristal que gira despacio y crece hasta el borde.
+        for (let k = 0; k < 4; k++) {
+          const a = this.clock * 0.8 + (k * Math.PI) / 2;
+          const r = radius * (0.5 + 0.5 * u);
+          const [ax, ay] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+          const [bx, by] = [x + Math.cos(a + Math.PI / 2) * r, y + Math.sin(a + Math.PI / 2) * r];
+          this.stroke(ax, ay, Math.atan2(by - ay, bx - ax), Math.hypot(bx - ax, by - ay), 1.5, color, 0.9);
+        }
+        break;
+      case 'petals':
+        // Pétalos (o dientes) en el borde que se cierran hacia el centro.
+        for (let k = 0; k < 6; k++) {
+          const a = seed + (k * Math.PI) / 3 + u * 0.8;
+          const petal = this.threats.next(this.tex('disc'));
+          petal.position.set(x + Math.cos(a) * radius * (1 - u * 0.6), y + Math.sin(a) * radius * (1 - u * 0.6));
+          petal.scale.set(3 / CIRCLE_RADIUS);
+          petal.tint = color;
+        }
+        break;
+    }
   }
 
   /** Aviso de peligro de pixelfx: un fotograma precalculado por tamaño, color y avance. */
@@ -1643,6 +1916,7 @@ export class Renderer {
     const sprite = pool.next(painted.texture);
     sprite.anchor.set(painted.anchorX, painted.anchorY);
     sprite.position.set(x, y);
+    return sprite;
   }
 
   private drawShot(shot: Projectile) {
@@ -1727,12 +2001,12 @@ export class Renderer {
         return;
       }
       case 'bounce': {
-        // Bala o posta (pixelfx), o runa que rebota: gira con una estela larga.
+        // Hoja (pixelfx) de las Hojas Cortantes o de la Tormenta de Hojas, o runa que rebota: gira con una estela larga.
         if (shot.sprite === 'x_bullet' || shot.sprite === 'x_slug') {
-          const slug = shot.sprite === 'x_slug';
-          const color = shot.color ?? (slug ? 0xc8d4ff : 0xffb347);
-          const frame = Math.floor(this.clock * 14) % 4;
-          const painted = this.pixelfx.proj.bake(`bullet:${color}:${slug}:${frame}`, 32, 16, 22, 8, (p) => drawBullet(p, frame / 4, { color, slug }));
+          const big = shot.sprite === 'x_slug';
+          const color = shot.color ?? (big ? 0xa8f06a : 0x5ee08a);
+          const frame = Math.floor(this.clock * 14 + shot.sx) % 8;
+          const painted = this.pixelfx.proj.bake(`leaf:${color}:${big}:${frame}`, 32, 16, 20, 8, (p) => drawLeaf(p, frame / 8, { color, big }));
           const b = pool.next(painted.texture);
           b.anchor.set(painted.anchorX, painted.anchorY);
           b.position.set(shot.x, shot.y);
@@ -1792,6 +2066,27 @@ export class Renderer {
       }
       case 'dial':
         this.drawTimeDial(pool, shot);
+        return;
+      case 'breath':
+        this.drawBreath(pool, shot);
+        return;
+      case 'tide':
+        this.drawGreatWave(pool, shot);
+        return;
+      case 'cage':
+        this.drawTeslaCage(pool, shot);
+        return;
+      case 'quartz':
+        this.drawQuartzLine(pool, shot);
+        return;
+      case 'roots':
+        this.drawRootTangle(pool, shot);
+        return;
+      case 'eye':
+        this.drawWindEye(pool, shot);
+        return;
+      case 'twister':
+        this.drawTwisterShot(pool, shot);
         return;
       case 'sting': {
         this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, 5);
@@ -2013,20 +2308,20 @@ export class Renderer {
         this.drawWisp(pool, shot);
         return;
       case 'galaxy': {
-        // Respuesta Definitiva: la pantalla se oscurece y se llena de una galaxia que gira; el jugador, dentro, es intocable.
+        // Ojo del Huracán: la pantalla se oscurece y un huracán gira alrededor del jugador, que dentro es intocable.
         const elapsed = shot.sx - shot.life;
         const fade = Math.min(1, shot.life, elapsed * 4 + 0.2);
         const warn = shot.life < 1.2 ? 0.6 + 0.4 * Math.sin(this.clock * 30) : 1;
         const veil = pool.next(this.tex('px'));
         veil.position.set(shot.x, shot.y);
         veil.scale.set(400, 300);
-        veil.tint = 0x120a35;
+        veil.tint = 0x06262a;
         veil.alpha = 0.42 * fade;
         for (let k = 0; k < 3; k++) {
           const core = pool.next(this.tex('disc'));
           core.position.set(shot.x, shot.y);
           core.scale.set((60 + k * 55 + Math.sin(this.clock * 5 + k) * 6) / CIRCLE_RADIUS, (36 + k * 34) / CIRCLE_RADIUS);
-          core.tint = [0xffffff, 0xb8a4ff, 0xff7ac3][k];
+          core.tint = [0xffffff, 0x9ff0e6, 0x3fb8c8][k];
           core.alpha = (0.32 - k * 0.08) * fade;
           core.blendMode = 'add';
         }
@@ -2037,7 +2332,7 @@ export class Renderer {
             const star = pool.next(this.tex(k % 2 === 0 ? 'disc' : 'px'));
             star.position.set(shot.x + Math.cos(a) * r, shot.y + Math.sin(a) * r * 0.62);
             star.scale.set(k % 2 === 0 ? (2.5 + (k % 3) * 1.2) / CIRCLE_RADIUS : 1.2);
-            star.tint = [0xffffff, 0x8f7bff, 0x6bc5ff, 0xff7ac3, 0xffd75e][(arm + k) % 5];
+            star.tint = [0xffffff, 0x9ff0e6, 0x6fe8d8, 0xd8fff8, 0x3fb8c8][(arm + k) % 5];
             star.alpha = fade * warn * (1 - k * 0.025);
             star.blendMode = 'add';
           }
@@ -2047,21 +2342,21 @@ export class Renderer {
           const ring = pool.next(this.tex('ring'));
           ring.position.set(shot.x, shot.y);
           ring.scale.set((20 + t * 300) / CIRCLE_RADIUS, ((20 + t * 300) * 0.62) / CIRCLE_RADIUS);
-          ring.tint = k % 2 ? 0xb8a4ff : 0xffffff;
+          ring.tint = k % 2 ? 0x9ff0e6 : 0xffffff;
           ring.alpha = (1 - t) * 0.5 * fade;
           ring.blendMode = 'add';
         }
-        // Escudo dorado de invulnerabilidad alrededor del jugador.
+        // Ojo en calma alrededor del jugador: escudo de invulnerabilidad.
         const shield = pool.next(this.tex('ring'));
         shield.position.set(shot.x, shot.y);
         shield.scale.set((15 + Math.sin(this.clock * 8) * 1.2) / CIRCLE_RADIUS);
-        shield.tint = 0xffd75e;
+        shield.tint = 0xe8fffc;
         shield.alpha = 0.9 * warn;
         shield.blendMode = 'add';
         const glow = pool.next(this.tex('disc'));
         glow.position.set(shot.x, shot.y);
         glow.scale.set(14 / CIRCLE_RADIUS);
-        glow.tint = 0xffe08a;
+        glow.tint = 0x9ff0e6;
         glow.alpha = 0.3 * warn;
         glow.blendMode = 'add';
         // Fogonazo blanco al activarse.
@@ -2090,14 +2385,16 @@ export class Renderer {
         if (shot.kind === 'bolt' || shot.kind === 'lance')
           this.trail(shot, Math.cos(shot.angle), Math.sin(shot.angle), shot.angle, 2, shot.kind === 'bolt' ? 4 : 8);
         if (shot.kind === 'orbit' && (this.weaponIds[shot.weapon] === 'eclipse' || this.weaponIds[shot.weapon] === 'orbs')) {
-          const rite = this.weaponIds[shot.weapon] === 'eclipse';
-          if (rite) this.drawRiteBook(pool, shot);
-          const color = rite ? 0xb58cff : 0xffd75e;
-          const frame = Math.floor(this.clock * 12) % 12;
-          const painted = this.pixelfx.proj.bake(`book:${color}:${frame}`, 44, 44, 22, 22, (p) => drawHolyBook(p, frame / 12, { color, rite }));
-          const aura = pool.next(painted.texture);
-          aura.anchor.set(painted.anchorX, painted.anchorY);
-          aura.position.set(shot.x, shot.y);
+          // Esferas de Agua y Géiser Orbital (pixelfx): la bola de agua entera, sin sprite.
+          const geyser = this.weaponIds[shot.weapon] === 'eclipse';
+          if (geyser) this.drawRiteBook(pool, shot);
+          const color = shot.color ?? (geyser ? 0x4fc8ff : 0x6bc5ff);
+          const frame = Math.floor(this.clock * 12 + shot.angle * 2) % 12;
+          const painted = this.pixelfx.proj.bake(`orb:${color}:${geyser}:${frame}`, 44, 44, 22, 22, (p) => drawWaterOrb(p, frame / 12, { color, geyser }));
+          const orb = pool.next(painted.texture);
+          orb.anchor.set(painted.anchorX, painted.anchorY);
+          orb.position.set(shot.x, shot.y);
+          return;
         }
         const s = pool.next(this.tex(shot.sprite));
         s.position.set(shot.x, shot.y);
@@ -2124,13 +2421,13 @@ export class Renderer {
     const dy = shot.vy / speed;
     const shade = pool.next(this.tex('disc'));
     shade.position.set(shot.x, shot.y);
-    shade.scale.set(6.5 / CIRCLE_RADIUS);
+    shade.scale.set(Math.max(6.5, shot.radius * 1.2) / CIRCLE_RADIUS);
     shade.tint = 0x000000;
     shade.alpha = 0.4;
     const halo = pool.next(this.tex('disc'));
     halo.position.set(shot.x, shot.y);
-    halo.scale.set((7 * pulse) / CIRCLE_RADIUS);
-    halo.tint = 0xff3c4a;
+    halo.scale.set((Math.max(7, shot.radius * 1.3) * pulse) / CIRCLE_RADIUS);
+    halo.tint = shot.color ?? 0xff3c4a;
     halo.alpha = 0.4;
     halo.blendMode = 'add';
     const tail = pool.next(this.tex('px'));
@@ -2138,13 +2435,15 @@ export class Renderer {
     tail.position.set(shot.x - dx * length, shot.y - dy * length);
     tail.rotation = Math.atan2(shot.vy, shot.vx);
     tail.scale.set(length, 1.2);
-    tail.tint = 0xff7a5a;
+    tail.tint = shot.color ?? 0xff7a5a;
     tail.alpha = 0.55;
     tail.blendMode = 'add';
-    const sprite = pool.next(this.tex(shot.sprite));
+    // Los sprites grandes (tajos, tornados) se encogen hasta el tamaño de su radio: las rocas rodantes, enormes.
+    const texture = this.tex(shot.sprite);
+    const sprite = pool.next(texture);
     sprite.position.set(shot.x, shot.y);
     sprite.rotation = shot.angle;
-    sprite.scale.set(1.5);
+    sprite.scale.set(Math.min(Math.max(1.5, shot.radius / 4), (Math.max(5, shot.radius) * 5) / Math.max(texture.width, texture.height, 1)));
   }
 
   /** Grano de pólvora (o de lava) en el suelo, con un destello que titila. */
@@ -2196,7 +2495,10 @@ export class Renderer {
     if (Math.random() < 0.5) this.spark(shot.x - dx * shot.radius, shot.y - dy * shot.radius, -dx * 12, -dy * 12 - 6, 0.25, color, { size: 1, drag: 3 });
   }
 
-  /** Dados del Destino: marca de caída, dado que voltea en el aire con estela y, al caer, la cara con un golpe de luz. */
+  /**
+   * Dados Voltaicos: marca de caída, dado de acero que voltea en el aire chisporroteando y, al caer, un rayo del cielo y la
+   * cara con una descarga del color de la tirada.
+   */
   private drawDie(pool: Pool, shot: Projectile) {
     const flight = shot.life - DICE.linger;
     const t = flight > 0 ? 1 - flight / shot.total : 1;
@@ -2212,7 +2514,7 @@ export class Renderer {
       const mark = pool.next(this.tex('ring'));
       mark.position.set(shot.tx, shot.ty);
       mark.scale.set((shot.radius * (1.3 - t * 0.6)) / CIRCLE_RADIUS);
-      mark.tint = 0xfff0c8;
+      mark.tint = 0xffe14a;
       mark.alpha = 0.15 + t * 0.35;
       for (let k = 0; k < 4; k++) {
         const a = (k * Math.PI) / 2 + this.clock * 3;
@@ -2236,6 +2538,15 @@ export class Renderer {
       s.position.set(shot.x, shot.y);
       s.rotation = Math.sin(shot.angle * 0.5) * 0.5;
       s.scale.set(1.15);
+      s.tint = DIE_TINT;
+      // Chisporrotea: arcos cortos que saltan del dado.
+      for (let k = 0; k < 2; k++) {
+        const a = this.clock * 17 + k * 3.1 + shot.sx;
+        const mx = shot.x + Math.cos(a) * 6;
+        const my = shot.y + Math.sin(a) * 6;
+        this.segment(pool, shot.x + Math.cos(a) * 3, shot.y + Math.sin(a) * 3, mx + Math.sin(a * 3) * 2, my, 1, 0xfff27a, 0.8, true);
+        this.segment(pool, mx + Math.sin(a * 3) * 2, my, shot.x + Math.cos(a + 0.4) * 10, shot.y + Math.sin(a + 0.4) * 10, 1, 0x9fe6ff, 0.6, true);
+      }
       return;
     }
     // En el suelo: aparece de golpe más grande y se asienta; el brillo es del color de la cara.
@@ -2257,10 +2568,25 @@ export class Renderer {
     base.scale.set((6 * pop) / CIRCLE_RADIUS, (2 * pop) / CIRCLE_RADIUS);
     base.tint = 0x000000;
     base.alpha = 0.35 * fade;
+    // Rayo que cae sobre el dado al tocar el suelo: zigzag desde arriba que se apaga enseguida.
+    if (elapsed < 0.16) {
+      const k = 1 - elapsed / 0.16;
+      let px = shot.x + (rand01(shot.sx) - 0.5) * 16;
+      let py = shot.y - 90;
+      for (let i = 1; i <= 6; i++) {
+        const nx = i === 6 ? shot.x : shot.x + (rand01(shot.sx + i * 7.3) - 0.5) * 14 * (1 - i / 6);
+        const ny = shot.y - 90 + i * 15;
+        this.segment(pool, px, py, nx, ny, 5, color, 0.35 * k, true);
+        this.segment(pool, px, py, nx, ny, 1.6, 0xffffff, k, true);
+        px = nx;
+        py = ny;
+      }
+    }
     const s = pool.next(this.tex(`x_dieface${face}`));
     s.position.set(shot.x, shot.y);
     s.scale.set(pop);
     s.alpha = fade;
+    s.tint = DIE_TINT;
     if (!this.landed.has(shot)) {
       this.landed.add(shot);
       for (let k = 0; k < 6 + face * 2; k++) {
@@ -2269,6 +2595,133 @@ export class Renderer {
         this.spark(shot.x, shot.y, Math.cos(a) * v, Math.sin(a) * v - 10, 0.35, k % 2 ? color : 0xffffff, { size: 1.2, drag: 4, grav: 30 });
       }
     }
+  }
+
+  /** Aliento de Brasa / del Volcán: cono de fuego pegado a la bestia, con chispas y destellos de brasa. */
+  private drawBreath(pool: Pool, shot: Projectile) {
+    const reach = Math.max(24, Math.round(shot.orbitR / 6) * 6);
+    const half = shot.tx;
+    const left = shot.life;
+    const options = {
+      reach,
+      half,
+      volcano: shot.tx > 0.45,
+      fade: Math.min(1, (shot.sx - left) / 0.12 + 0.2, left / 0.18),
+      seed: 4,
+    };
+    const E = Math.ceil(reach * Math.tan(half)) + 14;
+    const sprite = this.drawPixelfx(pool, this.pixelfx.breath, shot.x, shot.y - 2, [reach + 24, E * 2, 8, E], (p) => drawBreath(p, this.clock, options));
+    sprite.rotation = shot.angle;
+    sprite.scale.set(shot.orbitR / reach);
+    if (Math.random() < 0.5) {
+      const a = shot.angle + (Math.random() - 0.5) * half * 1.6;
+      const d = shot.orbitR * (0.3 + Math.random() * 0.7);
+      this.spark(shot.x + Math.cos(a) * d, shot.y + Math.sin(a) * d, Math.cos(a) * 30, Math.sin(a) * 30 - 30, 0.5, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
+    }
+  }
+
+  /** Gran Ola / Maremoto: pared de agua con espuma en la cresta que cruza hacia delante. */
+  private drawGreatWave(pool: Pool, shot: Projectile) {
+    const evo = this.weaponIds[shot.weapon] === 'beast_water_evo';
+    const half = Math.max(16, Math.round(shot.orbitR / 4) * 4);
+    const depth = 40;
+    const options = { half, depth, color: shot.color ?? 0x7fd0ff, foam: evo, fade: Math.min(1, shot.life * 5, (shot.sx - shot.life) * 8 + 0.3), seed: 5 };
+    const W = depth + (evo ? 18 : 0) + 30;
+    const sprite = this.drawPixelfx(pool, this.pixelfx.tide, shot.x, shot.y, [W + 24, half * 2 + 20, W, half + 10], (p) => drawTide(p, this.clock, options));
+    sprite.rotation = shot.angle;
+    sprite.scale.set(shot.orbitR / half);
+    if (Math.random() < 0.6) {
+      const across = (Math.random() * 2 - 1) * shot.orbitR;
+      const [c, s] = [Math.cos(shot.angle), Math.sin(shot.angle)];
+      this.spark(shot.x - s * across, shot.y + c * across, c * 50, s * 50 - 25, 0.45, Math.random() < 0.5 ? 0xffffff : 0x9fe0ff, { size: 1.2, drag: 2, grav: 120 });
+    }
+  }
+
+  /** Jaula Tesla / de Tormenta: pilones, vallas de rayos y suelo cargado en un solo lienzo centrado en la jaula. */
+  private drawTeslaCage(pool: Pool, shot: Projectile) {
+    const R = shot.orbitR;
+    const left = shot.life;
+    const options = {
+      radius: R,
+      n: shot.pierce,
+      angle: shot.angle,
+      color: shot.color ?? 0xffe14a,
+      fade: Math.min(1, (shot.ty - left) * 4 + 0.2, left * 3),
+      charge: Math.max(0, 1 - left / 0.6),
+      storm: this.weaponIds[shot.weapon] === 'beast_electric_evo',
+      seed: 6,
+    };
+    const half = Math.ceil(R) + 24;
+    this.drawPixelfx(pool, this.pixelfx.cage, shot.sx, shot.sy, [half * 2, half * 2, half, half], (p) => drawCage(p, this.clock, options));
+    if (Math.random() < 0.4) this.spark(shot.sx + (Math.random() - 0.5) * R * 1.6, shot.sy + (Math.random() - 0.5) * R * 1.6, 0, -20, 0.3, 0xfff27a, { size: 1 });
+  }
+
+  /** Espinas de Cuarzo: un racimo de cristal en cada tramo que ya ha brotado (los cristales se pintan una vez por edad). */
+  private drawQuartzLine(pool: Pool, shot: Projectile) {
+    const evo = this.weaponIds[shot.weapon] === 'beast_stone_evo';
+    const segs = Math.max(2, Math.round(shot.orbitR / 16));
+    const elapsed = shot.total - shot.life;
+    const height = evo ? 30 : 24;
+    const color = shot.color ?? 0xc9a06a;
+    const last = evo ? segs * 2 : segs;
+    for (let k = 0; k < Math.min(shot.tx, last); k++) {
+      const inward = k >= segs;
+      const born = k * shot.vx + (inward ? 0.15 : 0);
+      const age = elapsed - born;
+      const seg = inward ? last - 1 - k : k;
+      // Cada tramo se queda hasta el final de la línea y se apaga en el último cuarto de segundo.
+      const fade = Math.min(1, shot.life / 0.25);
+      const frame = Math.min(6, Math.floor(age / 0.03));
+      const variant = (k * 7 + Math.floor(shot.sx)) & 3;
+      const painted = this.pixelfx.quartz.bake(`${frame}:${variant}:${color}:${height}:${evo}`, 44, height * 1.6 + 10, 22, height * 1.5, (p) =>
+        drawQuartzSpike(p, frame * 0.03 + (frame >= 6 ? 1 : 0), { height: height * (0.8 + variant * 0.1), color, star: evo, seed: variant }),
+      );
+      const d = (seg + 1) * 16;
+      const s = pool.next(painted.texture);
+      s.anchor.set(painted.anchorX, painted.anchorY);
+      s.position.set(shot.sx + Math.cos(shot.angle) * d, shot.sy + Math.sin(shot.angle) * d);
+      s.alpha = fade;
+    }
+  }
+
+  /** Raíces Voraces: tendrones bajo el enemigo atrapado, con savia que sube; el Jardín florece al soltarlo. */
+  private drawRootTangle(pool: Pool, shot: Projectile) {
+    const blooming = shot.ty === 1;
+    const age = blooming ? shot.tx : shot.tx - shot.life;
+    const R = Math.max(10, Math.round(shot.radius / 4) * 4);
+    const options = {
+      radius: R,
+      height: R * 1.7,
+      grow: Math.min(1, age / 0.25),
+      fade: blooming ? 1 : Math.min(1, shot.life / 0.3),
+      color: shot.color ?? 0x7bd34a,
+      bloom: blooming ? 1 - shot.life / 0.4 : 0,
+      seed: Math.floor(shot.x * 3 + shot.y) & 7,
+    };
+    const half = Math.ceil(R * 3.2) + 20;
+    this.drawPixelfx(pool, this.pixelfx.roots, shot.x, shot.y + 6, [half * 2, half * 2, half, half + R], (p) => drawRoots(p, this.clock, options));
+    if (!blooming && Math.random() < 0.3) this.spark(shot.x + (Math.random() - 0.5) * R, shot.y, 0, -30, 0.5, 0xc8f06a, { size: 1.1, drag: 2 });
+  }
+
+  /** Ojo del Tifón / Huracán: la cúpula de viento alrededor de la bestia. */
+  private drawWindEye(pool: Pool, shot: Projectile) {
+    const R = Math.max(16, Math.round(shot.radius / 4) * 4);
+    const options = {
+      radius: R,
+      color: shot.color ?? 0xe6f2ff,
+      fade: Math.min(1, shot.life * 6 + 0.3),
+      closing: Math.max(0, 1 - shot.life / 0.4),
+      hurricane: this.weaponIds[shot.weapon] === 'beast_wind_evo',
+      seed: 7,
+    };
+    const half = R + 10;
+    this.drawPixelfx(pool, this.pixelfx.typhoon, shot.x, shot.y, [half * 2, half * 2, half, half], (p) => drawEye(p, this.clock, options));
+  }
+
+  /** Remolino del Corazón del Tifón. */
+  private drawTwisterShot(pool: Pool, shot: Projectile) {
+    const options = { height: 30, color: shot.color ?? 0xe6f2ff, fade: Math.min(1, shot.life * 3), seed: 8 };
+    this.drawPixelfx(pool, this.pixelfx.twister, shot.x, shot.y + 6, [60, 52, 30, 40], (p) => drawTwister(p, this.clock, options));
   }
 
   /** Golpe de un dado al caer (pixelfx): onda y un rayo por punto de la cara; cada fotograma se precalcula una vez. */
@@ -2461,8 +2914,8 @@ export class Renderer {
   }
 
   /**
-   * Haz de Maná / Himno Estelar: haz vertical de bordes ondulantes que se afina hacia los extremos, con núcleo
-   * brillante, hebras de energía entrelazadas y notas que suben. La hitbox sigue siendo la columna del arma.
+   * Corriente Ascendente / Tornado Celeste: columna de viento de bordes ondulantes que se afina hacia los extremos, con
+   * núcleo brillante, rachas entrelazadas y destellos que suben. La hitbox sigue siendo la columna del arma.
    */
   private drawManaColumn(pool: Pool, shot: Projectile) {
     const options = {

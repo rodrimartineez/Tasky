@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { islandDna, levelDna } from '../../core/economy';
+import { FINAL_BOSS } from '../../core/map';
 import { createPortal } from 'react-dom';
-import { Ban, Dices, Flame, Pause, Skull, SkipForward } from 'lucide-react';
+import { Dices, Flame, Pause, Skull, SkipForward } from 'lucide-react';
 import { PASSIVE_BY_ID } from '../../../game/content/passives';
 import { TUNA_IDS, WEAPON_BY_ID } from '../../../game/content/weapons';
 import { STREAK_TIERS, Game, SPEEDS, type Hud } from '../../../game/Game';
@@ -99,16 +101,19 @@ const speedLabel = (s: number) => `×${s.toLocaleString('es-ES')}`;
 /** Partida a pantalla completa. Se monta al empezar a jugar (el motor se descarga en ese momento). */
 /** Titular del final: nivel superado, o por qué no. */
 function resultTitle(r: RunResult, level: number, bossLevel: boolean): string {
-  if (r.won) return r.mods.infinite ? `¡Nivel ${level} superado! Has resistido ${clock(r.time)}` : `¡Nivel ${level} superado!`;
-  if (r.mods.infinite) return r.time >= RUN_SECONDS && bossLevel ? 'Llegaste al minuto 15 sin vencer al jefe' : `Has resistido ${clock(r.time)}`;
+  if (r.won) return `¡Nivel ${level} superado!`;
   if (r.completed && bossLevel) return 'La Muerte llegó antes de vencer al jefe';
   return 'Has muerto';
 }
 
-function resultNote(r: RunResult, level: number, test: boolean): string {
-  if (test) return 'Partida de prueba: no se guarda nada (ni el oro ni el nivel).';
-  if (r.won) return `El oro ya está guardado. Siguiente: nivel ${level + 1}.`;
-  return `El oro ya está guardado. Sigues en el nivel ${level}: cada intento empieza desde el minuto 0.`;
+function resultNote(r: RunResult, level: number, test: boolean, island: boolean): string {
+  if (test) return 'Partida de prueba: no se guarda nada.';
+  const chests = r.dna > 0 ? ` +${r.dna} de ADN de los cofres.` : '';
+  if (r.won) {
+    const next = !island && level >= FINAL_BOSS ? 'Mundo completado.' : `Siguiente: nivel ${level + 1}.`;
+    return `¡Nivel superado! +${island ? islandDna(level) : levelDna(level)} de ADN.${chests} ${next}`;
+  }
+  return `Sigues en el nivel ${level}: cada intento empieza desde el minuto 0.${chests}`;
 }
 
 /** Mejora de eliminar: inventario completo para marcar qué armas y pasivas quitar. */
@@ -178,19 +183,17 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   /** El motor ya ha dibujado: la partida se abre (iris desde el jugador) en lugar de aparecer de golpe. */
   const [entered, setEntered] = useState(false);
   const [choices, setChoices] = useState<UpgradeChoice[] | null>(null);
-  const [chest, setChest] = useState<{ rewards: UpgradeChoice[]; gold: number } | null>(null);
+  const [chest, setChest] = useState<{ rewards: UpgradeChoice[]; dna: number } | null>(null);
   const [purging, setPurging] = useState(false);
   const [shrine, setShrine] = useState<ShrineOffer[] | null>(null);
   const [paused, setPaused] = useState(false);
   /** Efecto del modificador de la partida desplegado (se abre y se cierra pulsándolo). */
   const [modifierOpen, setModifierOpen] = useState(false);
-  // Modo «Descartar»: el siguiente clic en una opción la quita para siempre.
-  const [banishing, setBanishing] = useState(false);
   const hudRef = useRef<Hud | null>(null);
-  // Pasado el minuto 15 (con o sin infinito): «Salir» termina la partida, por si La Muerte no llegara a matar.
+  // Pasado el minuto 15: «Salir» termina la partida, por si La Muerte no llegara a matar.
   const pastEnd = (hud?.time ?? 0) >= RUN_SECONDS;
-  // Mayor número de repeticiones/descartes visto: los botones solo aparecen si el jugador tiene esas mejoras.
-  const [tools, setTools] = useState({ rerolls: 0, banishes: 0 });
+  // Mayor número de repeticiones visto: el botón solo aparece si el jugador las ha tenido.
+  const [maxRerolls, setMaxRerolls] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -227,17 +230,13 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
       {
         onHud: (h) => {
           hudRef.current = h;
-          setTools((t) =>
-            h.rerolls > t.rerolls || h.banishes > t.banishes
-              ? { rerolls: Math.max(t.rerolls, h.rerolls), banishes: Math.max(t.banishes, h.banishes) }
-              : t,
-          );
+          setMaxRerolls((m) => Math.max(m, h.rerolls));
           setHud(h);
         },
         onLevelUp: (c) => setChoices([...c]),
         onPurge: () => setPurging(true),
         onShrine: (offers) => setShrine([...offers]),
-        onChest: (rewards, gold) => setChest({ rewards: [...rewards], gold }),
+        onChest: (rewards, dna) => setChest({ rewards: [...rewards], dna }),
         onPause: setPaused,
         onEnd: (r) => {
           finishedRef.current = true;
@@ -285,14 +284,12 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
   const choose = useCallback((index: number) => {
     play('select');
     setChoices(null);
-    setBanishing(false);
     gameRef.current?.choose(index);
   }, []);
 
   const skip = useCallback(() => {
     play('select');
     setChoices(null);
-    setBanishing(false);
     gameRef.current?.skip();
   }, []);
 
@@ -317,42 +314,25 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
 
   const reroll = useCallback(() => {
     if (!hudRef.current?.rerolls) return;
-    setBanishing(false);
     gameRef.current?.reroll();
   }, []);
 
-  const toggleBanish = useCallback(() => {
-    if (hudRef.current?.banishes) setBanishing((b) => !b);
-  }, []);
-
-  /** Clic o tecla numérica sobre una opción: la elige o, en modo Descartar, la descarta. */
-  const pick = useCallback(
-    (index: number) => {
-      if (!banishing) return choose(index);
-      setBanishing(false);
-      gameRef.current?.banish(index);
-    },
-    [banishing, choose],
-  );
-
-  /** Libro antiguo / Arsenal oculto (santuario): se elige del catálogo entero, sin repetir ni descartar. */
+  /** Libro antiguo / Arsenal oculto (santuario): se elige del catálogo entero, sin repetir. */
   const catalog = !!choices?.length && choices.every((c) => c.bonus && (c.kind === 'passive' || c.kind === 'weapon'));
 
-  // Teclado: 1–4 eligen la mejora, S la salta, R repite las opciones, D activa el modo Descartar.
+  // Teclado: 1–4 eligen la mejora, S la salta, R repite las opciones.
   useEffect(() => {
     if (!choices) return;
     const onKey = (e: KeyboardEvent) => {
       const index = Number(e.key) - 1;
-      if (index >= 0 && index < choices.length) pick(index);
+      if (index >= 0 && index < choices.length) choose(index);
       else if ((e.key === 's' || e.key === 'S') && !choices.some((c) => c.kind === 'form')) skip();
       else if (catalog) return;
       else if (e.key === 'r' || e.key === 'R') reroll();
-      else if (e.key === 'd' || e.key === 'D') toggleBanish();
-      else if (e.key === 'Escape') setBanishing(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [catalog, choices, pick, reroll, skip, toggleBanish]);
+  }, [catalog, choices, choose, reroll, skip]);
 
   return createPortal(
     <div className={styles.screen}>
@@ -365,9 +345,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
           </div>
           <div className={styles.top}>
             <span className={styles.level}>
-              Nivel {level}
-              {config.infinite ? ' · Infinito' : ''}
-              {config.mirror ? ' · Reflejo' : ''} · Nv {hud.level}
+              Nivel {level} · Nv {hud.level}
             </span>
             <span className={styles.timer}>{clock(hud.time)}</span>
             <span className={styles.counters}>
@@ -376,9 +354,6 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
               </span>
               <span>
                 <Skull /> {hud.kills}
-              </span>
-              <span>
-                <Icon name="i_coin" size={14} /> {hud.gold}
               </span>
             </span>
             <span className={styles.buttons}>
@@ -463,7 +438,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
       {chest && !choices && !purging && !result && (
         <ChestReveal
           rewards={chest.rewards}
-          gold={chest.gold}
+          dna={chest.dna}
           onClose={() => {
             setChest(null);
             gameRef.current?.closeChest();
@@ -509,7 +484,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
             ) : (
               <>
                 <h2 className={styles.title}>¡Nivel {hud?.level ?? ''}!</h2>
-                <p className={styles.subtitle}>{banishing ? 'Elige la opción que no quieres volver a ver' : 'Elige una mejora'}</p>
+                <p className={styles.subtitle}>Elige una mejora</p>
               </>
             )}
             {hud?.weapons.some((x) => x.ready) && <p className={styles.evoNote}>★ ¡Evolución lista! Abre un cofre de élite o jefe.</p>}
@@ -517,10 +492,9 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
               <button
                 key={`${c.id}-${c.level}`}
                 type="button"
-                className={`${styles.choice} ${banishing ? styles.banishing : ''} ${c.evolves ? styles.evolves : ''}`}
+                className={`${styles.choice} ${c.evolves ? styles.evolves : ''}`}
                 data-tier={c.kind === 'weapon' && overLevels(c.id, c.level) > 0 ? overTier(overLevels(c.id, c.level)) : undefined}
-                disabled={banishing && c.kind !== 'weapon' && c.kind !== 'passive'}
-                onClick={() => pick(i)}
+                onClick={() => choose(i)}
               >
                 <span className={styles.choiceIcon}>
                   <Icon name={c.icon} size={32} />
@@ -543,20 +517,9 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
                 <button type="button" className={styles.tool} onClick={skip}>
                   <SkipForward /> Saltar <kbd className={styles.key}>S</kbd>
                 </button>
-                {tools.rerolls > 0 && (
+                {maxRerolls > 0 && (
                   <button type="button" className={styles.tool} disabled={!hud?.rerolls} onClick={reroll}>
                     <Dices /> Repetir ({hud?.rerolls ?? 0}) <kbd className={styles.key}>R</kbd>
-                  </button>
-                )}
-                {tools.banishes > 0 && (
-                  <button
-                    type="button"
-                    className={`${styles.tool} ${banishing ? styles.toolOn : ''}`}
-                    disabled={!hud?.banishes}
-                    onClick={toggleBanish}
-                    aria-pressed={banishing}
-                  >
-                    <Ban /> Descartar ({hud?.banishes ?? 0}) <kbd className={styles.key}>D</kbd>
                   </button>
                 )}
               </div>
@@ -601,17 +564,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
                 <span>Enemigos</span>
                 <b>{result.kills}</b>
               </div>
-              <div>
-                <span>Oro</span>
-                <b>{result.gold.toLocaleString('es-ES')}</b>
-              </div>
             </div>
-            {result.survivalBonus > 0 && (
-              <p className={styles.note}>
-                Incluye {result.survivalBonus.toLocaleString('es-ES')} de oro de bonificación por sobrevivir {Math.floor(result.time / 60)}{' '}
-                minutos.
-              </p>
-            )}
             <ul className={styles.damage}>
               {[...result.weapons]
                 .sort((a, b) => b.dealt - a.dealt)
@@ -625,7 +578,7 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
                   </li>
                 ))}
             </ul>
-            <p className={styles.note}>{resultNote(result, level, test)}</p>
+            <p className={styles.note}>{resultNote(result, level, test, !!config.island)}</p>
             <button type="button" className={styles.primary} onClick={onExit}>
               Volver al campamento
             </button>
