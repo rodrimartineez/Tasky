@@ -134,7 +134,7 @@ export function Overview({
     scene.current = { unlocked, island, active, reveal };
   });
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { cam: camRef, handlers } = useCamera(canvas, {
+  const { cam: camRef, handlers, restored } = useCamera(canvas, {
     min: 0.18,
     max: 1.6,
     bounds: () => {
@@ -148,15 +148,17 @@ export function Overview({
       const i = WORLD_SPOTS.findIndex(([x, y], i) => i < scene.current.unlocked && Math.hypot(x - wx, y - wy) < ISLAND * 1.15);
       if (i >= 0) onEnter(i);
     },
-  });
+  }, `overview:${active}:${unlocked}:${island}`);
   useEffect(() => {
     outCamRef.current = camRef;
   }, [camRef, outCamRef]);
   // Al abrir: la cámara mira el mundo activo, un poco alejada para ver alrededor (al revelar uno, viaja hasta él).
   useEffect(() => {
+    // Al volver a la pestaña sin cambios, el mapa se queda donde se dejó.
+    if (restored) return;
     const [x, y] = WORLD_SPOTS[active];
     camRef.current = { x, y: y - 60, s: 0.45 };
-  }, [camRef, active]);
+  }, [camRef, active, restored]);
 
   useEffect(() => {
     const cv = canvas.current;

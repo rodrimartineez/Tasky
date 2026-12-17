@@ -228,9 +228,6 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
               <WoodIcon size={28} />
             </span>
           ))}
-          <small>
-            {b.wood}/{WOOD_MAX}
-          </small>
         </div>
         {egg && <Affinity egg={egg} />}
         </div>

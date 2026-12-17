@@ -59,7 +59,7 @@ export function WorldMap({
   });
 
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { cam: camRef, handlers } = useCamera(canvas, {
+  const { cam: camRef, handlers, restored } = useCamera(canvas, {
     min: 0.35,
     max: 2.5,
     bounds: () => {
@@ -68,7 +68,7 @@ export function WorldMap({
       const ys = hs.map((h) => h.y);
       return { x0: Math.min(...xs) - 500, x1: Math.max(...xs) + 500, y0: Math.min(...ys) - 500, y1: Math.max(...ys) + 500 };
     },
-  });
+  }, `world:${index}:${here}`);
   // Al entrar o avanzar, la cámara va a la bestia; al avanzar, la bestia camina hasta su nuevo nivel.
   const walk = useRef<{ from: MapNode; at: number } | null>(null);
   const lastHere = useRef<number | null>(null);
@@ -79,8 +79,10 @@ export function WorldMap({
     const p = standAt(s.layout, s.here);
     if (lastHere.current !== null && lastHere.current < s.here) walk.current = { from: standAt(s.layout, s.here - 1), at: performance.now() };
     lastHere.current = s.here;
+    // Al volver a la pestaña sin haber avanzado, el mapa se queda donde se dejó.
+    if (restored) return;
     camRef.current = { x: p.x, y: p.y - 40, s: camRef.current.s === 1 ? 0.9 : camRef.current.s };
-  }, [here, index, camRef]);
+  }, [here, index, camRef, restored]);
 
   // Bucle de dibujo: terreno, caminos, niveles, niebla, partículas y la bestia.
   useEffect(() => {

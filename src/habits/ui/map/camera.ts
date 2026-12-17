@@ -1,10 +1,16 @@
-import { useLayoutEffect, useRef, type PointerEvent, type RefObject, type WheelEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject, type WheelEvent } from 'react';
 
 export interface Cam {
   x: number;
   y: number;
   s: number;
 }
+
+/** Última cámara de cada mapa (por `key`): al volver a la pestaña, el mapa sigue donde se dejó. */
+const saved = new Map<string, Cam>();
+
+/** Olvida la cámara guardada de los mapas cuya clave empieza por `prefix` (p. ej. tras animarla para entrar a un mundo). */
+export const forgetCamera = (prefix: string) => [...saved.keys()].forEach((k) => k.startsWith(prefix) && saved.delete(k));
 
 /**
  * Cámara de un mapa: arrastrar, pellizcar, la rueda y los botones. `bounds` limita hasta dónde puede alejarse (lo
@@ -13,13 +19,26 @@ export interface Cam {
 export function useCamera(
   canvas: RefObject<HTMLCanvasElement | null>,
   opts: { min: number; max: number; bounds: () => { x0: number; y0: number; x1: number; y1: number }; onTap?: (x: number, y: number) => void },
+  key?: string,
 ) {
-  const cam = useRef<Cam>({ x: 0, y: 0, s: 1 });
+  const [mountKey] = useState(key);
+  const [savedAtMount] = useState(() => mountKey !== undefined && saved.has(mountKey));
+  /** La cámara sigue donde se dejó (mientras la clave no cambie): el mapa no debe recolocarla. */
+  const restored = savedAtMount && key === mountKey;
+  const cam = useRef<Cam>((mountKey !== undefined && saved.get(mountKey)) || { x: 0, y: 0, s: 1 });
+  const keyRef = useRef(key);
+  useEffect(
+    () => () => {
+      if (keyRef.current !== undefined) saved.set(keyRef.current, { ...cam.current });
+    },
+    [],
+  );
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
   const o = useRef(opts);
   useLayoutEffect(() => {
     o.current = opts;
+    keyRef.current = key;
   });
 
   const clamp = () => {
@@ -82,5 +101,5 @@ export function useCamera(
     },
   };
   const zoomCenter = (f: number) => zoomAt(f, canvas.current!.clientWidth / 2, canvas.current!.clientHeight / 2);
-  return { cam, handlers, zoomCenter, clamp };
+  return { cam, handlers, zoomCenter, clamp, restored };
 }

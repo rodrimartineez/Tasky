@@ -5,7 +5,7 @@ import { FINAL_BOSS, ISLAND_STAGE, stepsToNext, WORLD_COUNT } from '../core/map'
 import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
 import { BeastScene } from './BeastScene';
-import type { Cam } from './map/camera';
+import { forgetCamera, type Cam } from './map/camera';
 import { Overview, WORLD_SPOTS } from './map/Overview';
 import { Warp, WARP_MS, WARP_SWAP } from './map/Warp';
 import { WorldMap } from './map/WorldMap';
@@ -45,6 +45,8 @@ const readSeen = (): Seen | null => {
   }
 };
 type View = { kind: 'overview' } | { kind: 'world'; index: number } | { kind: 'altar' };
+/** Vista abierta al salir del mapa: al volver a la pestaña se abre la misma (con su cámara donde se dejó). */
+let lastView: View | null = null;
 
 /**
  * Pestaña Mapa: el mapa general con los seis mundos (los cerrados, bajo la niebla) y, al entrar en uno, su recorrido
@@ -64,7 +66,12 @@ export function MapPage() {
   // Jugar: la partida del siguiente nivel empieza aquí mismo, sobre el mapa.
   const { play, label, element, busy } = usePlay();
   // Con la Isla del Infinito abierta, el mapa se abre en su altar (allí van los pasos).
-  const [view, setView] = useState<View>(() => (map.island ? { kind: 'altar' } : { kind: 'overview' }));
+  const [view, setView] = useState<View>(() => lastView ?? (map.island ? { kind: 'altar' } : { kind: 'overview' }));
+  useEffect(() => {
+    lastView = view;
+    // Al entrar a un mundo la cámara del mapa general se animó hacia él: al volver, que mire otra vez al mundo activo.
+    if (view.kind === 'world') forgetCamera('overview:');
+  }, [view]);
   const [ascend, setAscend] = useState(false);
   const [veil, setVeil] = useState<string | null>(null);
   /** Tránsito de la Isla del Infinito: sube entre nubes doradas al altar o baja de ellas al archipiélago. */

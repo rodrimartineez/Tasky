@@ -136,10 +136,6 @@
   filter: none;
 }
 
-.wood small {
-  color: var(--text-muted);
-}
-
 .info {
   position: relative;
   display: grid;
