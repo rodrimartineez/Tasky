@@ -7,6 +7,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   color: var(--text);
   background: #060504;
 }
@@ -109,6 +111,12 @@
 
 .streak span {
   color: var(--text-muted);
+}
+
+.side {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
 }
 
 .wood {

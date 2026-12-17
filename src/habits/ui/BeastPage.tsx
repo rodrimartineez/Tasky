@@ -221,6 +221,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           <BeastName name={name} egg={egg} />
           <small>{formName}</small>
         </div>
+        <div className={styles.side}>
         <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
           {Array.from({ length: WOOD_MAX }, (_, i) => (
             <span key={i} data-on={i < b.wood} aria-hidden>
@@ -231,8 +232,9 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
             {b.wood}/{WOOD_MAX}
           </small>
         </div>
+        {egg && <Affinity egg={egg} />}
+        </div>
       </header>
-      {egg && <Affinity egg={egg} />}
       </div>
 
       {change && (

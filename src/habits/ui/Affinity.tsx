@@ -12,7 +12,7 @@ export function Affinity({ egg }: { egg: EggKind }) {
   const [open, setOpen] = useState(false);
   const weapons = WEAPONS.filter((w) => WEAPON_ELEMENT[w.id] === egg);
   return (
-    <>
+    <div className={styles.wrap}>
       <button type="button" className={styles.badge} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Afinidad ${OF[egg]}`}>
         <img src={spriteDataUrl(`w_beast_${egg}`)} alt="" draggable={false} />
       </button>
@@ -30,6 +30,6 @@ export function Affinity({ egg }: { egg: EggKind }) {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
