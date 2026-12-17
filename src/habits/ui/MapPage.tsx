@@ -228,7 +228,6 @@ export function MapPage() {
       {view.kind === 'altar' ? (
         <Altar level={map.isle.depth} form={beast.stage} egg={shown.egg} aura={beast.aura} className={styles.canvas} />
       ) : index === null || !world || !progress ? (
-        <>
         <Overview
           worlds={map.worlds}
           unlocked={visibleUnlocked}
@@ -241,8 +240,6 @@ export function MapPage() {
           zoomOut={returning}
           className={styles.canvas}
         />
-        <BankChip steps={activeBank} className={styles.bankFloat} />
-        </>
       ) : (
         <>
           <WorldMap
@@ -270,9 +267,7 @@ export function MapPage() {
                 <ArrowLeft size={14} />
               </button>
               <h2 className={styles.title}>Isla del Infinito</h2>
-              <span className={styles.activeBadge} title="Tus pasos van aquí">
-                <Footprints size={12} />
-              </span>
+              <BankChip steps={map.isle.bank} />
             </div>
             <Bar p={map.isle} isle />
           </>
@@ -282,9 +277,10 @@ export function MapPage() {
               <span title="Mundos desbloqueados">
                 <MapIcon size={13} /> {map.island ? WORLD_COUNT + 1 : map.unlocked}/{map.island ? WORLD_COUNT + 1 : WORLD_COUNT}
               </span>
-              <span title="Tus pasos van aquí" style={{ color: map.island ? '#ffd76a' : active.tint }}>
+              <span className={styles.slimWorld} title="Tus pasos van aquí" style={{ color: map.island ? '#ffd76a' : active.tint }}>
                 {map.island ? <Sparkles size={13} /> : <Footprints size={13} />} {map.island ? 'Isla del Infinito' : active.name}
               </span>
+              <BankChip steps={activeBank} />
             </div>
             {map.island ? <Bar p={map.isle} isle /> : <Bar p={activeProgress} />}
           </>

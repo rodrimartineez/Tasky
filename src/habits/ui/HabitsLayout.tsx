@@ -57,8 +57,11 @@ export function HabitsLayout() {
   const saveError = useHabits((s) => s.saveError);
   const economy = useEconomy();
   const syncError = useHabitsSync((s) => s.error);
-  // La Bestia se ve a pantalla completa, sin márgenes.
-  const immersive = location.pathname === '/habits/bestia' || location.pathname === '/habits/map';
+  // Bestia usa el mismo flujo normal que Hoy, Mejoras y Progreso, a todo lo ancho y sin márgenes.
+  // Mapa ocupa el alto de la pantalla sin márgenes ni scroll del documento.
+  const isBeast = location.pathname === '/habits/bestia';
+  const isMap = location.pathname === '/habits/map';
+  const shellClass = `${styles.shell}${isBeast ? ` ${styles.bleed}` : isMap ? ` ${styles.immersive}` : ''}`;
   const demo = useHabits((s) => s.demo);
   useDnaNotice(status === 'ready' && !demo && !economy.testMode, economy.dnaEarned, economy.dna, economy.upgrades);
   // Hábitos vive fuera de AppLayout (sin useScrollMemory): cada pantalla nueva empieza arriba del todo.
@@ -67,7 +70,7 @@ export function HabitsLayout() {
   }, [location.pathname]);
 
   return (
-    <div className={`${styles.shell} ${immersive ? styles.immersive : ''}`}>
+    <div className={shellClass}>
       <header className={styles.header}>
         <TopBar
           extra={

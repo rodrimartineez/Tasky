@@ -9,11 +9,12 @@ interface Toast {
   tone: 'success' | 'error';
 }
 
-const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
+export const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 let nextId = 0;
 
 /** Aviso breve no bloqueante (desaparece solo). */
 export function toast(message: string, tone: Toast['tone'] = 'success') {
+  if (useToasts.getState().toasts.some((t) => t.message === message && t.tone === tone)) return;
   const id = nextId++;
   useToasts.setState((s) => ({ toasts: [...s.toasts, { id, message, tone }] }));
   setTimeout(() => useToasts.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), tone === 'error' ? 6000 : 4000);
