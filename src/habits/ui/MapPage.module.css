@@ -218,14 +218,25 @@
   background: var(--tint);
 }
 
-/* Insignia del mundo activo: aquí van los pasos. */
-.activeBadge {
+/* Banco de pasos: los guardados del mundo activo (cabecera del mundo y mapa general). */
+.bankFloat {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: 14px;
+  z-index: 2;
+}
+.bank {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 6px;
+  padding: 5px 11px;
   font-family: var(--hb-pixel-font);
-  font-size: 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #111;
+  background: var(--tint);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   color: #111;
   background: var(--tint);
   border-radius: 999px;

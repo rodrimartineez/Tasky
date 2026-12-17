@@ -203,6 +203,7 @@ export function MapPage() {
 
   const active = map.worlds[map.active];
   const activeProgress = map.progress[map.active];
+  const activeBank = map.island ? map.isle.bank : activeProgress.bank;
   const visibleUnlocked = Math.min(
     map.unlocked,
     victory?.final ? victory.world + 1 : map.unlocked,
@@ -227,6 +228,7 @@ export function MapPage() {
       {view.kind === 'altar' ? (
         <Altar level={map.isle.depth} form={beast.stage} egg={shown.egg} aura={beast.aura} className={styles.canvas} />
       ) : index === null || !world || !progress ? (
+        <>
         <Overview
           worlds={map.worlds}
           unlocked={visibleUnlocked}
@@ -239,6 +241,8 @@ export function MapPage() {
           zoomOut={returning}
           className={styles.canvas}
         />
+        <BankChip steps={activeBank} className={styles.bankFloat} />
+        </>
       ) : (
         <>
           <WorldMap
@@ -483,10 +487,19 @@ function Bar({ p, isle = false }: { p: { depth: number; toward: number; cost: nu
   );
 }
 
+/** Banco de pasos del mundo activo: lo guardado, que pasa solo al nivel siguiente al superar el actual. */
+function BankChip({ steps, className = '' }: { steps: number; className?: string }) {
+  return (
+    <span className={`${styles.bank} ${className}`} aria-label={`Banco de pasos: ${fmt(steps)}`}>
+      +{fmt(steps)} <Footprints size={14} />
+    </span>
+  );
+}
+
 function WorldHeader(props: {
   name: string;
   isActive: boolean;
-  progress: { depth: number; toward: number; cost: number };
+  progress: { depth: number; toward: number; cost: number; bank: number };
   onBack: () => void;
   onActivate: () => void;
 }) {
@@ -498,9 +511,7 @@ function WorldHeader(props: {
         </button>
         <h2 className={styles.title}>{props.name}</h2>
         {props.isActive ? (
-          <span className={styles.activeBadge} title="Tus pasos van aquí">
-            <Footprints size={12} />
-          </span>
+          <BankChip steps={props.progress.bank} />
         ) : (
           <button type="button" className={styles.activate} onClick={props.onActivate} title="Llevar mis pasos aquí">
             <Footprints size={12} /> Llevar pasos

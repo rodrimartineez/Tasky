@@ -154,6 +154,7 @@
 .immersive {
   position: fixed;
   inset: 0;
+  height: 100dvh;
 }
 .immersive .main {
   display: flex;

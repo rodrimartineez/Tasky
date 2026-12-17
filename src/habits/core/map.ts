@@ -74,6 +74,8 @@ export interface WorldProgress {
   /** Pasos guardados hacia el nivel siguiente (nunca más de lo que cuesta) y lo que cuesta. */
   toward: number;
   cost: number;
+  /** Banco de pasos: lo que sobra de llenar el nivel siguiente, sin límite; pasa solo al nivel siguiente al superar el actual. */
+  bank: number;
 }
 
 /** Pasos que faltan en un mundo para poder jugar el nivel siguiente. */
@@ -150,13 +152,14 @@ export function setActiveWorld(data: HabitsData, world: number, before: number, 
 /**
  * Estado de los seis mundos. Recorre los días desde que se eligió el huevo: los pasos de cada día van al mundo activo
  * en ese momento (si se cambió a mitad de día, lo anterior al cambio es del mundo de antes) hasta llenar lo que cuesta
- * su nivel siguiente; lo que sobra se pierde hasta que se supera ese nivel en una partida. Solo se puede activar un
+ * su nivel siguiente; lo que sobra se guarda en el banco del mundo y pasa al nivel siguiente al superar el actual. Solo se puede activar un
  * mundo ya abierto; un cambio a uno cerrado no cuenta. Superar el jefe final de un mundo abre el siguiente.
  */
 export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null, cheat: MapCheat | null = null, release: GameRelease = GAME_RELEASE): MapState {
   const worlds = worldsFor(choice?.egg ?? 'fire');
   const depth = worlds.map(() => 0);
   const toward = worlds.map(() => 0);
+  const bank = worlds.map(() => 0);
   let unlocked = Math.max(1, Math.min(WORLD_COUNT, cheat?.unlocked ?? 1));
   let active = 0;
   const reach = () => {
@@ -168,21 +171,34 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
   };
   let isleDepth = 0;
   let isleToward = 0;
+  let isleBank = 0;
   const islandOpen = () => depth[WORLD_COUNT - 1] >= FINAL_BOSS;
+  /** Los pasos llenan el nivel siguiente; lo que sobra va al banco. */
   const walk = (w: number, n: number) => {
+    const add = Math.max(0, n);
     if (islandOpen()) {
-      if (isleDepth < ISLAND_MAX) isleToward = Math.min(isleCost(isleDepth + 1), isleToward + Math.max(0, n));
-    } else if (depth[w] < FINAL_BOSS) toward[w] = Math.min(nodeCost(w, depth[w] + 1), toward[w] + Math.max(0, n));
+      if (isleDepth < ISLAND_MAX) {
+        const put = Math.min(isleCost(isleDepth + 1) - isleToward, add);
+        isleToward += put;
+        isleBank += add - put;
+      }
+    } else if (depth[w] < FINAL_BOSS) {
+      const put = Math.min(nodeCost(w, depth[w] + 1) - toward[w], add);
+      toward[w] += put;
+      bank[w] += add - put;
+    }
   };
   const beatIsle = (level: number) => {
     if (level !== isleDepth + 1 || level > ISLAND_MAX || !islandOpen()) return;
     isleDepth = level;
-    isleToward = 0;
+    isleToward = Math.min(isleCost(level + 1), isleBank);
+    isleBank -= isleToward;
   };
   const beat = (w: number, level: number) => {
     if (level !== depth[w] + 1 || level > FINAL_BOSS) return;
     depth[w] = level;
-    toward[w] = 0;
+    toward[w] = Math.min(nodeCost(w, level + 1), bank[w]);
+    bank[w] -= toward[w];
     reach();
   };
   const since = choice?.since ?? null;
@@ -225,13 +241,13 @@ export function mapOf(eco: Economy, data: HabitsData, choice: BeastChoice | null
   }
   return {
     worlds,
-    progress: worlds.map((_, w) => ({ depth: depth[w], toward: toward[w], cost: nodeCost(w, depth[w] + 1) })),
+    progress: worlds.map((_, w) => ({ depth: depth[w], toward: toward[w], cost: nodeCost(w, depth[w] + 1), bank: bank[w] })),
     unlocked,
     active,
     stage: islandOpen() ? ISLAND_STAGE : worlds[active].stage,
     eggs: choice ? worlds.slice(1, unlocked).map((w) => w.egg) : [],
     island: islandOpen(),
-    isle: { depth: isleDepth, toward: isleToward, cost: isleCost(isleDepth + 1) },
+    isle: { depth: isleDepth, toward: isleToward, cost: isleCost(isleDepth + 1), bank: isleBank },
   };
 }
 

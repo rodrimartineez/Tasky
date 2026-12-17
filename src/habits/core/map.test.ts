@@ -40,12 +40,12 @@ describe('los seis mundos', () => {
 
   it('los pasos llenan el nivel siguiente y se paran ahí hasta superarlo en una partida', () => {
     const c1 = nodeCost(0, 1);
-    // Los de antes de elegir el huevo no cuentan; los que sobran del nivel listo se pierden.
+    // Los de antes de elegir el huevo no cuentan; los que sobran del nivel listo se guardan en el banco.
     let m = mapOf(eco([[0, 50_000], [2, c1 + 5_000]]), data, choice);
     expect([m.active, m.progress[0].depth, m.progress[0].toward]).toEqual([0, 0, c1]);
     // Gana el nivel 1 a mitad del día 3 (llevaba 1.000): lo de después va al nivel 2.
     m = mapOf(eco([[2, c1 + 5_000], [3, 4_000]], [win('w_fire', 1, 3, 1_000)]), data, choice);
-    expect([m.progress[0].depth, m.progress[0].toward]).toEqual([1, 3_000]);
+    expect([m.progress[0].depth, m.progress[0].toward]).toEqual([1, nodeCost(0, 2)]);
     // Una victoria que no es del nivel siguiente no cuenta.
     m = mapOf(eco([[2, c1]], [win('w_fire', 2, 3, 0)]), data, choice);
     expect(m.progress[0].depth).toBe(0);
