@@ -307,6 +307,8 @@ export interface StageDef {
   /** Mundos de elemento: jefe de los niveles 7, 14, 28, 35… y jefe del nivel 21 (content/worlds.ts). */
   cycleBoss?: string;
   worldBoss?: string;
+  /** Multiplicador de la dureza de sus partidas (iguala lo que cuestan los mundos, content/worlds.ts). Por defecto 1. */
+  hardness?: number;
 }
 
 export interface RunConfig {
@@ -325,7 +327,12 @@ export interface RunConfig {
   beast?: { element: string; power: number };
   /** Sprite base del héroe (`<sprite>_0` y `<sprite>_1`); en la app, el de la bestia. */
   sprite: string;
-  /** Multiplicador de dificultad sobre la del nivel (mundo de la partida y estudios de equilibrio). Por defecto 1. */
+  /**
+   * Avance total que marca la dureza (sim/difficulty.ts): 21·mundo + nivel, o 126 + 1,25·nivel en la Isla del Infinito. Sin
+   * él, el nivel.
+   */
+  progress?: number;
+  /** Multiplicador de dificultad sobre la del avance (mundo y bestia de la partida, estudios de equilibrio). Por defecto 1. */
   difficultyScale?: number;
   /** Jefe de ciclo de esta partida (niveles múltiplos de 7) y vuelta de la rotación (0 = primera). */
   cycleBoss?: { id: string; round: number };
@@ -530,8 +537,8 @@ export type ProjKind =
   | 'fuse'
   /** Espejo de la Égida: arco alrededor del jugador que refleja los proyectiles enemigos (`orbitR` = radio). */
   | 'mirror'
-  /** Meteoros de Brasa: cae de (sx, sy) a (tx, ty) y estalla en `radius` px, dejando un cráter de lava (`splash`, `orbitR` s) y brasas. */
-  | 'emberfall'
+  /** Pulso Ígneo: anillo de fuego que sale de (sx, sy) y crece hasta `orbitR` en `total` s tras esperar `ty` s; golpea una vez a cada enemigo. */
+  | 'firering'
   /** Gran Ola: frente de agua que cruza hacia `angle` (`orbitR` = mitad de su anchura, `sx` = duración total); arrastra lo que lleva dentro. */
   | 'tide'
   /** Jaula Tesla: anillo de rayos de radio `orbitR` alrededor de (sx, sy) con `pierce` puntos de descarga; gira a `vx` rad/s. */

@@ -15,6 +15,9 @@ export const WORLD_SPOTS: readonly (readonly [number, number])[] = [
 ];
 /** Radio de cada isla (un mundo); entre ellas, el mar (sin bordes: el mar sigue para siempre). */
 const ISLAND = 430;
+/** Isla del Infinito: flota en el centro del archipiélago, entre los mundos. */
+const ISLE: readonly [number, number] = [400, 470];
+const ISLE_R = 150;
 /** Radio del claro de niebla alrededor de cada mundo abierto. */
 const CLEAR = 720;
 const PX = 6;
@@ -93,6 +96,7 @@ const mixRGB = (a: RGB, b: RGB, t: number): RGB => {
 
 interface Scene {
   unlocked: number;
+  island: boolean;
   active: number;
   /** Mundo que se está revelando ahora y desde cuándo (ms), o null. */
   reveal: { index: number; at: number } | null;
@@ -105,25 +109,29 @@ interface Scene {
 export function Overview({
   worlds,
   unlocked,
+  island = false,
   active,
   reveal,
   onEnter,
+  onIsland,
   camRef: outCamRef,
   className,
 }: {
   worlds: WorldDef[];
   unlocked: number;
+  island?: boolean;
   active: number;
   reveal: { index: number; at: number } | null;
   onEnter: (index: number) => void;
+  onIsland?: () => void;
   /** Para que la pantalla pueda acercar la cámara al entrar en un mundo. */
   camRef: React.MutableRefObject<React.MutableRefObject<Cam> | null>;
   className: string;
 }) {
   const terrain = useMemo(() => new Overworld(worlds), [worlds]);
-  const scene = useRef<Scene>({ unlocked, active, reveal });
+  const scene = useRef<Scene>({ unlocked, island, active, reveal });
   useLayoutEffect(() => {
-    scene.current = { unlocked, active, reveal };
+    scene.current = { unlocked, island, active, reveal };
   });
   const canvas = useRef<HTMLCanvasElement>(null);
   const { cam: camRef, handlers } = useCamera(canvas, {
@@ -136,6 +144,7 @@ export function Overview({
       return { x0: Math.min(...xs) - 900, x1: Math.max(...xs) + 900, y0: Math.min(...ys) - 900, y1: Math.max(...ys) + 900 };
     },
     onTap: (wx, wy) => {
+      if (scene.current.island && Math.hypot(ISLE[0] - wx, ISLE[1] - wy) < ISLE_R * 1.2) return onIsland?.();
       const i = WORLD_SPOTS.findIndex(([x, y], i) => i < scene.current.unlocked && Math.hypot(x - wx, y - wy) < ISLAND * 1.15);
       if (i >= 0) onEnter(i);
     },
@@ -244,6 +253,7 @@ export function Overview({
         ctx.fillStyle = g;
         ctx.fillRect(sx - 300 * k, sy - 300 * k, 600 * k, 600 * k);
       }
+      if (s.island) drawIsle(ctx, toScreen, k, t);
       drawMotes(ctx, motes, 'gust', W, H, dt * 0.4);
     };
     raf = requestAnimationFrame(draw);
@@ -251,6 +261,56 @@ export function Overview({
   }, [terrain, worlds, camRef]);
 
   return <canvas ref={canvas} className={className} {...handlers} />;
+}
+
+/** Isla del Infinito: tierra blanca con borde dorado, un templo de columnas y una columna de luz que late. */
+function drawIsle(ctx: CanvasRenderingContext2D, toScreen: (x: number, y: number) => readonly [number, number], k: number, t: number) {
+  const [x, y] = toScreen(ISLE[0], ISLE[1]);
+  const r = ISLE_R * k;
+  const p = 0.5 + 0.5 * Math.sin(t * 1.5);
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
+  glow.addColorStop(0, `rgba(255,236,160,${0.45 + 0.2 * p})`);
+  glow.addColorStop(1, 'rgba(255,236,160,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+  const px = Math.max(2, Math.round(6 * k));
+  // Tierra en píxeles: dorado en la orilla, blanco dentro.
+  for (let gy = -r; gy <= r; gy += px)
+    for (let gx = -r; gx <= r; gx += px) {
+      const d = Math.hypot(gx, gy * 1.25) / r + Math.sin(gx * 0.08 + gy * 0.05) * 0.04;
+      if (d > 1) continue;
+      ctx.fillStyle = d > 0.9 ? '#c99a3c' : d > 0.8 ? '#ffd24a' : (Math.floor(gx / px) + Math.floor(gy / px)) % 5 === 0 ? '#f4ecd6' : '#fffaf0';
+      ctx.fillRect(Math.floor(x + gx), Math.floor(y + gy), px, px);
+    }
+  // Columna de luz.
+  const beam = ctx.createLinearGradient(0, y - r * 3, 0, y);
+  beam.addColorStop(0, 'rgba(255,248,210,0)');
+  beam.addColorStop(1, `rgba(255,248,210,${0.5 + 0.3 * p})`);
+  ctx.fillStyle = beam;
+  ctx.fillRect(x - r * 0.18, y - r * 3, r * 0.36, r * 3);
+  // Templo: escalones, seis columnas y frontón dorado.
+  const u = r / 10;
+  ctx.fillStyle = '#e8dcb8';
+  ctx.fillRect(x - 5 * u, y + 1 * u, 10 * u, 1.2 * u);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - 4.4 * u, y, 8.8 * u, 1.1 * u);
+  for (let i = 0; i < 6; i++) ctx.fillRect(x - 4 * u + i * 1.5 * u, y - 4 * u, 0.8 * u, 4 * u);
+  ctx.fillStyle = '#ffd24a';
+  ctx.fillRect(x - 4.6 * u, y - 4.8 * u, 9.2 * u, 0.9 * u);
+  ctx.beginPath();
+  ctx.moveTo(x - 4.6 * u, y - 4.8 * u);
+  ctx.lineTo(x, y - 7 * u);
+  ctx.lineTo(x + 4.6 * u, y - 4.8 * u);
+  ctx.fill();
+  ctx.fillStyle = '#fffaf0';
+  ctx.fillRect(x - 0.5 * u, y - 6.2 * u, u, u);
+  // Destellos dorados que suben.
+  for (let j = 0; j < 10; j++) {
+    const a = j * 0.63;
+    const h = (t * 18 + j * 23) % 120;
+    ctx.fillStyle = `rgba(255,214,90,${1 - h / 120})`;
+    ctx.fillRect(x + Math.cos(a * 5) * r * 0.8, y - h * k * 2, Math.max(2, 4 * k), Math.max(2, 4 * k));
+  }
 }
 
 /** Distancia del punto (x, y) al segmento a–b. */

@@ -16,6 +16,8 @@ import { play } from '../../../game/audio/sfx';
 import { ChestReveal } from './ChestReveal';
 import { SoundToggle } from './SoundControls';
 import { PauseMenu } from './PauseMenu';
+import { LevelReveal } from './LevelReveal';
+import type { EggKind } from '../../core/beast';
 import styles from './GameScreen.module.css';
 
 /** Cada cuánto se guarda la partida para poder reanudarla (también al ocultar la app). */
@@ -84,6 +86,8 @@ interface GameScreenProps {
   onExit: () => void;
   /** Partida del modo de pruebas (el resultado no se guarda). */
   test: boolean;
+  /** Elemento del mundo: la partida se abre con su transición (sin él, un iris). */
+  egg?: EggKind | null;
 }
 
 const SPEED_KEY = 'tasky-game-speed';
@@ -173,7 +177,7 @@ function PurgePanel({ hud, onConfirm }: { hud: Hud; onConfirm: (weapons: number[
   );
 }
 
-export default function GameScreen({ level, attempt, config, resume, onFinish, onExit, test }: GameScreenProps) {
+export default function GameScreen({ level, attempt, config, resume, onFinish, onExit, test, egg }: GameScreenProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Game | null>(null);
   const finishedRef = useRef(false);
@@ -336,7 +340,8 @@ export default function GameScreen({ level, attempt, config, resume, onFinish, o
 
   return createPortal(
     <div className={styles.screen}>
-      <div ref={hostRef} className={`${styles.canvas} ${entered ? styles.entered : ''}`} />
+      <div ref={hostRef} className={`${styles.canvas} ${entered ? (egg ? styles.enteredThemed : styles.entered) : ''} ${egg ? styles.themed : ''}`} />
+      {egg && <LevelReveal egg={egg} go={entered} />}
 
       {hud && !result && (
         <div className={styles.hud}>

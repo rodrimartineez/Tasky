@@ -70,7 +70,7 @@ describe('jefes de ciclo', () => {
   });
 
   it('guardan su vida final en la definición y no la vuelven a multiplicar al aparecer', () => {
-    expect(WORLD_BOSSES.map((b) => b.hp)).toEqual(Array.from({ length: 6 }, () => [330_000, 480_000]).flat());
+    expect(WORLD_BOSSES.map((b) => b.hp)).toEqual(Array.from({ length: 6 }, () => [22_000, 18_000]).flat());
     const w = createWorld(bossLevel(7));
     spawnCycleBoss(w);
     const boss = bossOf(w)!;
@@ -123,6 +123,15 @@ describe('jefes de ciclo', () => {
     expect(w.completed).toBeFalsy();
     takeChest(w);
     expect(w.completed).toBe(true);
+  });
+
+  it('varios jefes a la vez (Isla del Infinito) se reparten la vida: entre seis, 1,7 veces la de uno', () => {
+    const id = cycleBossFor(7, FIRE)!.id;
+    const queue = Array.from({ length: 5 }, () => ({ id, round: 0 }));
+    const w = createWorld({ ...bossLevel(7), cycleBoss: { id, round: 0 }, bossQueue: queue });
+    spawnCycleBoss(w);
+    const boss = bossOf(w)!;
+    expect((boss.maxHp * 6) / (CYCLE_BOSS_BY_ID.get(id)!.hp * hpScale(w))).toBeCloseTo(12 / 7);
   });
 
   it('en vueltas posteriores son más duros y suman ataques nuevos', () => {

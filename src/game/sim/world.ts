@@ -611,6 +611,16 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
     // ── Electricidad ──
     case 'blinker':
       // Chispita: avanza despacio y salta a destellos cortos hacia el jugador.
+      // El salto es un dash corto y visible (0,22 s) con estela de chispas, no un teletransporte.
+      if (e.state === 1) {
+        vx = e.vx;
+        vy = e.vy;
+        e.flash = 0.05;
+        e.t2 -= dt;
+        emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xfff06a, count: 1 });
+        if (e.t2 <= 0) e.state = 0;
+        break;
+      }
       vx *= 0.3;
       vy *= 0.3;
       e.t1 -= dt;
@@ -618,9 +628,10 @@ function updateEnemy(w: World, e: Enemy, dt: number) {
         e.t1 = 1.1 + rand(w) * 0.4;
         const hop = Math.min(36, dist - 12);
         const side = (rand(w) - 0.5) * 16;
-        emit(w, { type: 'puff', x: e.x, y: e.y, color: 0xfff06a, count: 3 });
-        e.x += nx * hop - ny * side;
-        e.y += ny * hop + nx * side;
+        e.state = 1;
+        e.t2 = 0.22;
+        e.vx = (nx * hop - ny * side) / 0.22;
+        e.vy = (ny * hop + nx * side) / 0.22;
         emit(w, { type: 'ring', x: e.x, y: e.y, radius: 8, color: 0xfff06a });
       }
       break;

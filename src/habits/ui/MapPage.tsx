@@ -50,6 +50,9 @@ type View = { kind: 'overview' } | { kind: 'world'; index: number } | { kind: 'a
  * Pestaña Mapa: el mapa general con los seis mundos (los cerrados, bajo la niebla) y, al entrar en uno, su recorrido
  * de niveles. Los pasos solo avanzan en el mundo activo.
  */
+const ISLE_MS = 1100;
+const ISLE_SWAP = 520;
+
 export function MapPage() {
   const { choice, beast } = useBeast();
   const map = useMap();
@@ -64,6 +67,8 @@ export function MapPage() {
   const [view, setView] = useState<View>(() => (map.island ? { kind: 'altar' } : { kind: 'overview' }));
   const [ascend, setAscend] = useState(false);
   const [veil, setVeil] = useState<string | null>(null);
+  /** Tránsito de la Isla del Infinito: sube entre nubes doradas al altar o baja de ellas al archipiélago. */
+  const [isle, setIsle] = useState<'up' | 'down' | null>(null);
   const [warp, setWarp] = useState<number | null>(null);
   const today = useHabits((s) => s.today);
   const eco = useEconomy();
@@ -134,12 +139,18 @@ export function MapPage() {
     later(WARP_MS, () => setWarp(null));
   };
   const enterAltar = () => {
-    setVeil('#fff6d8');
-    later(350, () => setView({ kind: 'altar' }));
-    later(650, () => setVeil(null));
+    setIsle('up');
+    later(ISLE_SWAP, () => setView({ kind: 'altar' }));
+    later(ISLE_MS, () => setIsle(null));
   };
   const back = () => {
-    setVeil(world?.tint ?? (view.kind === 'altar' ? '#fff6d8' : '#0a0a10'));
+    if (view.kind === 'altar') {
+      setIsle('down');
+      later(ISLE_SWAP, () => setView({ kind: 'overview' }));
+      later(ISLE_MS, () => setIsle(null));
+      return;
+    }
+    setVeil(world?.tint ?? '#0a0a10');
     later(300, () => setView({ kind: 'overview' }));
     later(450, () => setVeil(null));
   };
@@ -191,7 +202,9 @@ export function MapPage() {
           unlocked={map.unlocked}
           active={map.active}
           reveal={reveal}
+          island={map.island}
           onEnter={enter}
+          onIsland={enterAltar}
           camRef={overviewCam}
           className={styles.canvas}
         />
@@ -222,19 +235,13 @@ export function MapPage() {
           <>
             <div className={styles.slim}>
               <span title="Mundos desbloqueados">
-                <MapIcon size={13} /> {map.unlocked}/{WORLD_COUNT}
+                <MapIcon size={13} /> {map.island ? WORLD_COUNT + 1 : map.unlocked}/{map.island ? WORLD_COUNT + 1 : WORLD_COUNT}
               </span>
-              {map.island ? (
-                <button type="button" className={styles.isleBtn} onClick={enterAltar} title="Tus pasos van aquí">
-                  <Sparkles size={13} /> Isla del Infinito
-                </button>
-              ) : (
-                <span title="Tus pasos van aquí" style={{ color: active.tint }}>
-                  <Footprints size={13} /> {active.name}
-                </span>
-              )}
+              <span title="Tus pasos van aquí" style={{ color: map.island ? '#ffd76a' : active.tint }}>
+                {map.island ? <Sparkles size={13} /> : <Footprints size={13} />} {map.island ? 'Isla del Infinito' : active.name}
+              </span>
             </div>
-            {!map.island && <Bar p={activeProgress} />}
+            {map.island ? <Bar p={map.isle} isle /> : <Bar p={activeProgress} />}
           </>
         ) : (
           <WorldHeader name={world.name} isActive={index === map.active} progress={progress} onBack={back} onActivate={() => setActiveWorld(index)} />
@@ -259,6 +266,15 @@ export function MapPage() {
         <div className={styles.ascend} aria-hidden="true">
           <i />
           <b>Isla del Infinito</b>
+        </div>
+      )}
+      {isle && (
+        <div className={styles.isle} data-dir={isle} aria-hidden="true">
+          <i className={styles.isleBloom} />
+          <i className={styles.isleBeam} />
+          <i className={styles.isleCloud} />
+          <i className={`${styles.isleCloud} ${styles.isleCloudB}`} />
+          <i className={`${styles.isleCloud} ${styles.isleCloudC}`} />
         </div>
       )}
       {veil && <div className={styles.veil} style={{ background: veil }} />}

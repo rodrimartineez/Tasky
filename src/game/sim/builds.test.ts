@@ -819,7 +819,7 @@ describe('Repetir (C1)', () => {
   it('las mejoras permanentes suben las estadísticas y cuestan lo previsto', () => {
     const stats = withUpgrades(BASE_STATS, { revival: 2, beastMight: 5 });
     expect(stats.revival).toBe(BASE_STATS.revival + 2);
-    expect(stats.beastMight).toBeCloseTo(1.4);
+    expect(stats.beastMight).toBeCloseTo(1.6);
     expect([1, 2].map(UPGRADE_BY_ID.get('revival')!.cost)).toEqual([120, 480]);
   });
 
@@ -1204,7 +1204,7 @@ describe('ataques de bestia', () => {
   };
 
   it('cada ataque tiene su proyectil propio, distinto al de las armas del catálogo', () => {
-    const kinds = ['emberfall', 'tide', 'cage', 'quartz', 'roots', 'eye'];
+    const kinds = ['firering', 'tide', 'cage', 'quartz', 'roots', 'eye'];
     ['fire', 'water', 'electric', 'stone', 'plant', 'wind'].forEach((el, i) => {
       for (const id of [`beast_${el}`, `beast_${el}_evo`]) {
         const { w } = beastWorld(id);
@@ -1214,18 +1214,17 @@ describe('ataques de bestia', () => {
     });
   });
 
-  it('Meteoros de Brasa caen sobre el enemigo, lo dañan y dejan un cráter de lava; la Lluvia de Cometas lanza más brasas', () => {
-    const { w, e } = beastWorld('beast_fire', 90);
-    until(w, 'emberfall');
-    const rocks = w.projectiles.filter((p) => p.kind === 'emberfall');
-    expect(rocks).toHaveLength(3);
-    expect(Math.hypot(rocks[0].tx - e.x, rocks[0].ty - e.y)).toBeLessThan(2);
-    run(w, 1.2);
+  it('Pulso Ígneo lanza dos anillos seguidos que dañan una sola vez a cada enemigo que cruzan; la Corona Solar lanza tres', () => {
+    const { w, e } = beastWorld('beast_fire', 60);
+    until(w, 'firering');
+    expect(w.projectiles.filter((p) => p.kind === 'firering')).toHaveLength(2);
+    run(w, 1.4);
     expect(e.hp).toBeLessThan(e.maxHp);
-    expect(w.projectiles.some((p) => p.kind === 'cloud')).toBe(true);
-    const evo = beastWorld('beast_fire_evo', 90);
-    until(evo.w, 'emberfall');
-    expect(evo.w.projectiles.filter((p) => p.kind === 'emberfall')).toHaveLength(5);
+    // Dos anillos, un golpe cada uno.
+    expect(e.maxHp - e.hp).toBeLessThanOrEqual(WEAPON_BY_ID.get('beast_fire')!.base.damage * 2 * 2.5);
+    const evo = beastWorld('beast_fire_evo', 60);
+    until(evo.w, 'firering');
+    expect(evo.w.projectiles.filter((p) => p.kind === 'firering')).toHaveLength(3);
   });
 
   it('Gran Ola arrastra al enemigo hacia delante; el Maremoto lo frena', () => {

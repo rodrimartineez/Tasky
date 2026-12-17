@@ -52,13 +52,13 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 56px 12px 14%;
+  padding: 112px 12px 14%;
 }
 
 .stage {
   position: relative;
   flex: none;
-  width: min(92vw, 400px, 50vh);
+  width: min(92vw, 400px, 46vh);
   aspect-ratio: 360 / 380;
 }
 
@@ -144,10 +144,12 @@
 
 .beast {
   position: absolute;
-  left: 17%;
-  bottom: 32.6%;
-  width: 66%;
-  aspect-ratio: 1;
+  /* Lienzo fijo de 240 px: la bestia se dibuja a 128 px de diseño, sin escalar (píxeles nítidos). */
+  left: 50%;
+  margin-left: -120px;
+  bottom: calc(34% - 24px);
+  width: 240px;
+  height: 240px;
   animation: float 3.2s ease-in-out infinite;
 }
 
@@ -158,9 +160,10 @@
 
 .crown {
   position: absolute;
-  left: 33%;
-  top: -2%;
-  width: 34%;
+  left: 50%;
+  margin-left: -41px;
+  top: 36%;
+  width: 82px;
   z-index: 2;
   filter: drop-shadow(0 0 8px var(--acc-l));
 }

@@ -503,9 +503,10 @@ export const CHEST = {
   heal: 0.3,
   /**
    * ADN: solo algunos cofres lo dan (`dnaChance`), de 1 a 5 al azar con estos pesos. No depende de quién soltó el
-   * cofre: un enemigo pequeño puede dar 5 y un jefe 1. De media, ~0,7 de ADN por cofre.
+   * cofre: un enemigo pequeño puede dar 5 y un jefe 1. De media, ~0,35 de ADN por cofre: unos 5–6 en una partida
+   * ganada (el 30 % de antes daba ~13, el triple que los hábitos del día; equilibrio del 2026-12-17).
    */
-  dnaChance: 0.3,
+  dnaChance: 0.15,
   dnaWeights: [35, 25, 18, 13, 9],
 };
 

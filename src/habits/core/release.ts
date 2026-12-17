@@ -33,7 +33,7 @@ export interface GameRelease {
 export const GAME_BUILD = {
   // Rama la-bestia: modo desarrollador activado (todo visible y sin requisitos). Poner false antes de publicar.
   devTools: true,
-  season: 0,
+  season: 1,
   startsOn: null as LocalDate | null,
 } as const;
 

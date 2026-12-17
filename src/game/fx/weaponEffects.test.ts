@@ -24,7 +24,6 @@ import { drawWaterOrb } from './waterOrb';
 import { drawSoul } from './soul';
 import { drawCrystalArc } from './crystalArc';
 import { drawLightningStrike } from './lightningStrike';
-import { drawEmberMeteor } from './emberMeteor';
 import { drawTide } from './tideWave';
 import { drawCage } from './teslaCage';
 import { drawQuartzSpike } from './quartzSpike';
@@ -62,8 +61,6 @@ const EFFECTS: Record<string, (p: Painter, u: number) => void> = {
   columna: (p, u) => drawSurge(p, u, { color: 0xffe08a, power: 3, seed: 8 }),
   furia: (p, u) => drawFury(p, u, { seed: 3 }),
   rayo: (p, u) => drawLightningStrike(p, u, { height: 160, topDx: 6, color: 0xbfe8ff, seed: 9, reach: 24 }),
-  meteoro: (p, u) => drawEmberMeteor(p, u * 2, { size: 7, comet: false, seed: 3 }),
-  cometa: (p, u) => drawEmberMeteor(p, u * 2, { size: 10, comet: true, seed: 3 }),
   ola: (p, u) => drawTide(p, u * 2, { half: 52, depth: 40, color: 0x7fd0ff, foam: false, fade: 1, seed: 5 }),
   maremoto: (p, u) => drawTide(p, u * 2, { half: 80, depth: 40, color: 0x7fd0ff, foam: true, fade: 1, seed: 5 }),
   anillo_tesla: (p, u) => drawCage(p, u * 2, { radius: 66, n: 3, angle: 0.4, color: 0x5ad2ff, fade: 1, charge: 0, storm: false, seed: 6 }),

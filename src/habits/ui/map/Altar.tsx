@@ -208,7 +208,7 @@ export function Altar({
                 <circle cx="24" cy="10" r="2" fill="#fff" />
               </svg>
             )}
-            <BeastScene form={form} egg={egg} aura={aura} crop bare />
+            <BeastScene form={form} egg={egg} aura={aura} res={128} fit={1} ground={0.9} bare />
           </div>
 
           <div className={styles.plaque} aria-label={`Nivel ${level} del altar`}>

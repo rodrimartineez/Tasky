@@ -694,6 +694,15 @@ HOOKS.burnt = (w, e) => {
   });
 };
 
+/** Vueltas que da cada brazo de la espiral del Círculo Infernal mientras se aleja. */
+export const SPIRAL_TURN = 1.1;
+/** Posición de una llama del Círculo Infernal en el instante `t` (0–1) de su vida: el alcance crece frenando y el rumbo gira. */
+export function spiralAt(p: { sx: number; sy: number; angle: number; vx: number; vy: number; total: number }, t: number): [number, number] {
+  const reach = Math.hypot(p.vx, p.vy) * p.total * (t - 0.3 * t * t);
+  const a = p.angle + SPIRAL_TURN * Math.PI * 2 * t;
+  return [p.sx + Math.cos(a) * reach, p.sy + Math.sin(a) * reach];
+}
+
 /** Llamas Rúnicas: llamaradas en abanico hacia donde camina; el Círculo Infernal sale en todas direcciones y prende a lo que alcanza. */
 const misspell: Fire = (w, ws, index, n) => {
   // Círculo Infernal: un anillo de llamas lentas y de corto alcance en todas las direcciones, desfasado en cada disparo.
@@ -1662,58 +1671,53 @@ const TAU = Math.PI * 2;
 const movable = (e: Enemy) => e.def.ai !== 'reaper';
 
 /**
- * Meteoros de Brasa / Lluvia de Cometas: `amount` meteoros (`emberfall`) caen en diagonal desde el cielo sobre los
- * enemigos más cercanos (a `range` px; sin enemigos, junto a la bestia) y tardan `fall` s en llegar. Al impactar estallan
- * en `radius` px, dejan un cráter de lava (`splash` px, `orbitR` s) que quema cada `craterTick` s por `crater` × su daño
- * y lanzan brasas: `embers` ascuas con `emberDamage` × el daño en `emberRadius` × el radio del impacto. La Lluvia de
- * Cometas es más grande y sus ascuas son más y más fuertes. `sx`, `sy` = punto de partida (en el cielo); `tx`, `ty` = impacto.
+ * Pulso Ígneo / Corona Solar: la bestia lanza `amount` anillos de fuego (`firering`), uno tras otro cada `gap` s ("pum,
+ * pum"), y descansa hasta el siguiente disparo. Cada anillo nace en la bestia, crece hasta `orbitR` px en `total` s y
+ * golpea una vez a cada enemigo que cruza su borde (`band` px de grosor). `ty` = espera (s) antes de salir; mientras tanto
+ * la bestia lo lleva consigo. La Corona Solar es más ancha, más fuerte y empuja más.
  */
-export const EMBERFALL = { range: 190, fall: 0.7, stagger: 0.1, dropX: 80, dropY: 190, crater: 0.3, craterTick: 0.5, embers: 4, evoEmbers: 5, emberDamage: 0.5, emberRadius: 0.55, emberReach: 1.6 };
-const emberfall: Fire = (w, ws, index, n) => {
+export const FIRERING = { gap: 0.28, band: 9 };
+const firering: Fire = (w, ws, index, n) => {
   const { player } = w;
-  const skip: number[] = [];
   for (let i = 0; i < n; i++) {
-    const target = nearestEnemy(w, player.x, player.y, EMBERFALL.range, skip);
-    const a = rand(w) * TAU;
-    const d = 40 + rand(w) * 70;
-    const p = spawnProjectile(w, 'emberfall', 'x_magma', index, 0, 0);
-    if (target) skip.push(target.uid);
-    p.tx = target ? target.x : player.x + Math.cos(a) * d;
-    p.ty = target ? target.y : player.y + Math.sin(a) * d;
-    p.sx = p.tx + EMBERFALL.dropX;
-    p.sy = p.ty - EMBERFALL.dropY;
-    p.x = p.sx;
-    p.y = p.sy;
-    p.total = p.life = EMBERFALL.fall + i * EMBERFALL.stagger;
+    const p = spawnProjectile(w, 'firering', 'px', index, player.x, player.y);
     p.damage = ws.stats.damage;
-    p.radius = ws.stats.area * player.stats.area;
-    p.splash = p.radius * 0.85;
-    p.orbitR = ws.stats.duration * player.stats.duration;
+    p.orbitR = ws.stats.area * player.stats.area;
+    p.total = ws.stats.duration * player.stats.duration;
+    p.ty = i * FIRERING.gap;
+    p.life = p.total + p.ty;
     p.knockback = ws.stats.knockback;
+    p.pierce = 9999;
     p.color = tint(ws, 0xff7a24);
   }
 };
 
-function emberfallStep(w: World, p: Projectile, dt: number) {
+function fireringStep(w: World, p: Projectile) {
+  const { player } = w;
+  if (p.life > p.total) {
+    // Esperando su turno: sale desde donde esté la bestia.
+    p.sx = p.x = player.x;
+    p.sy = p.y = player.y;
+    return;
+  }
   const t = 1 - Math.max(0, p.life) / p.total;
-  p.x = p.sx + (p.tx - p.sx) * t;
-  p.y = p.sy + (p.ty - p.sy) * t;
-  p.angle += dt * 9;
-  if (p.life > 0) return;
-  const evo = weaponOf(w, p) === 'beast_fire_evo';
-  const { tx: x, ty: y, radius, damage, weapon, knockback, orbitR, splash } = p;
-  const color = p.color ?? 0xff7a24;
-  deferred.push(() => {
-    blast(w, x, y, radius, damage, weapon, knockback, color, 0.7);
-    pool(w, weapon, 'x_magma', x, y, splash ?? radius, damage * EMBERFALL.crater, orbitR, EMBERFALL.craterTick, 0xff5a1f);
-    const embers = evo ? EMBERFALL.evoEmbers : EMBERFALL.embers;
-    const start = rand(w) * TAU;
-    for (let k = 0; k < embers; k++) {
-      const a = start + (k / embers) * TAU;
-      const reach = radius * EMBERFALL.emberReach;
-      blast(w, x + Math.cos(a) * reach, y + Math.sin(a) * reach * 0.8, radius * EMBERFALL.emberRadius, damage * EMBERFALL.emberDamage, weapon, knockback * 0.5, 0xffb347, 0, true);
-    }
-  });
+  if (p.vx === 0) {
+    p.vx = 1; // ya ha salido
+    emit(w, { type: 'shake', power: 0.8 });
+  }
+  const r = p.orbitR * (1 - (1 - t) * (1 - t));
+  const count = queryNear(p.sx, p.sy, r + FIRERING.band + 24);
+  for (let i = 0; i < count; i++) {
+    const e = near[i];
+    if (p.hit.includes(e.uid)) continue;
+    const dx = e.x - p.sx;
+    const dy = e.y - p.sy;
+    const d = Math.hypot(dx, dy) || 1;
+    if (Math.abs(d - r) > FIRERING.band + e.radius * 0.6) continue;
+    p.hit.push(e.uid);
+    damageEnemy(w, e, p.damage, p.weapon, (dx / d) * p.knockback, (dy / d) * p.knockback);
+    hitFx(w, p, e.x, e.y);
+  }
 }
 
 /**
@@ -2090,7 +2094,7 @@ const FIRE: Record<string, Fire> = {
   chain: chainArc,
   quake,
   vortex: singularity,
-  beast_fire: emberfall,
+  beast_fire: firering,
   beast_water: tide,
   beast_electric: cage,
   beast_stone: quartz,
@@ -2390,8 +2394,13 @@ export function updateProjectiles(w: World, dt: number) {
         // Llamarada: avanza frenando, crece y se apaga.
         const t = 1 - Math.max(0, p.life) / p.total;
         p.radius = p.orbitR * (0.5 + t);
-        p.x += p.vx * dt * (1 - t * 0.6);
-        p.y += p.vy * dt * (1 - t * 0.6);
+        if (weaponOf(w, p) === 'muspell') {
+          // Círculo Infernal: la llama sale en espiral, girando alrededor del punto de disparo.
+          [p.x, p.y] = spiralAt(p, t);
+        } else {
+          p.x += p.vx * dt * (1 - t * 0.6);
+          p.y += p.vy * dt * (1 - t * 0.6);
+        }
         hitLine(w, p);
         break;
       }
@@ -2725,8 +2734,8 @@ export function updateProjectiles(w: World, dt: number) {
         }
         break;
       }
-      case 'emberfall':
-        emberfallStep(w, p, dt);
+      case 'firering':
+        fireringStep(w, p);
         break;
       case 'tide':
         tideStep(w, p, dt);

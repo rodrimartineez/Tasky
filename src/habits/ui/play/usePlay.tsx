@@ -8,6 +8,7 @@ import { EconomyError, ENERGY_MAX, ISLAND_STAGE } from '../../core/economy';
 import { FINAL_BOSS } from '../../core/map';
 import type { RunSnapshot } from '../../core/ports';
 import { loadRunSnapshot, saveRunSnapshot, useEconomy, useHabits } from '../../state/store';
+import type { EggKind } from '../../core/beast';
 import { useBeast } from '../useBeast';
 import { useBeasts, useMap } from '../useMap';
 import styles from '../UpgradesPage.module.css';
@@ -23,6 +24,8 @@ interface Session {
   resume: World | null;
   /** Partida del modo de pruebas: no se registra. */
   test: boolean;
+  /** Elemento del mundo que se juega (la Isla del Infinito, ninguno). */
+  egg: EggKind | null;
 }
 
 const fmt = (n: number) => n.toLocaleString('es-ES');
@@ -82,7 +85,7 @@ export function usePlay() {
         // Las de prueba no se registran: cada una con una semilla distinta.
         seed: started.test ? Math.floor(Math.random() * 1e9) : started.attempt,
       });
-      setSession({ level: started.level, attempt: started.attempt, config: sprite ? { ...config, sprite } : config, resume: null, test: started.test });
+      setSession({ level: started.level, attempt: started.attempt, config: sprite ? { ...config, sprite } : config, resume: null, test: started.test, egg: island ? null : map.worlds[Math.max(0, map.worlds.findIndex((w) => w.stage === started.stage))]?.egg ?? null });
     } catch (e) {
       if (e instanceof EconomyError) toast(e.message, 'error');
       else throw e;
@@ -95,7 +98,7 @@ export function usePlay() {
     if (!open) return begin(stage);
     if (!resumable) return setClosing(true);
     const world = resumable.world as World;
-    setSession({ level: open.level, attempt: open.attempt, config: world.config, resume: world, test: false });
+    setSession({ level: open.level, attempt: open.attempt, config: world.config, resume: world, test: false, egg: open.stage === ISLAND_STAGE ? null : map.worlds.find((w) => w.stage === open.stage)?.egg ?? null });
   };
 
   const finish = (attempt: number, result: RunResult, test: boolean) => {
@@ -126,6 +129,7 @@ export function usePlay() {
             config={session.config}
             resume={session.resume}
             test={session.test}
+            egg={session.egg}
             onFinish={(result) => finish(session.attempt, result, session.test)}
             onExit={() => setSession(null)}
           />

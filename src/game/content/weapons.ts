@@ -582,7 +582,7 @@ const TUNA_EXTRAS: WeaponDef[] = [
  * comportamiento y su dibujo propios (sim/weapons.ts y render/renderer.ts, claves `beast_<elemento>`); la forma adulta
  * trae la versión evolucionada (`beast_<elemento>_evo`), más grande y potente, sin niveles. No se ofrecen al subir de
  * nivel salvo a su bestia. Su daño base ya lleva el ×0,8 de ajuste frente a un arma base buena del mismo nivel.
- * - Fuego: meteoros que caen sobre los enemigos y dejan cráteres. Agua: ola gigante que arrastra.
+ * - Fuego: doble pulso de anillos de fuego que se expanden. Agua: ola gigante que arrastra.
  * - Electricidad: anillo de rayos irregular a su alrededor. Piedra: líneas de cristal que brotan en abanico.
  * - Planta: raíces que atrapan y drenan vida. Viento: cúpula que repele y, al cerrarse, implosiona.
  */
@@ -600,24 +600,24 @@ const BEAST_DEFS: {
 }[] = [
   {
     element: 'fire',
-    name: 'Meteoros de Brasa',
-    description: 'Meteoros en llamas caen del cielo sobre los enemigos más cercanos: estallan, dejan un cráter de lava ardiendo y lanzan brasas.',
-    attack: 'Meteoros que caen y dejan cráteres',
+    name: 'Pulso Ígneo',
+    description: 'La bestia lanza dos anillos de fuego seguidos que se expanden a su alrededor y queman a todo enemigo que cruzan; luego descansa un momento.',
+    attack: 'Doble pulso de anillos de fuego',
     color: 0xff7a24,
-    base: s({ damage: 18, cooldown: 2, amount: 3, area: 28, duration: 2, knockback: 14 }),
+    base: s({ damage: 18, cooldown: 2.4, amount: 2, area: 100, duration: 0.9, knockback: 14 }),
     levels: [
-      L('+20 % de radio de impacto', { area: 6 }),
+      L('+15 % de radio', { area: 15 }),
       L('+5 de daño', { damage: 5 }),
-      L('Los cráteres arden 0,5 s más', { duration: 0.5 }),
-      L('+5 de daño y caen más a menudo', { damage: 5, cooldown: -0.2 }),
-      L('+20 % de radio de impacto', { area: 6 }),
+      L('Los pulsos llegan antes', { cooldown: -0.2 }),
+      L('+5 de daño y +15 % de radio', { damage: 5, area: 15 }),
+      L('Los pulsos llegan antes', { cooldown: -0.2 }),
       L('+5 de daño', { damage: 5 }),
-      L('Un meteoro más y +5 de daño', { amount: 1, damage: 5 }),
+      L('Un anillo más y +5 de daño', { amount: 1, damage: 5 }),
     ],
     evolved: {
-      name: 'Lluvia de Cometas',
-      description: 'Cometas enormes de cola dorada y azul: cada impacto es más grande, deja un cráter que arde más y lanza una corona de brasas.',
-      base: s({ damage: 36, cooldown: 1.9, amount: 5, area: 40, duration: 3, knockback: 20 }),
+      name: 'Corona Solar',
+      description: 'Un triple pulso de anillos mucho más anchos, dorados y furiosos que empujan a los enemigos lejos de la bestia.',
+      base: s({ damage: 36, cooldown: 2.3, amount: 3, area: 150, duration: 1, knockback: 24 }),
     },
   },
   {

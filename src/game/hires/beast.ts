@@ -33,6 +33,14 @@ function sparkle(pc: PixelCanvas, x: number, y: number, s: number, hex = '#fffff
 function motes(pc: PixelCanvas, pts: readonly Pt[], hex: string, s = 2) {
   for (const [x, y] of pts) pc.dot(x, y, hex, s, s);
 }
+/** Lengua de llama con la base en (x, y) y la punta ladeada `lean`. */
+const flame = (x: number, y: number, h: number, w: number, lean: number): Path => (c) => {
+  c.moveTo(x - w, y);
+  c.bezierCurveTo(x - w * 1.3, y - h * 0.5, x + lean * 0.3, y - h * 0.55, x + lean, y - h);
+  c.bezierCurveTo(x + w * 0.5, y - h * 0.55, x + w * 1.3, y - h * 0.45, x + w, y);
+  c.quadraticCurveTo(x, y + w * 0.8, x - w, y);
+  c.closePath();
+};
 /** Hoja desde (x, y) hacia el ángulo `ang`. */
 const leaf = (x: number, y: number, ang: number, len: number, w: number): Path => (c) => {
   const [dx, dy] = [Math.cos(ang), Math.sin(ang)];
@@ -58,17 +66,18 @@ const spiral = (a0: number, turns: number, r0: number, r1: number): Path => (c) 
 };
 
 export const HI_BEAST: HiSet = {
-  // Fuego: meteoro en llamas que cae en diagonal con una cola de fuego, corteza de lava y brasas.
+  // Fuego: llamarada de tres lenguas con corazón blanco y brasas.
   w_beast_fire: {
     draw(pc) {
-      motes(pc, [[14, 40], [70, 70], [84, 40], [60, 8], [20, 14]], '#ff8a2a');
-      motes(pc, [[78, 18], [48, 28], [88, 58]], '#ffe070', 3);
-      blob(pc, poly([[26, 62], [62, 6], [90, 2], [70, 38], [44, 80]]), FLAME, 56, 36, 44, { noInnerLine: true });
-      blob(pc, poly([[32, 64], [62, 22], [80, 18], [60, 50], [42, 76]]), ['#e0481a', '#ff9a2a', '#ffd05a'], 58, 42, 34, { noInnerLine: true });
-      blob(pc, (c) => c.arc(32, 66, 24, 0, TAU), FLAME, 24, 56, 28);
-      blob(pc, (c) => c.arc(32, 66, 15, 0, TAU), CORE, 28, 60, 18, { noInnerLine: true });
-      pc.dot(26, 58, '#ffffff', 5, 5);
-      sparkle(pc, 80, 30, 3, '#fff0a0');
+      motes(pc, [[18, 40], [76, 30], [12, 62], [82, 58], [26, 14], [64, 10]], '#ff8a2a');
+      motes(pc, [[22, 26], [72, 46], [34, 8], [58, 22]], '#ffe070', 3);
+      blob(pc, flame(26, 82, 46, 15, -9), FLAME, 24, 66, 28, { noInnerLine: true });
+      blob(pc, flame(70, 82, 52, 16, 10), FLAME, 68, 64, 30, { noInnerLine: true });
+      blob(pc, flame(48, 88, 80, 27, 5), FLAME, 46, 62, 48, { noInnerLine: true });
+      blob(pc, flame(48, 84, 56, 17, 3), ['#e0481a', '#ff9a2a', '#ffd05a'], 46, 64, 32, { noInnerLine: true });
+      blob(pc, flame(48, 82, 32, 10, 2), CORE, 47, 70, 18, { noInnerLine: true });
+      pc.dot(44, 56, '#ffffff', 3, 8);
+      sparkle(pc, 78, 20, 3, '#fff0a0');
     },
   },
   // Agua: gota enorme con reflejos y una ola rizada en la base.

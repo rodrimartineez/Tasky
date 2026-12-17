@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { auraStyleOf, FORMS, type EggColor, type FormId, type FormState } from '../../game/beast/forms';
 import { PixelCanvas } from '../../game/beast/pixel';
+import { drawBackdrop } from './beastBackdrop';
 
 /** Nombre de cada etapa según la bestia: [joven, forma final]. */
 const GROWN_NAMES: Record<EggColor, [string, string]> = {
@@ -93,15 +94,6 @@ function boundsOf(form: FormId, s: FormState) {
   return b;
 }
 
-/** Fondo de cada elemento: degradado (centro, medio, borde), color de sus partículas y cómo se mueven. */
-const BACKDROPS: Record<EggColor, { stops: [string, string, string]; mote: string; kind: 'rise' | 'bubble' | 'spark' | 'dust' | 'firefly' | 'gust' }> = {
-  fire: { stops: ['#3a1c10', '#170c07', '#060403'], mote: '255,150,80', kind: 'rise' },
-  water: { stops: ['#0f3550', '#071a2c', '#020812'], mote: '170,225,255', kind: 'bubble' },
-  electric: { stops: ['#2a2350', '#110d28', '#05040e'], mote: '255,230,120', kind: 'spark' },
-  stone: { stops: ['#33291f', '#16120e', '#070605'], mote: '220,190,255', kind: 'dust' },
-  plant: { stops: ['#1c3a1a', '#0b1a0b', '#030703'], mote: '200,255,120', kind: 'firefly' },
-  wind: { stops: ['#2d3c55', '#141c2a', '#06080e'], mote: '235,245,255', kind: 'gust' },
-};
 /** Lo que dura el cambio de una bestia a otra (s). */
 const SWAP = 0.8;
 
@@ -135,8 +127,10 @@ export function BeastScene({
     const pcs = new Map<number, PixelCanvas>();
     const tint = document.createElement('canvas');
     const tctx = tint.getContext('2d')!;
-    const motes = Array.from({ length: 40 }, (_, i) => ({ x: ((i * 97) % 100) / 100, y: ((i * 53) % 100) / 100, s: 0.0004 + ((i * 7) % 10) / 12000 }));
     let raf = 0;
+    let vt = 0;
+    let lastT = 0;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const fitSize = () => {
       const r = canvas.getBoundingClientRect();
@@ -151,80 +145,6 @@ export function BeastScene({
     ro.observe(canvas);
     fitSize();
 
-    /** Fondo del elemento `egg` con opacidad `alpha`. */
-    const backdrop = (egg: EggColor, W: number, H: number, t: number, ground: number, alpha: number, speed: number) => {
-      const b = BACKDROPS[egg];
-      ctx.globalAlpha = alpha;
-      const bg = ctx.createRadialGradient(W / 2, H * ground, 20, W / 2, H * ground, Math.max(W, H) * 0.8);
-      bg.addColorStop(0, b.stops[0]);
-      bg.addColorStop(0.55, b.stops[1]);
-      bg.addColorStop(1, b.stops[2]);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-      if (b.kind === 'bubble') {
-        // Rayos de luz que bajan desde la superficie.
-        for (let i = 0; i < 4; i++) {
-          const x = W * (0.15 + i * 0.24 + 0.04 * Math.sin(t * 0.3 + i));
-          const g = ctx.createLinearGradient(0, 0, 0, H * 0.8);
-          g.addColorStop(0, 'rgba(150,220,255,0.10)');
-          g.addColorStop(1, 'rgba(150,220,255,0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.moveTo(x - 20, 0);
-          ctx.lineTo(x + 20, 0);
-          ctx.lineTo(x + 90, H * 0.8);
-          ctx.lineTo(x + 10, H * 0.8);
-          ctx.fill();
-        }
-      }
-      if (b.kind === 'spark' && t % 6 < 0.18) {
-        // Relámpago lejano.
-        ctx.fillStyle = `rgba(200,190,255,${0.12 * (1 - (t % 6) / 0.18)})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-      for (const [i, m] of motes.entries()) {
-        const tw = 0.5 + 0.5 * Math.sin(t * 2 + m.x * 50);
-        let [x, y] = [m.x * W, m.y * H];
-        let a = 0.25 + 0.25 * tw;
-        let [w, h] = [2, 2];
-        switch (b.kind) {
-          case 'rise':
-            y = ((m.y - t * m.s * 60 * speed) % 1 + 1) % 1 * H;
-            break;
-          case 'bubble':
-            y = ((m.y - t * m.s * 90 * speed) % 1 + 1) % 1 * H;
-            x += Math.sin(t * 2 + i) * 4;
-            ctx.strokeStyle = `rgba(${b.mote},${0.3 + 0.2 * tw})`;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(Math.round(x), Math.round(y), 3 + (i % 3), 3 + (i % 3));
-            continue;
-          case 'spark':
-            a = Math.sin(t * 7 + i * 3) > 0.85 ? 0.9 : 0.08;
-            w = h = i % 4 ? 2 : 3;
-            break;
-          case 'dust':
-            x = ((m.x + t * m.s * 20 * speed) % 1) * W;
-            y += Math.sin(t * 0.5 + i) * 6;
-            if (i % 5 === 0) a = tw > 0.9 ? 0.9 : 0.15;
-            break;
-          case 'firefly':
-            x += Math.sin(t * 0.7 + i * 1.3) * 18;
-            y += Math.cos(t * 0.5 + i) * 12;
-            a = 0.15 + 0.6 * tw * tw;
-            w = h = 3;
-            break;
-          case 'gust':
-            x = ((m.x + t * m.s * 160 * speed) % 1) * W;
-            w = 10 + (i % 4) * 8;
-            h = 1;
-            a = 0.15 + 0.15 * tw;
-            break;
-        }
-        ctx.fillStyle = `rgba(${b.mote},${a})`;
-        ctx.fillRect(Math.round(x), Math.round(y), w, h);
-      }
-      ctx.globalAlpha = 1;
-    };
     /** Bestia que se muestra y, mientras dura el cambio, la anterior y cuándo empezó. */
     let swap: { egg: EggColor; from: EggColor | null; at: number } | null = null;
 
@@ -241,8 +161,11 @@ export function BeastScene({
       const W = canvas.width;
       const H = canvas.height;
       const { form, egg, res, progress, aura, fit, ground, evolution, crop, bare } = state.current;
+      // Reloj propio del fondo: más vivo al evolucionar y muy calmado con movimiento reducido.
       const e = evolution ? t - evolution.start : Infinity;
       const evolving = e >= 0 && e < EVOLVE_SECONDS;
+      vt += Math.min(0.1, Math.max(0, t - lastT)) * (calm ? 0.12 : evolving ? 2.5 : 1);
+      lastT = t;
 
       // Cambio de bestia: el fondo se funde con el del nuevo elemento y la bestia se encoge y aparece la nueva.
       if (!swap || swap.egg !== egg) swap = { egg, from: swap ? swap.egg : null, at: swap ? t : -Infinity };
@@ -250,8 +173,8 @@ export function BeastScene({
       const from = u < 1 ? swap.from : null;
       if (bare) ctx.clearRect(0, 0, W, H);
       else {
-        if (from) backdrop(from, W, H, t, ground, 1, evolving ? 6 : 1);
-        backdrop(egg, W, H, t, ground, from ? ease(u) : 1, evolving ? 6 : 1);
+        if (from) drawBackdrop(ctx, from, W, H, vt, ground, 1);
+        drawBackdrop(ctx, egg, W, H, vt, ground, from ? ease(u) : 1);
       }
 
       // En cuadros pequeños baja la resolución hasta que la bestia cabe entera (nunca se recorta).

@@ -111,7 +111,9 @@ export function spawnCycleBoss(w: World, ref = w.config.cycleBoss) {
   const at = ringPoint(w);
   const e = spawnEnemy(w, def, at.x, at.y);
   const round = ref.round;
-  e.hp *= 1 + 0.25 * round;
+  // Varios jefes (Isla del Infinito) se reparten la vida: entre todos tienen 2·n/(n+1) veces la de uno (×1,7 con seis).
+  const count = 1 + (w.config.bossQueue?.length ?? 0);
+  e.hp *= ((1 + 0.25 * round) * 2) / (1 + count);
   e.maxHp = e.hp;
   e.damage *= 1 + 0.1 * round;
   e.t1 = 2;

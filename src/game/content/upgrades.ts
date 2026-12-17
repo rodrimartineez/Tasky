@@ -23,8 +23,9 @@ export interface UpgradeDef {
 
 export const MAX_UPGRADE_LEVEL = 999;
 /**
- * Escala de precios (1 de ADN por hábito cumplido y 2 por nivel superado: unos 8–10 al día con 6 hábitos): el primer
- * nivel de cada mejora cuesta 9–15 (uno o dos días), el 5 de una mejora normal ~130 (dos semanas) y el 10 ~380.
+ * Escala de precios (equilibrio del 2026-12-17: unos 12 de ADN al día con 4 hábitos, 1–2 partidas, cofres y niveles):
+ * el primer nivel de cada mejora cuesta 12–15 (un día), el 5 de una mejora de combate ~110 (una semana larga) y el 10
+ * ~270. Con un reparto normal se llega al final del sexto mundo (unos 4 meses) con las de combate en el nivel 6–7.
  */
 export const PRICE = 3;
 /** Coste polinómico: PRICE · base · nivel^exp. Con exp ≈ 1,5 crece sin dispararse. */
@@ -44,17 +45,17 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
     id: 'maxHp',
     name: 'Vigor',
     icon: 'p_heart',
-    effect: (n) => `+${pct(0.05 * n)} de vida máxima`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.maxHp *= 1 + 0.05 * n),
+    effect: (n) => `+${pct(0.08 * n)} de vida máxima`,
+    cost: poly(4, 1.35),
+    apply: (s, n) => void (s.maxHp *= 1 + 0.08 * n),
   },
   {
     id: 'might',
     name: 'Garras',
     icon: 'p_whetstone',
-    effect: (n) => `+${pct(0.05 * n)} de daño`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.might *= 1 + 0.05 * n),
+    effect: (n) => `+${pct(0.08 * n)} de daño`,
+    cost: poly(4, 1.35),
+    apply: (s, n) => void (s.might *= 1 + 0.08 * n),
   },
   {
     id: 'moveSpeed',
@@ -69,9 +70,9 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
     id: 'armor',
     name: 'Piel dura',
     icon: 'u_armor',
-    effect: (n) => `−${fixed(0.5 * n)} de daño recibido por golpe`,
-    cost: poly(5, 1.55),
-    apply: (s, n) => void (s.armor += 0.5 * n),
+    effect: (n) => `−${fixed(0.6 * n)} de daño recibido por golpe`,
+    cost: poly(5, 1.4),
+    apply: (s, n) => void (s.armor += 0.6 * n),
   },
   {
     id: 'pickup',
@@ -85,9 +86,9 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
     id: 'beastMight',
     name: 'Ferocidad',
     icon: 'u_crit',
-    effect: (n) => `+${pct(0.08 * n)} de daño del ataque de la bestia`,
-    cost: poly(4, 1.5),
-    apply: (s, n) => void (s.beastMight = (s.beastMight ?? 1) * (1 + 0.08 * n)),
+    effect: (n) => `+${pct(0.12 * n)} de daño del ataque de la bestia`,
+    cost: poly(4, 1.35),
+    apply: (s, n) => void (s.beastMight = (s.beastMight ?? 1) * (1 + 0.12 * n)),
   },
   {
     id: 'fury',

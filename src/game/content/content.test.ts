@@ -7,7 +7,8 @@ import { SPRITES } from '../sprites/data';
 import { CYCLE_BOSS_BY_ID, cycleBossFor } from './bosses';
 import { ENEMY_BY_ID } from './enemies';
 import { PASSIVES } from './passives';
-import { buildRunConfig } from './run';
+import { islandLevel } from './island';
+import { BEAST_HARDNESS, BOSS_HARDNESS, buildRunConfig } from './run';
 import { WORLD_ENEMIES, WORLD_STAGES } from './worlds';
 import { runHp } from '../sim/difficulty';
 import { BEAST_ATTACKS, BEAST_EVOLUTIONS, WEAPON_BY_ID, WEAPONS } from './weapons';
@@ -47,7 +48,8 @@ describe('contenido', () => {
       expect(Math.max(...small.map((e) => e.hp))).toBeLessThan(Math.min(...elites.map((e) => e.hp)));
       expect(Math.max(...elites.map((e) => e.hp))).toBeLessThan(level.hp);
       expect(level.hp).toBeLessThan(milestone.hp);
-      expect(milestone.hp).toBeLessThan(top.hp);
+      // El jefe del mundo sale en su vuelta 1 (+25 % de vida).
+      expect(milestone.hp).toBeLessThan(top.hp * 1.25);
       // Jefe de hito en el 7, 14, 28…; el del mundo solo en el 21.
       expect(cycleBossFor(7, stage)?.id).toBe(milestone.id);
       expect(cycleBossFor(21, stage)).toEqual({ id: top.id, round: 1 });
@@ -66,10 +68,29 @@ describe('contenido', () => {
     for (const e of splits) expect(ENEMY_BY_ID.get(e.splitsInto!)!.hp, e.id).toBeLessThan(e.hp);
   });
 
-  it('cada mundo, en el orden en que se abre, es más duro: el segundo el doble y el sexto seis veces', () => {
-    const hp = (world: number) => runHp(buildRunConfig(5, 'w_fire', {}, { world }));
-    expect(hp(1) / hp(0)).toBeCloseTo(2);
-    expect(hp(5) / hp(0)).toBeCloseTo(6);
+  it('la dureza sube con el avance total, sin saltos entre mundos, y sigue subiendo en la Isla del Infinito', () => {
+    const hp = (level: number, world: number) => runHp(buildRunConfig(level, 'w_fire', {}, { world }));
+    const isle = (level: number) => runHp(buildRunConfig(1, 'w_fire', {}, { island: level, beast: 'fire' })) / (islandLevel(level).stage.hardness ?? 1);
+    expect(hp(2, 0)).toBeGreaterThan(hp(1, 0));
+    // El nivel 1 del segundo mundo sigue al 21 del primero, casi igual (el 21 es de jefe: se compara con el 20).
+    expect(hp(1, 1) / hp(20, 0)).toBeGreaterThan(1);
+    expect(hp(1, 1) / hp(20, 0)).toBeLessThan(1.05);
+    // Del primer nivel al final del sexto mundo, ×3 aprox.; la isla sigue la curva.
+    expect(hp(20, 5) / hp(1, 0)).toBeGreaterThan(2.5);
+    expect(hp(20, 5) / hp(1, 0)).toBeLessThan(3.5);
+    expect(isle(1)).toBeGreaterThan(hp(20, 5));
+    expect(isle(999)).toBeGreaterThan(isle(500));
+    // Los niveles con jefe se suavizan.
+    expect(buildRunConfig(7, 'w_fire', {}).difficultyScale).toBe(BOSS_HARDNESS);
+  });
+
+  it('cada mundo y cada bestia ajustan la dureza (iguala lo que cuestan)', () => {
+    expect(runHp(buildRunConfig(5, 'w_stone', {}, { beast: 'fire' })) / runHp(buildRunConfig(5, 'w_fire', {}, { beast: 'fire' }))).toBeCloseTo(
+      WORLD_STAGES.stone.hardness!,
+    );
+    expect(runHp(buildRunConfig(5, 'w_fire', {}, { beast: 'stone' })) / runHp(buildRunConfig(5, 'w_fire', {}, { beast: 'fire' }))).toBeCloseTo(
+      BEAST_HARDNESS.stone,
+    );
   });
 
   it('hay 6 escenarios con enemigos, jefes y decoración que existen', () => {

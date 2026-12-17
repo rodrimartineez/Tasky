@@ -70,9 +70,14 @@ interface WorldFoes {
   world: EnemyDef;
 }
 
-/** Vida de los jefes grandes: el de hito como los jefes de ciclo de antes; el del mundo, casi la mitad más. */
-const MILESTONE_HP = 330_000;
-const WORLD_HP = 480_000;
+/**
+ * Vida de los jefes grandes (equilibrio del 2026-12-17): con la bestia y 4 armas, el bot no tumbaba a tiempo los
+ * 330.000 y 480.000 de antes ni con una cuarta parte de la dureza de un nivel normal. Ahora un nivel de hito es algo
+ * más duro que uno normal. El jefe del mundo sale en su vuelta 1 (+25 % de vida, +10 % de daño y ataques avanzados): con
+ * menos vida de base ya es el más duro de su mundo.
+ */
+const MILESTONE_HP = 22_000;
+const WORLD_HP = 18_000;
 
 const FOES: Record<WorldElement, WorldFoes> = {
   fire: {
@@ -190,7 +195,14 @@ function elites(a: string, b: string): StageEvent[] {
   return out;
 }
 
-function world(id: string, name: string, props: string[], f: WorldFoes): StageDef {
+/**
+ * Dureza de cada mundo (equilibrio del 2026-12-17). Sus enemigos no cuestan lo mismo: los guijarros que ruedan, los topos
+ * que salen bajo los pies o los brotes emboscados matan mucho antes que las chispas de ceniza. Medido con el bot (la
+ * frontera de cada mundo frente a la del fuego), se compensa el 70 % de la diferencia: el mundo sigue notándose.
+ */
+const HARDNESS: Record<WorldElement, number> = { fire: 1, water: 0.81, electric: 0.49, stone: 0.37, plant: 0.42, wind: 0.77 };
+
+function world(id: string, name: string, props: string[], f: WorldFoes, hardness: number): StageDef {
   const [n1, n2, n3] = f.normals.map((n) => n[0]);
   const [e1, e2] = f.elites.map((e) => e[0]);
   return {
@@ -210,6 +222,7 @@ function world(id: string, name: string, props: string[], f: WorldFoes): StageDe
     boss: f.level.id,
     cycleBoss: f.milestone.id,
     worldBoss: f.world.id,
+    hardness,
     events: [
       ring(2.5, n1, 16),
       ring(5, n2, 30),
@@ -224,10 +237,10 @@ function world(id: string, name: string, props: string[], f: WorldFoes): StageDe
 }
 
 export const WORLD_STAGES: Record<WorldElement, StageDef> = {
-  fire: world('w_fire', 'Tierras de Ceniza', ['wd_fire_cone', 'wd_fire_vent', 'wd_fire_tree', 'wd_fire_obsidian', 'wd_fire_pool'], FOES.fire),
-  water: world('w_water', 'Lagos Cantores', ['wd_water_lily', 'wd_water_reeds', 'wd_water_stone', 'wd_water_coral', 'wd_water_falls'], FOES.water),
-  electric: world('w_electric', 'Cumbres de Tormenta', ['wd_elec_tesla', 'wd_elec_crystal', 'wd_elec_pylon', 'wd_elec_rod', 'wd_elec_plate'], FOES.electric),
-  stone: world('w_stone', 'Picos de Cuarzo', ['wd_stone_boulder', 'wd_stone_quartz', 'wd_stone_amethyst', 'wd_stone_pillar', 'wd_stone_vein'], FOES.stone),
-  plant: world('w_plant', 'Bosque Raíz', ['wd_plant_tree', 'wd_plant_bush', 'wd_plant_mushroom', 'wd_plant_fern', 'wd_plant_roots'], FOES.plant),
-  wind: world('w_wind', 'Islas del Viento', ['wd_wind_bush', 'wd_wind_rock', 'wd_wind_pinwheel', 'wd_wind_windmill', 'wd_wind_cloud'], FOES.wind),
+  fire: world('w_fire', 'Tierras de Ceniza', ['wd_fire_cone', 'wd_fire_vent', 'wd_fire_tree', 'wd_fire_obsidian', 'wd_fire_pool'], FOES.fire, HARDNESS.fire),
+  water: world('w_water', 'Lagos Cantores', ['wd_water_lily', 'wd_water_reeds', 'wd_water_stone', 'wd_water_coral', 'wd_water_falls'], FOES.water, HARDNESS.water),
+  electric: world('w_electric', 'Cumbres de Tormenta', ['wd_elec_tesla', 'wd_elec_crystal', 'wd_elec_pylon', 'wd_elec_rod', 'wd_elec_plate'], FOES.electric, HARDNESS.electric),
+  stone: world('w_stone', 'Picos de Cuarzo', ['wd_stone_boulder', 'wd_stone_quartz', 'wd_stone_amethyst', 'wd_stone_pillar', 'wd_stone_vein'], FOES.stone, HARDNESS.stone),
+  plant: world('w_plant', 'Bosque Raíz', ['wd_plant_tree', 'wd_plant_bush', 'wd_plant_mushroom', 'wd_plant_fern', 'wd_plant_roots'], FOES.plant, HARDNESS.plant),
+  wind: world('w_wind', 'Islas del Viento', ['wd_wind_bush', 'wd_wind_rock', 'wd_wind_pinwheel', 'wd_wind_windmill', 'wd_wind_cloud'], FOES.wind, HARDNESS.wind),
 };

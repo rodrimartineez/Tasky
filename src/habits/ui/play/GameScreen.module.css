@@ -24,6 +24,21 @@
   animation: enter 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Con transición de elemento (LevelReveal) no hay iris: solo el leve acercamiento. */
+.themed {
+  clip-path: none;
+}
+
+.enteredThemed {
+  animation: enterThemed 1s ease-out both;
+}
+
+@keyframes enterThemed {
+  from {
+    transform: scale(1.08);
+  }
+}
+
 @keyframes hudIn {
   from {
     opacity: 0;
@@ -35,6 +50,7 @@
     clip-path: none;
   }
   .entered,
+  .enteredThemed,
   .hud {
     animation: none;
   }

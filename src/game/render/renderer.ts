@@ -3,7 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { Application, CanvasSource, Container, Rectangle, Sprite, Texture, TilingSprite, type ApplicationOptions } from 'pixi.js';
 import { behaviourOf, hitFxOf, WEAPON_BY_ID } from '../content/weapons';
 import { OVER_TIER_COLORS, overLevels, overTier } from '../sim/upgrades';
-import { COLUMN_HALF, DICE, MIRROR, WRAITH, emberRadius } from '../sim/weapons';
+import { COLUMN_HALF, DICE, MIRROR, WRAITH, emberRadius, spiralAt } from '../sim/weapons';
 import { VOLLEY } from '../sim/world';
 import { FURY_ACTIVE, modifierOf } from '../sim/core';
 import { ECLIPSE, ELITE_TRAITS, METEORS, SHRINES } from '../content/variety';
@@ -38,7 +38,6 @@ import { drawGroundPool, POOL_LOOP, type PoolKind } from '../fx/groundPool';
 import { drawLashSlash } from '../fx/lashSlash';
 import { drawLightningStrike } from '../fx/lightningStrike';
 import { drawSeismicWave } from '../fx/seismicWave';
-import { drawEmberMeteor } from '../fx/emberMeteor';
 import { drawTide } from '../fx/tideWave';
 import { drawCage } from '../fx/teslaCage';
 import { drawQuartzSpike } from '../fx/quartzSpike';
@@ -283,7 +282,6 @@ export class Renderer {
   /** Lienzos donde se pintan los efectos de pixelfx: uno por efecto (cada uno reutiliza sus lienzos de un fotograma al siguiente). */
   private pixelfx = { wave: new PixelfxCanvas(), lash: new PixelfxCanvas(), bolt: new PixelfxCanvas(), hole: new PixelfxCanvas(), arc: new PixelfxCanvas(), pool: new PixelfxCanvas(), fire: new PixelfxCanvas(), flame: new PixelfxCanvas(), flameRing: new PixelfxCanvas(), beam: new PixelfxCanvas(), proj: new PixelfxCanvas(), surge: new PixelfxCanvas(), threat: new PixelfxCanvas(), shield: new PixelfxCanvas(), sweep: new PixelfxCanvas(), laser: new PixelfxCanvas(), dice: new PixelfxCanvas(), gust: new PixelfxCanvas(), crystal: new PixelfxCanvas(), aegis: new PixelfxCanvas(), pillar: new PixelfxCanvas(), aim: new PixelfxCanvas(), tide: new PixelfxCanvas(), cage: new PixelfxCanvas(), quartz: new PixelfxCanvas(), roots: new PixelfxCanvas(), typhoon: new PixelfxCanvas(), twister: new PixelfxCanvas() };
   /** Anillos de fuego ya dibujados en este fotograma (un anillo = varias llamas que salen a la vez del mismo punto). */
-  private ringsDrawn = new Set<string>();
   private effects: Pool;
   /** Ataques enemigos (proyectiles, avisos de jefe, arcos tensos): encima de los efectos del jugador para que se lean. */
   /** Jefes (de escenario y de nivel): encima de armas y efectos para que se vean siempre; sus ataques, aún más arriba. */
@@ -1492,7 +1490,6 @@ export class Renderer {
     this.heroAt = { x: p.x, y: p.y };
     this.shots.begin();
     this.floor.begin();
-    this.ringsDrawn.clear();
     for (const canvas of Object.values(this.pixelfx)) canvas.begin();
     for (const shot of w.projectiles) {
       // Los haces y la galaxia empiezan fuera de la pantalla o la cubren entera.
@@ -2067,8 +2064,8 @@ export class Renderer {
       case 'dial':
         this.drawTimeDial(pool, shot);
         return;
-      case 'emberfall':
-        this.drawEmberfall(pool, shot);
+      case 'firering':
+        this.drawFireRing(pool, shot);
         return;
       case 'tide':
         this.drawGreatWave(pool, shot);
@@ -2597,19 +2594,29 @@ export class Renderer {
     }
   }
 
-  /** Meteoros de Brasa / Lluvia de Cometas: diana de fuego en el suelo y bola de fuego que cae en diagonal con su cola. */
-  private drawEmberfall(pool: Pool, shot: Projectile) {
-    const comet = this.weaponIds[shot.weapon] === 'beast_fire_evo';
+  /** Pulso Ígneo / Corona Solar: corona de fuego que se expande desde la bestia (la solar, dorada y con un segundo anillo rojo por dentro). */
+  private drawFireRing(pool: Pool, shot: Projectile) {
+    if (shot.life > shot.total) return;
+    const sun = this.weaponIds[shot.weapon] === 'beast_fire_evo';
     const t = 1 - Math.max(0, shot.life) / shot.total;
-    this.drawTelegraph(this.floor, shot.tx, shot.ty, shot.radius, 0xff6a2a, t);
-    const frame = Math.floor(this.clock * 12) % 6;
-    const size = comet ? 10 : 7;
-    const painted = this.pixelfx.proj.bake(`ember:${comet}:${frame}`, 110, 120, 45, 105, (p) => drawEmberMeteor(p, frame / 6, { size, comet, seed: 3 }));
-    const rock = pool.next(painted.texture);
-    rock.anchor.set(painted.anchorX, painted.anchorY);
-    rock.position.set(shot.x, shot.y);
-    rock.scale.set(0.5 + 0.5 * t);
-    if (Math.random() < 0.5) this.spark(shot.x + (Math.random() - 0.5) * 8, shot.y + 4, 14, 24, 0.4, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
+    const r = shot.orbitR * (1 - (1 - t) * (1 - t));
+    const frame = Math.min(INFERNAL_FRAMES - 1, Math.floor(t * INFERNAL_FRAMES));
+    const layers = sun ? [{ k: 1, color: 0xffc23a }, { k: 0.8, color: 0xff4a1a }] : [{ k: 1, color: 0xff6a2a }];
+    for (const { k, color } of layers) {
+      const radius = Math.max(16, Math.round((r * k) / 8) * 8);
+      const half = radius + 30;
+      const painted = this.pixelfx.flameRing.bake(`${color}:${radius}:${frame}`, half * 2, half * 2, half, half, (p) =>
+        drawFlameRing(p, (frame + 0.5) / INFERNAL_FRAMES, { radius, thickness: sun ? 12 : 10, color, seed: 7, time: ((frame + 0.5) / INFERNAL_FRAMES) * 2 }),
+      );
+      const ring = pool.next(painted.texture);
+      ring.anchor.set(painted.anchorX, painted.anchorY);
+      ring.position.set(shot.sx, shot.sy);
+      ring.scale.set((r * k) / radius);
+    }
+    if (Math.random() < 0.5) {
+      const a = Math.random() * Math.PI * 2;
+      this.spark(shot.sx + Math.cos(a) * r, shot.sy + Math.sin(a) * r, Math.cos(a) * 18, Math.sin(a) * 18 - 14, 0.4, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
+    }
   }
 
   /** Gran Ola / Maremoto: pared de agua con espuma en la cresta que cruza hacia delante. */
@@ -2806,25 +2813,16 @@ export class Renderer {
   }
 
   /** Llamas Rúnicas: llamarada grande en capas (resplandor, lengua roja, cuerpo naranja, núcleo blanco) con brasas. */
-  /** Círculo Infernal: cada llama es una llama de pixelfx y, una vez por anillo, se dibuja la corona de fuego que las une. */
+  /** Círculo Infernal: llamarada en espiral; cada llama arrastra una estela de llamas más pequeñas que dibuja su brazo. */
   private drawInfernalRing(shot: Projectile, t: number) {
-    const key = `${shot.sx},${shot.sy}`;
-    if (!this.ringsDrawn.has(key)) {
-      this.ringsDrawn.add(key);
-      const r = Math.hypot(shot.x - shot.sx, shot.y - shot.sy);
-      // La corona se precalcula por radio y fotograma del anillo (son pocos y se repiten en cada tanda).
-      const radius = Math.max(16, Math.round(r / 8) * 8);
-      const half = radius + 30;
-      const frame = Math.min(INFERNAL_FRAMES - 1, Math.floor(clampUnit(t) * INFERNAL_FRAMES));
-      const painted = this.pixelfx.flameRing.bake(`${radius}:${frame}`, half * 2, half * 2, half, half, (p) =>
-        drawFlameRing(p, (frame + 0.5) / INFERNAL_FRAMES, { radius, thickness: 10, color: 0xff6a2a, seed: 7, time: ((frame + 0.5) / INFERNAL_FRAMES) * 2 }),
-      );
-      const crown = this.shots.next(painted.texture);
-      crown.anchor.set(painted.anchorX, painted.anchorY);
-      crown.position.set(shot.sx, shot.sy);
-      crown.scale.set(r / radius);
+    const trail = 5;
+    for (let k = trail; k >= 0; k--) {
+      const u = t - k * 0.045;
+      if (u < 0) continue;
+      const [x, y] = spiralAt(shot, u);
+      const fade = (1 - t * t) * (1 - k / (trail + 1));
+      this.drawBakedFlame({ ...shot, x, y }, Math.max(14, shot.radius * (3 - k * 0.35)), k === 0 ? 0xff4a1a : 0xff7a2a, fade);
     }
-    this.drawBakedFlame(shot, Math.max(20, shot.radius * 3), 0xff4a1a, 1 - t * t);
   }
 
   /** Llama de pixelfx en bucle: pocos fotogramas precalculados por tamaño y color, reutilizados por todas las llamas. */

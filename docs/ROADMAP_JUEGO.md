@@ -184,10 +184,35 @@ Reglas actuales de aparición, que se respetarán (comprobadas en el código, si
   (00:00, o al abrir la app después). Todo se recalcula desde el historial, así que un día nunca cuenta dos veces.
 - **Reto:** cada hábito diario o semanal es una unidad; un semanal aporta como mucho una al día.
 - **Escudos:** también en los semanales (3 semanas completas seguidas → 1 escudo, máx. 1).
-- **ADN:** 1 por hábito diario cumplido y 1 por día en que se registra alguna porción de un semanal. Cofres: el 30 %
-  da de 1 a 5 al azar, sin relación con el enemigo (tope 15 por partida). Niveles: 2; el 7 y el 14, 7; el 21, 17.
+- **ADN:** 1 por hábito diario cumplido y 1 por día en que se registra alguna porción de un semanal. Cofres: el 15 %
+  (antes 30 %; ver «Balance») da de 1 a 5 al azar, sin relación con el enemigo (tope 15 por partida). Niveles: 2; el 7 y el 14, 7; el 21, 17.
 - **Mundos:** terminan en el 21 (se quitan el contador del 22, las medallas y la esencia). Los pasos van solo al
   mundo activo; al completar el mundo activo y abrirse otro, los pasos pasan solos al nuevo.
 - **Isla del Infinito** (src/game/content/island.ts): se abre al vencer al jefe del sexto mundo. Altar de 999 niveles
-  sin pasos, cada uno en un mundo al azar; dureza ×6 y +5 % cada 7 niveles; cada 7 niveles, jefes (de 1 a 6, como
-  mucho 3 a la vez). ADN por nivel: de 2 a 5 al azar, +5 cada 7.
+  sin pasos, cada uno en un mundo al azar; dureza según la curva de los mundos (ver «Balance»); cada 7 niveles, jefes
+  (de 1 a 6, como mucho 3 a la vez). ADN por nivel: de 2 a 5 al azar, +5 cada 7.
+
+## Balance del 2026-12-17
+
+Medido con el bot (frontera = dureza a la que gana la mitad de las veces) y con un modelo en papel del jugador típico:
+4 ADN/día de hábitos, 1–2 partidas al día (energía: 1 por hábito, máx. 3), ~6 pasos de 8.000 al día.
+
+- **Dentro de la partida:** igual que en main (sim/core.ts `RAMP`, oleadas, élites, jefes de ciclo). Con 4 armas
+  la bestia (que sube con el nivel) hace ~80 % del daño, así que no hacía falta tocar la curva por minutos.
+- **Entre partidas:** una sola curva, H = 1·(1 + A/10)^0,42, con A = 21·mundo + nivel (isla: 126 + 1,25·nivel).
+  Vida ×H, daño ×(1 + (H−1)/3). De 1,0 en el primer nivel a ~3,3 al final del sexto mundo y ~6,3 en el nivel 500 de
+  la isla. Sustituye al ×1…×6 por mundo, que dejaba los dos primeros triviales y los últimos imposibles.
+- **Mundos y bestias:** cada escenario y cada bestia tienen su factor (worlds.ts `HARDNESS`, run.ts
+  `BEAST_HARDNESS`), medido con el bot, porque costaban hasta 3,7 veces más unos que otros.
+- **Jefes:** vida 22.000 (hito) y 18.000 (jefe del mundo; sale en su vuelta 1, +25 %: 22.500); antes 330.000/480.000, que el bot
+  no tumbaba ni a un cuarto de dureza. Los niveles con jefe llevan ×0,5 de dureza (`BOSS_HARDNESS`) y aun así quedan más
+  duros que uno normal. En la isla los jefes se reparten la vida (6 jefes = 1,7 veces uno), +1 jefe cada 140
+  niveles y vuelta 1 como mucho.
+- **Mejoras de ADN:** vida +8 %, poder +8 %, garra +12 %, armadura +0,6; coste ~12 el primero, ~110 el quinto,
+  ~270 el décimo (exponente 1,35–1,4). Su efecto en la frontera es ~raíz cuadrada (la partida se pierde por aguante).
+- **ADN:** se mantienen las reglas (niveles 2/7/17, isla 2–5 y +5 cada 7, cofres tope 15); solo baja la
+  probabilidad de ADN en cofre al 15 % (≈5–6 por partida ganada, ~2 en perdida), en línea con los hábitos.
+- **Calendario esperado:** cada mundo ~18–21 días (lo marcan los pasos), fin del sexto ~día 120; isla nivel 100
+  ~día 260, 300 ~día 620, 500 ~3 años. Niveles normales a ~75–80 % de la frontera del jugador típico (se ganan
+  ~8 de cada 10 jugando bien); los de jefe, más justos.
+

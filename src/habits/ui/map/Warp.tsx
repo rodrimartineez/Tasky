@@ -1,18 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { EggKind } from '../../core/beast';
+import { createWipe, ELEMENT_COLORS } from './elementWipe';
 
 /** Lo que dura la transición y el momento en que se cambia de pantalla por debajo (en ms). */
 export const WARP_MS = 1000;
 export const WARP_SWAP = 480;
-
-const COLORS: Record<EggKind, string[]> = {
-  fire: ['#ffe080', '#ffb040', '#ff5a14'],
-  water: ['#ffffff', '#bfefff', '#4ab0f0'],
-  electric: ['#ffffff', '#fff6a0', '#ffd23d', '#8ac4ff'],
-  stone: ['#ffffff', '#e8d0ff', '#a07ad8', '#c8f0ff'],
-  plant: ['#e8ff8a', '#a0e060', '#ffa0cc', '#5cc24a'],
-  wind: ['#ffffff', '#eef6ff', '#b0d0f0'],
-};
 
 interface Bit {
   a: number;
@@ -33,7 +25,8 @@ export function Warp({ egg, tint }: { egg: EggKind; tint: string }) {
     const cv = canvas.current;
     if (!cv) return;
     const ctx = cv.getContext('2d')!;
-    const cols = COLORS[egg];
+    const cols = ELEMENT_COLORS[egg];
+    let wipe: ReturnType<typeof createWipe> | null = null;
     const bits: Bit[] = Array.from({ length: 220 }, (_, i) => ({
       a: Math.random() * Math.PI * 2,
       d: Math.random() * 40,
@@ -55,30 +48,11 @@ export function Warp({ egg, tint }: { egg: EggKind; tint: string }) {
       const [cx, cy] = [W / 2, H / 2];
       const u = ms / WARP_MS;
       const swap = WARP_SWAP / WARP_MS;
-      // Luz del mundo: crece hasta cubrirlo todo en el cambio de pantalla y luego se abre desde el centro.
+      // Barrido del elemento: cubre el mundo con su luz hasta el cambio de pantalla y luego se quema dejando verlo.
       const R = Math.hypot(W, H);
-      if (u < swap) {
-        const k = (u / swap) ** 2;
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (0.2 + k));
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.25, tint);
-        g.addColorStop(1, `${tint}00`);
-        ctx.globalAlpha = Math.min(1, k * 1.4);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalAlpha = k;
-        ctx.fillStyle = tint;
-        ctx.fillRect(0, 0, W, H);
-      } else {
-        const k = (u - swap) / (1 - swap);
-        const hole = R * k ** 0.7;
-        const g = ctx.createRadialGradient(cx, cy, hole * 0.6, cx, cy, hole + 40);
-        g.addColorStop(0, `${tint}00`);
-        g.addColorStop(1, tint);
-        ctx.globalAlpha = 1 - k;
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-      }
+      wipe ??= createWipe(egg, W, H, cols);
+      if (u < swap) wipe(ctx, u / swap, 'cover', tint);
+      else wipe(ctx, (u - swap) / (1 - swap), 'reveal', tint);
       // Remolino de rayos del color del mundo, que gira y se cierra hacia el centro.
       const cover = u < swap ? (u / swap) ** 2 : 1 - (u - swap) / (1 - swap);
       ctx.save();

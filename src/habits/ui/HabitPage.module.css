@@ -139,8 +139,18 @@
 .flame {
   display: grid;
   place-items: center;
-  transform: none;
   filter: drop-shadow(0 0 8px rgba(255, 159, 58, 0.55));
+}
+/* La llama mira hacia arriba (el giro del anillo no le afecta) y parpadea. */
+.flame svg {
+  transform: none;
+  transform-origin: 50% 80%;
+  animation: flicker 1.6s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%, 100% { transform: scale(1); }
+  30% { transform: rotate(-4deg) scale(1.08, 0.95); }
+  60% { transform: rotate(4deg) scale(0.95, 1.07); }
 }
 .ringText b {
   font-size: 40px;
@@ -288,6 +298,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .flame svg { animation: none; }
   .ringFill,
   .evoBar span {
     animation: none;
