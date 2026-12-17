@@ -87,6 +87,8 @@ export function MapPage() {
   const [reveal, setReveal] = useState<{ index: number; at: number } | null>(null);
   /** Celebración: jefe final vencido (`final`: abre un mundo). */
   const [victory, setVictory] = useState<{ world: number; final: boolean } | null>(null);
+  /** Mundos visibles hasta que empiece la animación de retirada de niebla (evita mostrar el nuevo mundo destapado antes). */
+  const [pendingUnlock, setPendingUnlock] = useState<number | null>(() => readSeen()?.unlocked ?? null);
   const overviewCam = useRef<React.MutableRefObject<Cam> | null>(null);
   const beastBox = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
@@ -101,12 +103,23 @@ export function MapPage() {
       bosses: map.progress.map((p) => (p.depth >= FINAL_BOSS ? 1 : 0)),
     };
     const seen = readSeen();
-    localStorage.setItem(SEEN_KEY, JSON.stringify(now));
-    if (!seen) return;
+    if (!seen) {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(now));
+      return;
+    }
     const w = now.bosses.findIndex((b, i) => b > Math.min(1, seen.bosses[i] ?? 0));
     const won = now.unlocked > seen.unlocked ? { world: now.unlocked - 2, final: true } : w >= 0 ? { world: w, final: false } : null;
-    // Un instante después de entrar, para que se vea el mapa antes de la celebración.
-    if (won) timers.current.push(window.setTimeout(() => setVictory(won), 400));
+    if (!won) {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(now));
+      return;
+    }
+    // Se guarda como visto al abrir la celebración, y el mundo nuevo sigue bajo la niebla hasta revelarlo.
+    const id = window.setTimeout(() => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(now));
+      if (won.final) setPendingUnlock(seen.unlocked);
+      setVictory(won);
+    }, 400);
+    return () => clearTimeout(id);
   }, [choice, map.unlocked, map.progress]);
 
   const index = view.kind === 'world' ? Math.min(view.index, map.unlocked - 1) : null;
@@ -172,12 +185,16 @@ export function MapPage() {
       return;
     }
     if (!v.final) return;
+    setPendingUnlock(v.world + 1);
     setVeil('#ffffff');
-    later(500, () => {
+    // El cambio de vista y el inicio de la revelación ocurren en el pico opaco del velo blanco (260 ms),
+    // nunca al terminar (500 ms), para que la niebla ya esté puesta antes de retirarse.
+    later(260, () => {
       setView({ kind: 'overview' });
-      setReveal({ index: v.world + 1, at: performance.now() + 300 });
-      setVeil(null);
+      setPendingUnlock(null);
+      setReveal({ index: v.world + 1, at: performance.now() + 260 });
     });
+    later(500, () => setVeil(null));
     later(5000, () => setReveal(null));
   };
 
@@ -185,6 +202,11 @@ export function MapPage() {
 
   const active = map.worlds[map.active];
   const activeProgress = map.progress[map.active];
+  const visibleUnlocked = Math.min(
+    map.unlocked,
+    victory?.final ? victory.world + 1 : map.unlocked,
+    pendingUnlock ?? map.unlocked,
+  );
   // Herramientas de prueba: pasos de más en el mundo que se mira (o en el activo, desde el mapa general); en el altar,
   // el 7.º puesto de las ayudas.
   const altar = view.kind === 'altar';
@@ -206,7 +228,7 @@ export function MapPage() {
       ) : index === null || !world || !progress ? (
         <Overview
           worlds={map.worlds}
-          unlocked={map.unlocked}
+          unlocked={visibleUnlocked}
           active={map.active}
           reveal={reveal}
           island={map.island}
