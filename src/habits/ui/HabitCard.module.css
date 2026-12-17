@@ -321,6 +321,12 @@
     gap: 10px;
   }
 }
+/* Reducción: sin animación de entrada en el botón/anillo al abrir la pestaña. */
+.reduce .bigDone,
+.reduce .bigDone svg,
+.reduce .bigDone::after {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .bigDone,
   .bigDone svg,

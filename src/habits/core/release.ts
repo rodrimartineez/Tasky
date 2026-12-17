@@ -31,8 +31,8 @@ export interface GameRelease {
  * publicar se pasa a la 1, que empieza de cero.
  */
 export const GAME_BUILD = {
-  // Rama la-bestia: modo desarrollador activado (todo visible y sin requisitos). Poner false antes de publicar.
-  devTools: true,
+  // Publicado: sin modo desarrollador (ni menú Dev, ni catálogo de sprites, ni paneles de pruebas).
+  devTools: false,
   season: 1,
   startsOn: null as LocalDate | null,
 } as const;

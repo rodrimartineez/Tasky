@@ -1,7 +1,7 @@
 .badge {
   position: absolute;
   left: max(20px, calc(50% - 440px));
-  bottom: 24px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: 2;
   display: grid;
   place-items: center;
@@ -34,7 +34,7 @@
 .card {
   position: absolute;
   left: max(20px, calc(50% - 440px));
-  bottom: 86px;
+  bottom: calc(158px + env(safe-area-inset-bottom));
   z-index: 4;
   display: grid;
   gap: 6px;
