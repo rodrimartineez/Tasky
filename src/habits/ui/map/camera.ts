@@ -9,9 +9,6 @@ export interface Cam {
 /** Última cámara de cada mapa (por `key`): al volver a la pestaña, el mapa sigue donde se dejó. */
 const saved = new Map<string, Cam>();
 
-/** Olvida la cámara guardada de los mapas cuya clave empieza por `prefix` (p. ej. tras animarla para entrar a un mundo). */
-export const forgetCamera = (prefix: string) => [...saved.keys()].forEach((k) => k.startsWith(prefix) && saved.delete(k));
-
 /**
  * Cámara de un mapa: arrastrar, pellizcar, la rueda y los botones. `bounds` limita hasta dónde puede alejarse (lo
  * descubierto); `onTap` recibe un toque sin arrastre en coordenadas del mundo.

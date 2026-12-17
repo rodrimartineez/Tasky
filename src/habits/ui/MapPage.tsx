@@ -5,7 +5,7 @@ import { FINAL_BOSS, ISLAND_STAGE, levelReady, stepsToNext, WORLD_COUNT } from '
 import { GAME_BUILD } from '../core/release';
 import { useEconomy, useHabits } from '../state/store';
 import { BeastScene, type BeastAct } from './BeastScene';
-import { forgetCamera, type Cam } from './map/camera';
+import type { Cam } from './map/camera';
 import { Overview, WORLD_SPOTS } from './map/Overview';
 import { Warp, WARP_COVER } from './map/Warp';
 import { WorldMap } from './map/WorldMap';
@@ -69,8 +69,6 @@ export function MapPage() {
   const [view, setView] = useState<View>(() => lastView ?? (map.island ? { kind: 'altar' } : { kind: 'overview' }));
   useEffect(() => {
     lastView = view;
-    // Al entrar a un mundo la cámara del mapa general se animó hacia él: al volver, que mire otra vez al mundo activo.
-    if (view.kind === 'world') forgetCamera('overview:');
   }, [view]);
   const [ascend, setAscend] = useState(false);
   const [veil, setVeil] = useState<string | null>(null);

@@ -18,6 +18,8 @@ interface Scene {
   /** Nodo donde está la bestia (0–21) y nivel alcanzado (niveles superados). */
   here: number;
   depth: number;
+  /** Parte del tramo hacia el siguiente nivel ya cubierta con pasos (0–1). */
+  frac: number;
   holes: Hole[];
 }
 
@@ -35,7 +37,7 @@ const CHEER_MS = HOP_S * 3 * 1000;
 
 /** Lo que este dispositivo ya ha mostrado de cada mundo (dónde estaba la bestia y niveles superados). */
 const WALK_KEY = 'tasky.map.walk';
-type WalkSeen = Record<string, { here: number; depth: number }>;
+type WalkSeen = Record<string, { here: number; depth: number; frac?: number }>;
 const readWalk = (): WalkSeen => {
   try {
     return (JSON.parse(localStorage.getItem(WALK_KEY) ?? '{}') as WalkSeen) ?? {};
@@ -105,6 +107,7 @@ export function WorldMap({
   const depth = progress.depth;
   // La bestia espera en el nivel que puede jugar: el siguiente al último superado en cuanto tiene sus pasos.
   const here = Math.min(depth + (ready && depth < FINAL_BOSS ? 1 : 0), FINAL_BOSS);
+  const frac = progress.cost > 0 ? Math.min(1, progress.toward / progress.cost) : 0;
   const layout = useMemo(() => layoutWorld(index, FINAL_BOSS + 1), [index]);
   const terrain = useMemo(() => new Terrain(world.egg, index * 977 + 13), [world.egg, index]);
   const holes = useMemo(() => {
@@ -118,7 +121,7 @@ export function WorldMap({
 
   const scene = useRef<Scene | null>(null);
   useLayoutEffect(() => {
-    scene.current = { layout, here, depth, holes };
+    scene.current = { layout, here, depth, frac, holes };
   });
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -141,16 +144,19 @@ export function WorldMap({
   /** Hacia dónde mira la bestia: 1 a la izquierda (como se dibuja, con la cola a la derecha), -1 a la derecha. */
   const facing = useRef(1);
   const placedFor = useRef<number | null>(null);
+  /** Fracción del tramo que se dibuja: al entrar parte de la última vez vista y se acerca a los pasos reales. */
+  const fill = useRef<number | null>(null);
   useEffect(() => {
     const s = scene.current!;
     const all = readWalk();
     const prev = all[index];
     const walks = !!prev && here > prev.here;
+    if (fill.current === null) fill.current = prev && prev.depth === depth ? (prev.frac ?? 0) : 0;
     if (paused) {
       // Con algo encima, la bestia espera en el nivel de antes hasta que se vea el mapa.
       if (walks && !advance.current) advance.current = { from: here - 1, to: here, at: Infinity };
     } else {
-      all[index] = { here, depth };
+      all[index] = { here, depth, frac };
       try {
         localStorage.setItem(WALK_KEY, JSON.stringify(all));
       } catch {
@@ -172,7 +178,7 @@ export function WorldMap({
     if (restored && !walks) return;
     const p = standAt(s.layout, walks ? here - 1 : here);
     camRef.current = { x: p.x, y: p.y - 40, s: camRef.current.s === 1 ? 0.9 : camRef.current.s };
-  }, [here, depth, index, camRef, restored, paused]);
+  }, [here, depth, frac, index, camRef, restored, paused]);
 
   // Bucle de dibujo: terreno, caminos, niveles, niebla, partículas y la bestia.
   useEffect(() => {
@@ -194,6 +200,9 @@ export function WorldMap({
       const dt = Math.min(0.05, last ? t - last : 0.016);
       last = t;
       const s = scene.current!;
+      // El tramo hacia el siguiente nivel se llena poco a poco hasta los pasos reales.
+      const cur = fill.current ?? s.frac;
+      fill.current = Math.abs(s.frac - cur) < 0.002 ? s.frac : cur + (s.frac - cur) * Math.min(1, dt * 2.5);
       const W = cv.clientWidth;
       const H = cv.clientHeight;
       if (cv.width !== W || cv.height !== H) {
@@ -241,6 +250,14 @@ export function WorldMap({
           ctx.stroke(path);
           ctx.restore();
         };
+        /** Calzada recorrida: la luz del mundo sobre el tramo (`part`). */
+        const fillRoad = (part: Path2D) => {
+          stroke(36, rgba(glowRgb, 0.22), 0, part);
+          stroke(22, sk.rim, 0, part);
+          stroke(17, sk.done, 0, part);
+          stroke(3, 'rgba(255,255,255,0.28)', -6, part);
+          stroke(5, rgba(glowRgb, 0.9), 0, part);
+        };
         if (lit) stroke(34, rgba(glowRgb, 0.14 + 0.06 * pulse));
         stroke(24, 'rgba(0,0,0,0.45)', 4);
         stroke(22, lit ? sk.rim : sk.side);
@@ -264,6 +281,12 @@ export function WorldMap({
         }
         ctx.setLineDash([]);
         ctx.lineCap = 'butt';
+        // Tramo hacia el siguiente nivel: lo cubierto con pasos se ilumina en proporción.
+        if (d === s.depth && s.depth < FINAL_BOSS && !lit && !lighting && (fill.current ?? 0) > 0.001) {
+          ctx.lineCap = 'round';
+          fillRoad(roadPath(c, c.from, c.from + (c.to - c.from) * Math.min(1, fill.current ?? 0)));
+          ctx.lineCap = 'butt';
+        }
         if (lighting) {
           // La luz recorre el tramo: la calzada se vuelve del color de lo recorrido y en la punta va un destello.
           const e = smoothstep(Math.max(0, advMs) / LIGHT_MS);
@@ -271,11 +294,7 @@ export function WorldMap({
             const tip = c.from + (c.to - c.from) * e;
             const part = roadPath(c, c.from, tip);
             ctx.lineCap = 'round';
-            stroke(36, rgba(glowRgb, 0.22), 0, part);
-            stroke(22, sk.rim, 0, part);
-            stroke(17, sk.done, 0, part);
-            stroke(3, 'rgba(255,255,255,0.28)', -6, part);
-            stroke(5, rgba(glowRgb, 0.9), 0, part);
+            fillRoad(part);
             ctx.lineCap = 'butt';
             const p = c.at(tip);
             const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 46);
