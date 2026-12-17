@@ -17,10 +17,7 @@
   font-size: 30px;
   font-weight: 750;
   letter-spacing: -0.03em;
-  background: linear-gradient(135deg, #fff, var(--hb-gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #fff;
 }
 
 .section {
