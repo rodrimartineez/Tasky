@@ -2601,21 +2601,22 @@ export class Renderer {
     const t = 1 - Math.max(0, shot.life) / shot.total;
     const r = shot.orbitR * (1 - (1 - t) * (1 - t));
     const frame = Math.min(INFERNAL_FRAMES - 1, Math.floor(t * INFERNAL_FRAMES));
-    const layers = sun ? [{ k: 1, color: 0xffc23a }, { k: 0.8, color: 0xff4a1a }] : [{ k: 1, color: 0xff6a2a }];
+    // La base lleva dos capas (borde naranja y núcleo amarillo) para que se lea bien sobre cualquier suelo.
+    const layers = sun ? [{ k: 1, color: 0xffc23a }, { k: 0.8, color: 0xff4a1a }] : [{ k: 1, color: 0xff5a1a }, { k: 0.9, color: 0xffd04a }];
     for (const { k, color } of layers) {
       const radius = Math.max(16, Math.round((r * k) / 8) * 8);
       const half = radius + 30;
       const painted = this.pixelfx.flameRing.bake(`${color}:${radius}:${frame}`, half * 2, half * 2, half, half, (p) =>
-        drawFlameRing(p, (frame + 0.5) / INFERNAL_FRAMES, { radius, thickness: sun ? 12 : 10, color, seed: 7, time: ((frame + 0.5) / INFERNAL_FRAMES) * 2 }),
+        drawFlameRing(p, (frame + 0.5) / INFERNAL_FRAMES, { radius, thickness: sun ? 12 : 13, color, seed: 7, time: ((frame + 0.5) / INFERNAL_FRAMES) * 2 }),
       );
       const ring = pool.next(painted.texture);
       ring.anchor.set(painted.anchorX, painted.anchorY);
       ring.position.set(shot.sx, shot.sy);
       ring.scale.set((r * k) / radius);
     }
-    if (Math.random() < 0.5) {
+    for (let i = 0; i < 2; i++) {
       const a = Math.random() * Math.PI * 2;
-      this.spark(shot.sx + Math.cos(a) * r, shot.sy + Math.sin(a) * r, Math.cos(a) * 18, Math.sin(a) * 18 - 14, 0.4, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.3, drag: 2 });
+      this.spark(shot.sx + Math.cos(a) * r, shot.sy + Math.sin(a) * r, Math.cos(a) * 22, Math.sin(a) * 22 - 16, 0.45, Math.random() < 0.5 ? 0xffd25a : 0xff6a2a, { size: 1.5, drag: 2 });
     }
   }
 
