@@ -64,8 +64,10 @@ export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ra
     const R = 36 + hash(i + 7) * (16 + a * 2);
     const th = hash(i + 20) * TAU + t * (0.3 + h * 0.4) * (i % 2 ? -1 : 1);
     if (kind === 'fire') {
-      const x = CX + (hash(i + 3) - 0.5) * (62 + a * 5) + Math.sin(t * 3 + i) * 2;
-      const y = 82 - u * (62 + a * 4);
+      const ang = (hash(i + 3) - 0.5) * 2.5;
+      const dist = 16 + hash(i + 11) * 8 + u * (28 + a * 2.5);
+      const x = CX + Math.sin(ang) * dist + Math.sin(t * 3 + i) * 2;
+      const y = CY - 2 - Math.cos(ang) * dist * 0.88 - u * 8;
       pc.dot(x, y, u < 0.3 ? white : u < 0.6 ? bright : mid, u < 0.5 ? 1.5 : 1, 1.5);
     } else if (kind === 'water') {
       const x = CX + Math.sin(i * 2.3 + t * 0.8) * R;

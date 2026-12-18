@@ -25,6 +25,8 @@ export interface PartOptions {
   flat?: boolean;
   /** No dibujar línea de separación con lo que hay detrás. */
   noInnerLine?: boolean;
+  /** Fuerza del tramado Bayer en las transiciones (por defecto 14; menor = más difuminado). */
+  dither?: number;
 }
 
 export class PixelCanvas {
@@ -102,7 +104,7 @@ export class PixelCanvas {
         if (src[p * 4 + 3] < 128) continue;
         let level = n - 1;
         if (!o.flat) {
-          const v = src[p * 4] / 255 + (BAYER[(x & 1) + (y & 1) * 2] - 1.5) / (n * 14);
+          const v = src[p * 4] / 255 + (BAYER[(x & 1) + (y & 1) * 2] - 1.5) / (n * (o.dither ?? 14));
           level = Math.max(0, Math.min(n - 1, Math.floor(v * n)));
         }
         const c = cols[level];
