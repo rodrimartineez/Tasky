@@ -1,0 +1,89 @@
+.animatedFlame {
+  filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.55));
+  animation: flameGlow 0.96s ease-in-out infinite alternate;
+  will-change: filter, transform;
+}
+
+.f1,
+.f2,
+.f3 {
+  opacity: 0;
+}
+
+.f1 {
+  animation: frame1 0.48s steps(1) infinite;
+}
+
+.f2 {
+  animation: frame2 0.48s steps(1) infinite;
+}
+
+.f3 {
+  animation: frame3 0.48s steps(1) infinite;
+}
+
+@keyframes frame1 {
+  0% {
+    opacity: 1;
+  }
+  33.333% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes frame2 {
+  0% {
+    opacity: 0;
+  }
+  33.333% {
+    opacity: 1;
+  }
+  66.666% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes frame3 {
+  0% {
+    opacity: 0;
+  }
+  66.666% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes flameGlow {
+  from {
+    filter: drop-shadow(0 0 4px rgba(251, 146, 60, 0.45));
+    transform: translateY(0);
+  }
+  to {
+    filter: drop-shadow(0 0 9px rgba(251, 191, 36, 0.78));
+    transform: translateY(-0.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animatedFlame {
+    animation: none;
+    transform: none;
+  }
+  .f1 {
+    animation: none;
+    opacity: 1;
+  }
+  .f2,
+  .f3 {
+    animation: none;
+    opacity: 0;
+  }
+}

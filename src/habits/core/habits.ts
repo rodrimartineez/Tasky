@@ -3,7 +3,7 @@ import { newStreak, stepStreak, type StreakState } from './rewards';
 import { ranksFor } from '../../core/rank';
 import { PROFILE_ID, type Habit, type HabitKind, type HabitPeriod, type HabitsData } from './model';
 import { formatReminder, parseReminder, REMINDER_PATTERN } from './reminders';
-import { dateInZone, isClosed, periodKey, periodStart, periodsBetween, previousPeriod, type PeriodKey } from './periods';
+import { addDays, dateInZone, isClosed, periodKey, periodStart, periodsBetween, previousPeriod, type PeriodKey } from './periods';
 
 
 /** Evita restos de coma flotante al sumar pasos como 0,25. */
@@ -203,16 +203,35 @@ interface ClosedPeriod {
   key: PeriodKey;
   met: boolean;
   shielded: boolean;
+  frozen: boolean;
 }
 
-/** Recorre los periodos cerrados del hábito aplicando rachas y escudos. Devuelve también el estado final. */
-function walkClosed(habit: Habit, amounts: Amounts, timeZone: string, today: LocalDate): { periods: ClosedPeriod[]; state: StreakState } {
+/** Un día ocupado congela los hábitos diarios; un semanal solo si los 7 días de la semana fueron ocupados. */
+function isFrozenPeriod(habit: Habit, key: PeriodKey, busyDays?: ReadonlySet<LocalDate>): boolean {
+  if (!busyDays || busyDays.size === 0) return false;
+  if (habit.period === 'daily') return busyDays.has(key);
+  const monday = periodStart(key);
+  for (let i = 0; i < 7; i++) if (!busyDays.has(addDays(monday, i))) return false;
+  return true;
+}
+
+/** Recorre los periodos cerrados del hábito aplicando rachas, escudos y días ocupados. */
+function walkClosed(
+  habit: Habit,
+  amounts: Amounts,
+  timeZone: string,
+  today: LocalDate,
+  busyDays?: ReadonlySet<LocalDate>,
+): { periods: ClosedPeriod[]; state: StreakState } {
   let state = newStreak();
   const periods = closedPeriods(habit, timeZone, today).map((key) => {
     const met = isMet(habit.kind, amountIn(amounts, habit.id, key), targetFor(habit, key));
+    if (!met && isFrozenPeriod(habit, key, busyDays)) {
+      return { key, met: false, shielded: false, frozen: true };
+    }
     const { next, shielded } = stepStreak(state, met, true);
     state = next;
-    return { key, met, shielded };
+    return { key, met, shielded, frozen: false };
   });
   return { periods, state };
 }
@@ -228,24 +247,41 @@ export interface PeriodResult {
   closed: boolean;
   /** Periodo fallado en el que un escudo salvó la racha. */
   shielded: boolean;
+  /** Periodo congelado por modo «Día ocupado» (ni suma ni rompe ni gasta escudo). */
+  frozen: boolean;
 }
 
 /** Historial completo del hábito, del periodo más antiguo al actual. */
-export function history(habit: Habit, amounts: Amounts, timeZone: string, today: LocalDate): PeriodResult[] {
+export function history(
+  habit: Habit,
+  amounts: Amounts,
+  timeZone: string,
+  today: LocalDate,
+  busyDays?: ReadonlySet<LocalDate>,
+): PeriodResult[] {
   const { first, lastDay } = lifespan(habit, timeZone);
   const last = periodKey(habit.period, lastDay && lastDay < today ? lastDay : today);
-  const shielded = new Set(walkClosed(habit, amounts, timeZone, today).periods.filter((p) => p.shielded).map((p) => p.key));
+  const shielded = new Set(walkClosed(habit, amounts, timeZone, today, busyDays).periods.filter((p) => p.shielded).map((p) => p.key));
   return periodsBetween(first, last).map((key) => {
     const amount = amountIn(amounts, habit.id, key);
     const target = targetFor(habit, key);
-    return { key, amount, target, met: isMet(habit.kind, amount, target), closed: isClosed(key, today), shielded: shielded.has(key) };
+    const met = isMet(habit.kind, amount, target);
+    return {
+      key,
+      amount,
+      target,
+      met,
+      closed: isClosed(key, today),
+      shielded: shielded.has(key),
+      frozen: !met && isFrozenPeriod(habit, key, busyDays),
+    };
   });
 }
 
 /**
- * Racha actual: periodos cumplidos seguidos hasta hoy (un día salvado por un escudo no la rompe). El periodo en
- * curso suma si ya está cumplido (en reducción solo cuenta al cerrarse, porque aún puede pasarse) y nunca la
- * rompe mientras sigue abierto. `shield`: escudo guardado; `charge`: días acumulados hacia el próximo.
+ * Racha actual: periodos cumplidos seguidos hasta hoy (un día salvado por un escudo o congelado por día ocupado no la
+ * rompe). El periodo en curso suma si ya está cumplido (en reducción solo cuenta al cerrarse, porque aún puede pasarse)
+ * y nunca la rompe mientras sigue abierto. `shield`: escudo guardado; `charge`: días acumulados hacia el próximo.
  */
 export function streaks(results: PeriodResult[], kind: HabitKind, shields = false): { current: number; best: number; shield: boolean; charge: number } {
   let best = 0;
@@ -253,8 +289,12 @@ export function streaks(results: PeriodResult[], kind: HabitKind, shields = fals
   let current = 0;
   for (const r of results) {
     if (r.closed) {
-      state = stepStreak(state, r.met, shields).next;
-      current = state.streak;
+      if (!r.met && r.frozen) {
+        current = state.streak;
+      } else {
+        state = stepStreak(state, r.met, shields).next;
+        current = state.streak;
+      }
     } else if (r.met && kind === 'build') current = state.streak + 1;
     best = Math.max(best, current);
   }

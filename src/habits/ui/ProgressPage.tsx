@@ -59,7 +59,7 @@ function Summary() {
   const eco = useEconomy();
   const { beast } = useBeast();
 
-  // ADN ganado esta semana y este mes (1 por hábito cumplido).
+  // ADN ganado esta semana y este mes (hábitos cumplidos + ADN extra por superar el reto).
   const totals = useMemo(() => {
     const weekFrom = mondayOf(today);
     const monthFrom = `${today.slice(0, 7)}-01`;
@@ -68,8 +68,13 @@ function Summary() {
       if (day >= weekFrom) t.week += n;
       if (day >= monthFrom) t.month += n;
     }
+    for (const [day, n] of eco.extraDna) {
+      if (day >= today) continue;
+      if (day >= weekFrom) t.week += n;
+      if (day >= monthFrom) t.month += n;
+    }
     return t;
-  }, [eco.gains, today]);
+  }, [eco.gains, eco.extraDna, today]);
 
   const active = views.filter((v) => v.habit.archivedAt === null);
   // Cumplimiento de los últimos 30 días cerrados (solo diarios: los semanales se ven en su tira).
@@ -150,7 +155,7 @@ function HabitRow({ view, since }: { view: HabitView; since: string }) {
             {strip.map((r, i) => (
               <i
                 key={r?.key ?? `empty-${i}`}
-                className={!r ? styles.none : !r.closed ? styles.open : r.met ? styles.met : r.shielded ? styles.shielded : styles.missed}
+                className={!r ? styles.none : r.met ? styles.met : r.frozen ? styles.frozen : !r.closed ? styles.open : r.shielded ? styles.shielded : styles.missed}
                 title={r ? `${shortFormat.format(asDate(periodStart(r.key)))}: ${r.amount} de ${r.target}` : undefined}
               />
             ))}

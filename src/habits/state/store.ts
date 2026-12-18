@@ -16,7 +16,7 @@ import {
   type HabitInput,
   type HabitPatch,
 } from '../core/habits';
-import { beastChoiceOf, setBeast, type BeastPatch } from '../core/beast';
+import { beastChoiceOf, setBeast, setBusyDay, type BeastPatch } from '../core/beast';
 import { mapOf, setActiveWorld, type MapCheat } from '../core/map';
 import { comebackFor, type Comeback } from '../core/comeback';
 import { GAME_BUILD, releaseFor } from '../core/release';
@@ -88,6 +88,8 @@ interface HabitsState {
   buyUpgrade(id: string): void;
   /** Elige el huevo de la bestia (la primera vez) o cambia su nombre, su reto o la bestia que se muestra. */
   setBeast(patch: BeastPatch): void;
+  /** Activa o desactiva el modo «Día ocupado» para hoy (congela las rachas y resta 1 día a la bestia). */
+  setBusyDay(active: boolean): void;
   /**
    * Gasta un intento y devuelve el número de intento, el nivel (0 si no se pudo) y la ayuda de vuelta.
    * En el modo de pruebas no gasta nada ni se registra, y se juega el nivel elegido (`testLevel`).
@@ -274,6 +276,7 @@ export const useHabits = create<HabitsState>()((set, get) => {
       commit((d) => buyUpgrade(d, id, todayIn(d), now(), releaseFor(false)));
     },
     setBeast: (patch) => commit((d) => setBeast(d, patch, now())),
+    setBusyDay: (active) => commit((d) => setBusyDay(d, todayIn(d), active, now())),
     startRun(testLevel = 1, devStage, island = false) {
       const release = releaseFor(get().testMode);
       // Se juega en el escenario del mundo activo (en el modo desarrollador, en el que se pida).

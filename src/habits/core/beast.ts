@@ -55,6 +55,52 @@ export interface BeastChoice {
 const asEgg = (v: unknown): EggKind | null => ((EGG_KINDS as readonly unknown[]).includes(v) ? (v as EggKind) : null);
 
 const BEAST_PREFIX = (release: GameRelease) => `unlock:s${release.season}:beast:`;
+const BUSY_PREFIX = 'unlock:busy:';
+
+/** Días marcados como «Día ocupado» (se guarda el último estado `active` de cada día, sincronizado vía ledger). */
+export function busyDaysOf(data: HabitsData): Set<LocalDate> {
+  const byDay = new Map<LocalDate, LedgerEntry[]>();
+  for (const e of data.ledger) {
+    if (e.kind !== 'unlock' || e.deletedAt || !e.id.startsWith(BUSY_PREFIX)) continue;
+    const day = e.period;
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const list = byDay.get(day);
+    if (list) list.push(e);
+    else byDay.set(day, [e]);
+  }
+  const active = new Set<LocalDate>();
+  for (const [day, entries] of byDay) {
+    entries.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    if (entries[entries.length - 1].details?.active === true) active.add(day);
+  }
+  return active;
+}
+
+/** Añade un asiento inmutable que activa o desactiva el modo «Día ocupado» para `day`. */
+export function setBusyDay(data: HabitsData, day: LocalDate, active: boolean, now: Timestamp): HabitsData {
+  const prefix = `${BUSY_PREFIX}${day}:`;
+  const n = data.ledger.filter((e) => e.id.startsWith(prefix)).length;
+  const e: LedgerEntry = {
+    id: `${prefix}${n + 1}`,
+    kind: 'unlock',
+    points: 0,
+    gold: 0,
+    habitId: null,
+    period: day,
+    details: { active },
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+  return { ...data, ledger: [...data.ledger, e] };
+}
+
+/** ADN extra triangular por hábitos cumplidos por encima del reto diario: +1, +2, +3… (0, 1, 3, 6…). */
+export function extraDnaFor(done: number, needed: number): number {
+  if (needed <= 0 || done <= needed) return 0;
+  const extra = done - needed;
+  return (extra * (extra + 1)) / 2;
+}
 
 /**
  * Elección de la bestia, guardada como asientos `unlock:sN:beast:<n>` (gratis) para que se sincronice sin tocar el
@@ -127,13 +173,18 @@ export function setBeast(
   };
   return { ...data, ledger: [...data.ledger, e] };
 }
-export type DayMark = 'met' | 'saved' | 'missed' | 'none' | 'pending';
+export type DayMark = 'met' | 'saved' | 'busy' | 'missed' | 'none' | 'pending';
 
 export interface BeastDay {
   day: LocalDate;
-  /** Hábitos diarios cumplidos y los que hacen falta para el reto (0 = día sin hábitos diarios). */
+  /** Hábitos diarios cumplidos, los que hacen falta para el reto (0 = día sin hábitos) y los activos totales. */
   done: number;
   needed: number;
+  total: number;
+  /** ADN extra acumulado por encima del reto (triangular). */
+  extraDna: number;
+  /** true si había hábitos por encima del reto y se cumplieron todos (pleno: +1 día extra de evolución). */
+  full: boolean;
   mark: DayMark;
 }
 
@@ -152,6 +203,8 @@ export interface BeastState {
   /** Crecimiento del siguiente peldaño (null = ya está en lo más alto) y avance hacia él (0–1). */
   nextAt: number | null;
   progress: number;
+  /** true si hoy está activado el modo «Día ocupado». */
+  busyToday: boolean;
   today: BeastDay;
   /** Últimos 14 días, hoy incluido (el último). */
   days: BeastDay[];
@@ -206,7 +259,14 @@ function weeklyUnitMet(h: Habit, byDay: Map<string, number>, day: LocalDate): bo
   return todayAmount > 0 || isMet('build', before, target);
 }
 
-function dayOf(habits: Habit[], amounts: Amounts, byDay: Map<string, number>, timeZone: string, day: LocalDate, share: number): Omit<BeastDay, 'mark'> {
+function dayOf(
+  habits: Habit[],
+  amounts: Amounts,
+  byDay: Map<string, number>,
+  timeZone: string,
+  day: LocalDate,
+  share: number,
+): Omit<BeastDay, 'mark' | 'extraDna' | 'full'> {
   let active = 0;
   let done = 0;
   for (const h of habits) {
@@ -216,7 +276,30 @@ function dayOf(habits: Habit[], amounts: Amounts, byDay: Map<string, number>, ti
     const met = h.period === 'daily' ? isMet(h.kind, amountIn(amounts, h.id, day), targetFor(h, day)) : weeklyUnitMet(h, byDay, day);
     if (met) done++;
   }
-  return { day, done, needed: active ? Math.max(1, Math.ceil(active * share)) : 0 };
+  return { day, done, needed: active ? Math.max(1, Math.ceil(active * share)) : 0, total: active };
+}
+
+/** ADN extra por día (por hábitos cumplidos por encima del reto 60 %) desde `since` hasta `today` (excluye días ocupados). */
+export function extraDnaByDay(data: HabitsData, today: LocalDate, since: LocalDate | null): Map<LocalDate, number> {
+  const out = new Map<LocalDate, number>();
+  if (!since) return out;
+  const timeZone = data.profile?.timeZone ?? deviceTimeZone();
+  const habits = data.habits.filter((h) => h.deletedAt === null);
+  const amounts = amountsOf(data);
+  const byDay = weeklyByDay(data, timeZone);
+  const busyDays = busyDaysOf(data);
+  const start = habits.reduce<LocalDate | null>((min, h) => {
+    const d = dateInZone(new Date(h.createdAt), timeZone);
+    return min === null || d < min ? d : min;
+  }, null);
+  const from = start !== null && start > since ? start : since;
+  for (let day = from; day <= today; day = addDays(day, 1)) {
+    if (busyDays.has(day)) continue;
+    const r = dayOf(habits, amounts, byDay, timeZone, day, GOAL_SHARE);
+    const extra = extraDnaFor(r.done, r.needed);
+    if (extra > 0) out.set(day, extra);
+  }
+  return out;
 }
 
 /**
@@ -238,6 +321,7 @@ export function beastOf(
   const habits = data.habits.filter((h) => h.deletedAt === null);
   const amounts = amountsOf(data);
   const byDay = weeklyByDay(data, timeZone);
+  const busyDays = busyDaysOf(data);
   const streaks: Partial<Record<EggKind, number>> = {};
   const bests: Partial<Record<EggKind, number>> = {};
   let wood = 0;
@@ -252,12 +336,22 @@ export function beastOf(
     while (beasts && next < beasts.switches.length && beasts.switches[next].day <= day) active = beasts.switches[next++].egg;
   };
 
-  const meet = () => {
+  const applyBusy = () => {
+    streaks[active] = Math.max(0, (streaks[active] ?? 0) - 1);
+    const growth = growths[active] ?? 0;
+    const peak = peaks[active] ?? 0;
+    const minGrowth = peak >= LADDER[1] ? LADDER[1] : 0;
+    growths[active] = Math.max(minGrowth, growth - 1);
+    if (growth >= peak) peaks[active] = growths[active]!;
+  };
+
+  const meet = (fullDay: boolean) => {
     streaks[active] = (streaks[active] ?? 0) + 1;
     bests[active] = Math.max(bests[active] ?? 0, streaks[active]!);
     const growth = growths[active] ?? 0;
     const peak = peaks[active] ?? 0;
-    growths[active] = growth < peak ? Math.min(peak, growth + 2) : growth + 1;
+    const baseGain = growth < peak ? Math.min(peak - growth, 2) : 1;
+    growths[active] = growth + baseGain + (fullDay ? 1 : 0);
     peaks[active] = Math.max(peak, growths[active]!);
     if (++woodCharge >= WOOD_EVERY) {
       woodCharge = 0;
@@ -274,9 +368,16 @@ export function beastOf(
     activate(day);
     const r = dayOf(habits, amounts, byDay, timeZone, day, share);
     let mark: DayMark = 'none';
-    if (r.needed > 0) {
+    let extraDna = 0;
+    let full = false;
+    if (busyDays.has(day)) {
+      applyBusy();
+      mark = 'busy';
+    } else if (r.needed > 0) {
       if (r.done >= r.needed) {
-        meet();
+        full = r.total > r.needed && r.done >= r.total;
+        extraDna = extraDnaFor(r.done, r.needed);
+        meet(full);
         mark = 'met';
       } else if (wood > 0) {
         wood--;
@@ -284,20 +385,33 @@ export function beastOf(
       } else {
         streaks[active] = 0;
         woodCharge = 0;
-        // Con el huevo vuelve a empezar; tras eclosionar, lo más bajo es la cría.
         const growth = growths[active] ?? 0;
-        growths[active] = Math.max((peaks[active] ?? 0) >= LADDER[1] ? LADDER[1] : 0, LADDER[Math.max(0, rungOf(growth) - 1)]);
+        const rung = rungOf(growth);
+        const floor = LADDER[rung];
+        const minGrowth = (peaks[active] ?? 0) >= LADDER[1] ? LADDER[1] : 0;
+        // Si había progreso dentro del peldaño (> floor), vuelve al suelo del peldaño actual sin involucionar;
+        // si ya estaba en el suelo, baja al peldaño anterior (tras eclosionar nunca vuelve a huevo).
+        growths[active] = Math.max(minGrowth, growth > floor ? floor : LADDER[Math.max(0, rung - 1)]);
         mark = 'missed';
       }
     }
-    marks.set(day, { ...r, mark });
+    marks.set(day, { ...r, mark, extraDna, full });
   }
 
-  // Hoy aún no ha terminado: se ve si el reto ya se cumple, pero la racha y el crecimiento llegan al cerrarse el día.
+  // Hoy aún no ha terminado: si es día ocupado se aplica la congelación/penalización en vivo; si no, se ve el avance sin sumar aún.
   activate(today);
   const t = dayOf(habits, amounts, byDay, timeZone, today, share);
-  const todayMet = t.needed > 0 && t.done >= t.needed;
-  const todayDay: BeastDay = { ...t, mark: todayMet ? 'met' : t.needed > 0 ? 'pending' : 'none' };
+  const busyToday = busyDays.has(today);
+  let todayDay: BeastDay;
+  if (busyToday) {
+    applyBusy();
+    todayDay = { ...t, mark: 'busy', extraDna: 0, full: false };
+  } else {
+    const todayMet = t.needed > 0 && t.done >= t.needed;
+    const full = t.total > t.needed && t.done >= t.total;
+    const extraDna = extraDnaFor(t.done, t.needed);
+    todayDay = { ...t, mark: todayMet ? 'met' : t.needed > 0 ? 'pending' : 'none', extraDna, full };
+  }
 
   const shown = beasts?.shown ?? first;
   return {
@@ -307,10 +421,11 @@ export function beastOf(
     woodCharge,
     ...ladderOf(growths[shown] ?? 0),
     growths,
+    busyToday,
     today: todayDay,
     days: Array.from({ length: 14 }, (_, i) => {
       const day = addDays(today, i - 13);
-      return i === 13 ? todayDay : (marks.get(day) ?? { day, done: 0, needed: 0, mark: 'none' as const });
+      return i === 13 ? todayDay : (marks.get(day) ?? { day, done: 0, needed: 0, total: 0, extraDna: 0, full: false, mark: 'none' as const });
     }),
   };
 }

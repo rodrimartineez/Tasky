@@ -17,6 +17,7 @@ import {
 import type { HabitsData } from './model';
 import { dateInZone, periodKey, periodsBetween } from './periods';
 import { SHIELD_EVERY } from './rewards';
+import { busyDaysOf, setBusyDay } from './beast';
 import { mergeHabitsRemote, noHabitsRecords, pendingHabitsChanges, rememberHabitsVersions } from './sync';
 
 /** Periodos cerrados y cumplidos del hábito (los que dan energía y ADN), del más antiguo al más reciente. */
@@ -236,6 +237,23 @@ describe('rachas', () => {
     const { data } = setup(face);
     const results = history(data.habits[0], amountsOf(data), TZ, '2026-11-04');
     expect(streaks(results, 'reduce')).toMatchObject({ current: 2, best: 2 });
+  });
+
+  it('un día ocupado congela el hábito diario sin romper racha, gastar escudo ni resetear su carga; si se cumple, suma', () => {
+    const { data, ids } = setup(read);
+    let d = data;
+    // Cumple días 2, 3, 4 (gana escudo, carga 0) y día 5 (racha 4). Día 6 ocupado sin cumplir.
+    for (const day of ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']) d = log(d, ids[0], day, 3);
+    d = setBusyDay(d, '2026-11-06', true, '2026-11-06T12:00:00.000Z');
+    let results = history(d.habits[0], amountsOf(d), TZ, '2026-11-07', busyDaysOf(d));
+    expect(results.find((r) => r.key === '2026-11-06')).toMatchObject({ met: false, shielded: false, frozen: true });
+    expect(streaks(results, 'build', true)).toMatchObject({ current: 4, shield: true, charge: 0 });
+
+    // Si sí se cumple en día ocupado, cuenta normal y suma racha
+    const doneOnBusy = log(d, ids[0], '2026-11-06', 3);
+    results = history(doneOnBusy.habits[0], amountsOf(doneOnBusy), TZ, '2026-11-07', busyDaysOf(doneOnBusy));
+    expect(results.find((r) => r.key === '2026-11-06')).toMatchObject({ met: true, frozen: false });
+    expect(streaks(results, 'build', true).current).toBe(5);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { LocalDate, Timestamp } from '../../core/model';
 import { isBossLevel, WORLD_BOSS_LEVEL } from '../../game/content/bosses';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
-import { beastChoiceOf } from './beast';
+import { beastChoiceOf, extraDnaByDay } from './beast';
 import { FINAL_BOSS, ISLAND_MAX, ISLAND_STAGE, mapOf } from './map';
 import { amountIn, amountsOf, isMet, targetFor } from './habits';
 import { addDays, periodEnd, periodKey } from './periods';
@@ -63,6 +63,8 @@ export interface Economy {
   dnaEarned: number;
   /** Hábitos cumplidos por día (lo que da energía y ADN). */
   gains: Map<LocalDate, number>;
+  /** ADN extra por día por superar el reto diario (no da energía). */
+  extraDna: Map<LocalDate, number>;
   runs: RunRecord[];
   /** Partida empezada y sin terminar (como mucho una). */
   openRun: RunRecord | null;
@@ -153,9 +155,11 @@ function inSeason(id: string, release: GameRelease): string | null {
 const order = (a: LedgerEntry, b: LedgerEntry) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
 export function economyOf(data: HabitsData, today: LocalDate, release: GameRelease = GAME_RELEASE): Economy {
+  const choice = beastChoiceOf(data, release);
   const firstDay =
-    beastChoiceOf(data, release)?.since ??
+    choice?.since ??
     (data.profile && release.startsOn && release.startsOn > data.profile.startedOn ? release.startsOn : data.profile?.startedOn);
+  const extraFrom = choice ? (firstDay && firstDay > choice.since ? firstDay : choice.since) : null;
   const eco: Economy = {
     steps: new Map(),
     upgrades: {},
@@ -163,6 +167,7 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
     dna: 0,
     dnaEarned: 0,
     gains: habitGainsByDay(data, today, firstDay ?? null),
+    extraDna: extraDnaByDay(data, today, extraFrom),
     runs: [],
     openRun: null,
     attemptsUsed: 0,
@@ -171,8 +176,9 @@ export function economyOf(data: HabitsData, today: LocalDate, release: GameRelea
     rejected: new Set(),
     testMode: release.testMode,
   };
-  // El ADN de los hábitos se entrega al cerrar cada día: el de hoy llega mañana (o al abrir la app después de las 00:00).
+  // El ADN de los hábitos y el extra por superar el reto se entregan al cerrar cada día (el de hoy llega mañana).
   for (const [day, n] of eco.gains) if (day < today) eco.dnaEarned += n;
+  for (const [day, n] of eco.extraDna) if (day < today) eco.dnaEarned += n;
   eco.dna = eco.dnaEarned;
   const byAttempt = new Map<number, RunRecord>();
   const reject = (e: LedgerEntry) => eco.rejected.add(e.id);

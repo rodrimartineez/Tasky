@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PeriodResult } from '../../core/habits';
 import { addDays, periodKey, periodStart } from '../../core/periods';
 import { ShieldIcon } from '../icons';
+import { SnowflakeIcon } from '../PixelIcons';
 import styles from './HistoryCalendar.module.css';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -18,12 +19,22 @@ const shiftMonth = (m: string, by: number) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + by, 1));
   return d.toISOString().slice(0, 7);
 };
-/** Día que mantiene la racha (cumplido o salvado por el día libre): se une con sus vecinos. */
-const keepsStreak = (r: PeriodResult | undefined) => !!r && (r.met || r.shielded);
+/** Día que mantiene la racha (cumplido, salvado por el día libre o congelado por día ocupado): se une con sus vecinos. */
+const keepsStreak = (r: PeriodResult | undefined) => !!r && (r.met || r.shielded || r.frozen);
 
 function describe(r: PeriodResult | undefined, label: string) {
   if (!r) return `${label}: sin hábito`;
-  const state = r.closed ? (r.met ? ' · cumplido' : r.shielded ? ' · escudo usado' : ' · no cumplido') : ' · en curso';
+  const state = r.met
+    ? r.closed
+      ? ' · cumplido'
+      : ' · en curso (cumplido)'
+    : r.frozen
+      ? ' · día ocupado'
+      : r.closed
+        ? r.shielded
+          ? ' · escudo usado'
+          : ' · no cumplido'
+        : ' · en curso';
   return `${label}: ${r.amount} de ${r.target}${state}`;
 }
 
@@ -122,8 +133,8 @@ function DayGrid({ month, today, byKey, build }: { month: string; today: string;
         const isToday = day === today;
         const joinPrev = col > 0 && i > 0 && flag(day) && flag(days[i - 1]);
         const joinNext = col < 6 && i < count - 1 && flag(day) && flag(days[i + 1]);
-        const partial = r && !r.met && !r.shielded && r.target > 0 && r.amount > 0 && r.amount / r.target;
-        const state = future || !r ? '' : r.met ? styles.met : r.shielded ? styles.shield : partial && partial < 1 ? styles.part : r.closed ? styles.miss : styles.open;
+        const partial = r && !r.met && !r.shielded && !r.frozen && r.target > 0 && r.amount > 0 && r.amount / r.target;
+        const state = future || !r ? '' : r.met ? styles.met : r.frozen ? styles.frozen : r.shielded ? styles.shield : partial && partial < 1 ? styles.part : r.closed ? styles.miss : styles.open;
         return (
           <span
             key={day}
@@ -137,7 +148,7 @@ function DayGrid({ month, today, byKey, build }: { month: string; today: string;
               className={`${styles.dot} ${state} ${isToday ? styles.today : ''}`}
               style={{ '--p': build && partial ? Math.min(1, partial) : 0 } as CSSProperties}
             >
-              {r?.shielded && !r.met ? <ShieldIcon size={13} /> : Number(day.slice(8))}
+              {r?.frozen && !r.met ? <SnowflakeIcon size={13} /> : r?.shielded && !r.met ? <ShieldIcon size={13} /> : Number(day.slice(8))}
             </span>
           </span>
         );
@@ -159,11 +170,11 @@ function WeekRows({ list, today, byKey }: { list: PeriodResult[]; today: string;
         return (
           <li key={r.key} className={`${styles.week} ${chained ? styles.chained : ''} ${r.key === current ? styles.curWeek : ''}`} title={describe(r, label)} aria-label={describe(r, label)}>
             <span className={styles.weekName}>{formatDay(periodStart(r.key))}</span>
-            <span className={`${styles.capsule} ${r.met ? styles.met : r.shielded ? styles.shield : r.closed && share < 1 ? styles.miss : ''}`}>
-              <span className={styles.capsuleFill} style={{ width: `${(r.shielded && !r.met ? 1 : share) * 100}%` }} />
+            <span className={`${styles.capsule} ${r.met ? styles.met : r.frozen ? styles.frozen : r.shielded ? styles.shield : r.closed && share < 1 ? styles.miss : ''}`}>
+              <span className={styles.capsuleFill} style={{ width: `${((r.shielded || r.frozen) && !r.met ? 1 : share) * 100}%` }} />
             </span>
             <span className={styles.weekVal}>
-              {r.shielded && !r.met ? <ShieldIcon size={13} /> : `${r.amount}/${r.target}`}
+              {r.frozen && !r.met ? <SnowflakeIcon size={13} /> : r.shielded && !r.met ? <ShieldIcon size={13} /> : `${r.amount}/${r.target}`}
             </span>
           </li>
         );

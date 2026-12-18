@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { UPGRADE_BY_ID } from '../../game/content/upgrades';
 import { emptyHabitsData } from './data';
 import { buyUpgrade, economyOf, EconomyError, ENERGY_MAX, finishRun, startRun } from './economy';
+import { setBeast, setBusyDay } from './beast';
 import { createHabit, ensureProfile, logHabit } from './habits';
 import type { HabitsData, LedgerEntry } from './model';
 import { GAME_BUILD, GAME_RELEASE, releaseFor, type GameRelease } from './release';
@@ -163,6 +164,30 @@ describe('energía y ADN', () => {
     const season: GameRelease = { ...PROD, startsOn: nov(12) };
     const eco = economyOf(data, nov(13), season);
     expect([eco.energy, eco.dna, eco.dnaEarned]).toEqual([ENERGY_MAX, 0, 0]);
+  });
+
+  it('ADN extra triangular por encima del reto diario (solo con bestia elegida y no en día ocupado)', () => {
+    const setup8 = () => {
+      let d = setBeast(base(), { egg: 'fire' }, T(0), PROD);
+      for (let i = 0; i < 8; i++) d = daily(d, `h${i}`);
+      return d;
+    };
+    const logN = (d: HabitsData, n: number) => {
+      let out = d;
+      for (let i = 0; i < n; i++) out = logHabit(out, `h${i}`, 1, `l${i}`, T(10 + i), START);
+      return out;
+    };
+    // 8 hábitos → reto 60 % = 5
+    expect(economyOf(logN(setup8(), 5), NEXT, PROD).dna).toBe(5);
+    expect(economyOf(logN(setup8(), 6), NEXT, PROD).dna).toBe(7); // 6 + 1
+    expect(economyOf(logN(setup8(), 7), NEXT, PROD).dna).toBe(10); // 7 + 3
+    expect(economyOf(logN(setup8(), 8), NEXT, PROD).dna).toBe(14); // 8 + 6
+    // Mientras el día sigue abierto el ADN extra aún no se suma al saldo
+    expect(economyOf(logN(setup8(), 8), START, PROD).dna).toBe(0);
+    // Día ocupado: no da ADN extra
+    const busy = setBusyDay(logN(setup8(), 8), START, true, T(30));
+    expect(economyOf(busy, NEXT, PROD).extraDna.size).toBe(0);
+    expect(economyOf(busy, NEXT, PROD).dna).toBe(8);
   });
 });
 

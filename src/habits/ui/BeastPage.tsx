@@ -1,22 +1,23 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FlaskConical, Pencil, Settings2 } from 'lucide-react';
+import { FlaskConical, Pencil } from 'lucide-react';
 import { auraStyleOf } from '../../game/beast/forms';
 import { Button } from '../../ui/components/Button';
+import { Dialog } from '../../ui/components/Dialog';
+import { toast } from '../../ui/components/Toaster';
 import { auraOf, EGG_INFO, EGG_KINDS, LADDER, rungOf, stageOf, WOOD_EVERY, WOOD_MAX, type DayMark, type EggKind } from '../core/beast';
 import { addDays, mondayOf } from '../core/periods';
 import { GAME_BUILD } from '../core/release';
 import { useHabits } from '../state/store';
 import { Affinity } from './Affinity';
 import { BeastScene, formName as nameOf, type Evolution } from './BeastScene';
-import { FlameIcon, WoodIcon } from './PixelIcons';
-import { GOAL_SHARES, useBeast } from './useBeast';
+import { DnaIcon, FlameIcon, SnowflakeIcon, WoodIcon } from './PixelIcons';
+import { useBeast } from './useBeast';
 import { useBeasts } from './useMap';
 import styles from './BeastPage.module.css';
 
 const SEEN_KEY = 'tasky-beast-seen-growth';
 
-/** Nombre de cada peldaño de crecimiento (LADDER en core/beast): etapas y luego colores de aura. */
 /** Nombre de cada peldaño de crecimiento (etapas y niveles de aura) de una bestia. */
 const rungNames = (egg?: EggKind) => [...(['egg', 'cria', 'joven', 'adulto'] as const).map((f) => nameOf(f, egg)), ...auraStyleOf(egg).names.slice(1)];
 const WEEKDAY = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
@@ -25,6 +26,7 @@ type WeekMark = DayMark | 'future';
 const MARK_ICON: Record<WeekMark, ReactNode> = {
   met: <FlameIcon size={22} />,
   saved: <WoodIcon size={22} />,
+  busy: <SnowflakeIcon size={20} />,
   missed: '✕',
   none: '·',
   pending: '○',
@@ -33,34 +35,18 @@ const MARK_ICON: Record<WeekMark, ReactNode> = {
 const MARK_TEXT: Record<WeekMark, string> = {
   met: 'Reto cumplido',
   saved: 'Fallado, pero lo salvó la leña',
+  busy: 'Día ocupado: racha congelada (−1 día)',
   missed: 'Fallado: la racha se rompió',
   none: 'Sin hábitos diarios',
   pending: 'Hoy: aún puedes cumplirlo',
   future: 'Todavía no ha llegado',
 };
 
-/** Exigencia del reto (parte de los hábitos diarios de cada día). */
-const SHARE_NAMES: Record<number, { name: string; text: string }> = {
-  0.5: { name: 'Suave', text: 'La mitad de tus hábitos' },
-  0.6: { name: 'Normal', text: 'Algo más de la mitad' },
-  0.75: { name: 'Exigente', text: 'Tres de cada cuatro' },
-  1: { name: 'Todos', text: 'Todos tus hábitos diarios' },
-};
-
-interface Change {
-  kind: 'up' | 'down';
-  rung: number;
-  evolution: Evolution | null;
-}
-
 const now = () => performance.now() / 1000;
 
-function changeBetween(before: number, after: number): Change | null {
-  const a = rungOf(before);
-  const b = rungOf(after);
-  if (a === b) return null;
-  if (b < a) return { kind: 'down', rung: b, evolution: null };
-  return { kind: 'up', rung: b, evolution: { from: stageOf(before), fromAura: auraOf(before), start: now() } };
+function evolutionBetween(before: number, after: number): Evolution | null {
+  if (rungOf(after) <= rungOf(before)) return null;
+  return { from: stageOf(before), fromAura: auraOf(before), start: now() };
 }
 
 function readSeen(): number | null {
@@ -155,23 +141,21 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
   const today = useHabits((s) => s.today);
   const dev = useHabits((s) => GAME_BUILD.devTools && s.testMode);
   const setBeast = useHabits((s) => s.setBeast);
-  const { beast: b, real, choice, share, sim } = useBeast();
+  const setBusyDay = useHabits((s) => s.setBusyDay);
+  const { beast: b, real, choice, sim } = useBeast();
   const setSim = useHabits((s) => s.setDevGrowth);
-  const [tuning, setTuning] = useState(false);
+  const [busyDialogOpen, setBusyDialogOpen] = useState(false);
   const demo = useHabits((s) => s.demo);
-  // Modo desarrollador: crecimiento simulado (null = el real).
-  // Evolución o retroceso desde la última visita (la primera vez se toma lo actual como visto).
-  const [change, setChange] = useState<Change | null>(() => {
+  // Animación de evolución la primera vez que se entra tras subir de peldaño (sin texto ni overlay).
+  const [evolution, setEvolution] = useState<Evolution | null>(() => {
     const seen = readSeen();
-    if (seen === null) saveSeen(real.growth);
-    return seen === null ? null : changeBetween(seen, real.growth);
+    return seen === null ? null : evolutionBetween(seen, real.growth);
   });
-  const dismiss = () => {
+  useEffect(() => {
     if (sim === null && !demo) saveSeen(real.growth);
-    setChange(null);
-  };
+  }, [real.growth, sim, demo]);
   const simulate = (growth: number) => {
-    setChange(changeBetween(b.growth, growth));
+    setEvolution(evolutionBetween(b.growth, growth));
     setSim(growth);
   };
 
@@ -181,108 +165,127 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
   const formName = b.stage === 'adulto' && b.aura > 0 ? `${nameOf('adulto', egg)} · ${auraStyleOf(egg).names[b.aura]}` : nameOf(b.stage, egg);
   const toHatch = b.stage === 'egg' ? LADDER[1] - b.growth : 0;
   const toNext = b.nextAt === null ? 0 : b.nextAt - b.growth;
+  const extraTotal = Math.max(0, b.today.total - b.today.needed);
   const week = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(mondayOf(today), i);
     const mark: WeekMark = day > today ? 'future' : (b.days.find((d) => d.day === day)?.mark ?? 'none');
     return { day, mark };
   });
 
+  const challengeHint = () => {
+    if (b.today.mark === 'busy') {
+      return b.today.needed > 0 && b.today.done >= b.today.needed
+        ? 'Día ocupado activo. Ya cumples el reto: desactívalo para que cuente.'
+        : 'Día ocupado activo.';
+    }
+    if (b.today.mark !== 'met') {
+      const left = b.today.needed - b.today.done;
+      return `Cumple ${left} ${left === 1 ? 'hábito más' : 'hábitos más'} hoy para que crezca.`;
+    }
+    if (b.today.full) {
+      return `¡Pleno! +${b.today.extraDna} ADN extra y +1 día de evolución.`;
+    }
+    if (extraTotal > 0) {
+      if (b.today.extraDna === 0) {
+        return '¡Reto cumplido! Sigue para ganar ADN extra y el pleno.';
+      }
+      return b.today.total - b.today.done === 1
+        ? '¡Genial! Solo 1 más para el pleno.'
+        : '¡Sigue así! Cada hábito más suma ADN extra hacia el pleno.';
+    }
+    return '¡Cumplido! Hoy tu bestia crece un día más.';
+  };
+
   return (
     <div className={styles.page}>
       <div className={styles.stage}>
-      <BeastScene
-        className={styles.scene}
-        egg={egg}
-        form={b.stage}
-        aura={b.aura}
-        progress={b.stage === 'egg' ? b.progress : 0}
-        evolution={change?.evolution ?? null}
-        res={320}
-        fit={0.9}
-        ground={0.76}
-      />
-      {owned.length > 1 && (
-        <div className={styles.beasts} role="radiogroup" aria-label="Tus bestias">
-          {owned.map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={k === egg} title={choice ? EGG_INFO[k].label : k} onClick={() => setBeast({ shown: k })}>
-              <BeastScene egg={k} form={b.stage} crop bare />
-            </button>
-          ))}
-        </div>
-      )}
+        <BeastScene
+          className={styles.scene}
+          egg={egg}
+          form={b.stage}
+          aura={b.aura}
+          progress={b.stage === 'egg' ? b.progress : 0}
+          evolution={evolution}
+          res={320}
+          fit={0.9}
+          ground={0.76}
+        />
+        {owned.length > 1 && (
+          <div className={styles.beasts} role="radiogroup" aria-label="Tus bestias">
+            {owned.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={k === egg} title={choice ? EGG_INFO[k].label : k} onClick={() => setBeast({ shown: k })}>
+                <BeastScene egg={k} form={b.stage} crop bare />
+              </button>
+            ))}
+          </div>
+        )}
 
-      <header className={styles.top}>
-        <div className={styles.streak} title={`Mejor racha: ${b.best}`}>
-          <FlameIcon size={30} />
-          <b>{b.streak}</b>
-          <span>{b.streak === 1 ? 'día' : 'días'}</span>
-        </div>
-        <div className={styles.title}>
-          <BeastName name={name} egg={egg} />
-          <small>{formName}</small>
-        </div>
-        <div className={styles.side}>
-        <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
-          {Array.from({ length: WOOD_MAX }, (_, i) => (
-            <span key={i} data-on={i < b.wood} aria-hidden>
-              <WoodIcon size={28} />
-            </span>
-          ))}
-        </div>
-        {egg && <Affinity egg={egg} />}
-        </div>
-      </header>
+        <header className={styles.top}>
+          <div className={styles.streak} title={`Mejor racha: ${b.best}`} aria-label={`Racha: ${b.streak}`}>
+            <FlameIcon size={30} animated />
+            <b>{b.streak}</b>
+          </div>
+          <div className={styles.title}>
+            <BeastName name={name} egg={egg} />
+            <small>{formName}</small>
+          </div>
+          <div className={styles.side}>
+            <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
+              {Array.from({ length: WOOD_MAX }, (_, i) => (
+                <span key={i} data-on={i < b.wood} aria-hidden>
+                  <WoodIcon size={28} />
+                </span>
+              ))}
+            </div>
+            {egg && <Affinity egg={egg} />}
+          </div>
+        </header>
       </div>
-
-      {change && (
-        <button key={change.evolution?.start ?? 'down'} type="button" className={styles.change} data-kind={change.kind} onClick={dismiss}>
-          <strong>{change.kind === 'up' ? '¡Ha evolucionado!' : 'Ha retrocedido…'}</strong>
-          <span>
-            {change.kind === 'up'
-              ? `Ahora es ${rungs[change.rung]}`
-              : `Vuelve a ser ${rungs[change.rung]}. Recupéralo: cada día cuenta doble.`}
-          </span>
-          <small>Toca para continuar</small>
-        </button>
-      )}
 
       <footer className={styles.info}>
         <section className={styles.block}>
           <div className={styles.panelHead}>
             <span>Reto de hoy</span>
-            <button type="button" className={styles.gear} onClick={() => setTuning((v) => !v)} aria-expanded={tuning} aria-label="Cambiar la exigencia del reto">
-              <Settings2 />
-            </button>
+            {b.today.mark !== 'busy' && b.today.needed > 0 && b.today.extraDna > 0 && (
+              <span className={styles.bonusBadge}>
+                <DnaIcon size={14} /> +{b.today.extraDna}
+                {b.today.full && ' · +1 ev.'}
+              </span>
+            )}
           </div>
           {b.today.needed === 0 ? (
             <p className={styles.hint}>
               Crea un hábito diario en <Link to="/habits">Hoy</Link> para que tu mascota empiece a crecer.
             </p>
+          ) : b.today.mark === 'busy' ? (
+            <>
+              <div className={styles.busyBanner}>
+                <SnowflakeIcon size={20} />
+                <span>Día congelado</span>
+              </div>
+              <p className={styles.hint}>{challengeHint()}</p>
+            </>
           ) : (
             <>
-              <div className={styles.flames} aria-label={`${b.today.done} de ${b.today.needed} hábitos`}>
+              <div className={styles.flames} aria-label={`${b.today.done} de ${b.today.total} hábitos (${b.today.needed} para el reto)`}>
                 {Array.from({ length: b.today.needed }, (_, i) => (
-                  <i key={i} data-on={i < b.today.done}>
+                  <i key={`b-${i}`} data-on={i < b.today.done}>
                     <FlameIcon size={26} />
                   </i>
                 ))}
+                {extraTotal > 0 && (
+                  <>
+                    <span className={styles.flameSep} aria-hidden />
+                    {Array.from({ length: extraTotal }, (_, i) => (
+                      <i key={`e-${i}`} data-extra="true" data-on={b.today.needed + i < b.today.done}>
+                        <FlameIcon size={26} />
+                      </i>
+                    ))}
+                  </>
+                )}
               </div>
-              <p className={styles.hint}>
-                {b.today.mark === 'met'
-                  ? '¡Cumplido! Hoy tu bestia crece un día más.'
-                  : `Cumple ${b.today.needed - b.today.done} ${b.today.needed - b.today.done === 1 ? 'hábito más' : 'hábitos más'} hoy para que crezca.`}
-              </p>
+              <p className={styles.hint}>{challengeHint()}</p>
             </>
-          )}
-          {tuning && (
-            <div className={styles.levels} role="radiogroup" aria-label="Exigencia del reto">
-              {GOAL_SHARES.map((s) => (
-                <button key={s} type="button" role="radio" aria-checked={share === s} onClick={() => (setBeast({ share: s }), setTuning(false))}>
-                  <b>{SHARE_NAMES[s].name}</b>
-                  <small>{SHARE_NAMES[s].text}</small>
-                </button>
-              ))}
-            </div>
           )}
         </section>
 
@@ -317,7 +320,62 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
             ))}
           </ol>
         </section>
+
+        <div className={styles.busyRow}>
+          {b.busyToday ? (
+            <button
+              type="button"
+              className={styles.busyActiveBtn}
+              onClick={() => {
+                setBusyDay(false);
+                toast('Día ocupado desactivado. ¡A por el reto de hoy!');
+              }}
+            >
+              <SnowflakeIcon size={14} /> Día ocupado activo · Desactivar
+            </button>
+          ) : (
+            <button type="button" className={styles.busyBtn} onClick={() => setBusyDialogOpen(true)}>
+              <SnowflakeIcon size={14} /> Modo día ocupado
+            </button>
+          )}
+        </div>
       </footer>
+
+      <Dialog
+        open={busyDialogOpen}
+        onClose={() => setBusyDialogOpen(false)}
+        title="¿De verdad no puedes hoy?"
+        description={
+          <div className={styles.busyCopy}>
+            <p>
+              Para un segundo y sé completamente honesto contigo mismo. Este botón existe <strong>solo</strong> para emergencias reales: un
+              viaje largo, un examen decisivo, una enfermedad o una causa de fuerza mayor de verdad.
+            </p>
+            <p>
+              Si estás aquí porque hoy estás cansado, porque te da pereza o porque te has distraído… no te engañes. La disciplina no se
+              construye los días fáciles; cada vez que buscas una excusa para pulsar esto, entrenas a tu mente para rendirse a la primera.
+            </p>
+            <p className={styles.busyQuestion}>¿De verdad es fuerza mayor, o estás haciendo trampas contigo mismo?</p>
+          </div>
+        }
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setBusyDay(true);
+                setBusyDialogOpen(false);
+                toast('Día ocupado activado. Tu racha se ha congelado (−1 día).');
+              }}
+            >
+              Es fuerza mayor, congelar hoy
+            </Button>
+            <Button variant="primary" data-autofocus onClick={() => setBusyDialogOpen(false)}>
+              Tienes razón, voy a cumplir
+            </Button>
+          </>
+        }
+      />
 
       {dev && (
         <details className={styles.dev}>
@@ -340,11 +398,11 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
             <button
               type="button"
               disabled={rung === 0}
-              onClick={() => setChange(changeBetween(LADDER[rung - 1], b.growth))}
+              onClick={() => setEvolution(evolutionBetween(LADDER[rung - 1], b.growth))}
             >
               Repetir evolución
             </button>
-            <button type="button" disabled={sim === null} onClick={() => (setSim(null), setChange(null))}>
+            <button type="button" disabled={sim === null} onClick={() => (setSim(null), setEvolution(null))}>
               Datos reales
             </button>
           </div>

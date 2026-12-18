@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beastChoiceOf, beastOf, setBeast, stageOf } from './beast';
+import { beastChoiceOf, beastOf, extraDnaFor, setBeast, setBusyDay, stageOf } from './beast';
 import { emptyHabitsData } from './data';
 import { createHabit, ensureProfile, logHabit, type HabitInput } from './habits';
 import type { HabitsData } from './model';
@@ -61,9 +61,9 @@ describe('la mascota', () => {
     expect(b.today.mark).toBe('pending');
   });
 
-  it('la leña salva un día y sin leña se baja un peldaño', () => {
+  it('la leña salva un día; sin leña primero vuelve al suelo del peldaño y si ya estaba en el suelo baja un peldaño', () => {
     const { data, ids } = setup(read);
-    // 7 días (1 leña), falla 1 día (la gasta), 1 día más, falla otro (sin leña: rompe)
+    // 7 días (1 leña), falla 1 día (la gasta), 1 día más (crecimiento 8, joven), falla otro (baja al suelo 7, sigue joven), falla otro (baja a cría 3)
     let d = doDays(data, ids, D0, 7);
     d = doDays(d, ids, addDays(D0, 8), 1);
     let b = beastAt(d, addDays(D0, 9));
@@ -72,7 +72,24 @@ describe('la mascota', () => {
     expect(b.days.find((x) => x.day === addDays(D0, 7))?.mark).toBe('saved');
     b = beastAt(d, addDays(D0, 10));
     expect(b.streak).toBe(0);
-    expect(b.stage).toBe('cria'); // de joven (8) baja a cría (3)
+    expect(b.growth).toBe(7);
+    expect(b.stage).toBe('joven');
+    b = beastAt(d, addDays(D0, 11));
+    expect(b.growth).toBe(3);
+    expect(b.stage).toBe('cria');
+  });
+
+  it('en peldaños altos, el primer fallo sin leña baja al suelo (35 → 30) sin involucionar y el segundo sí baja (30 → 7)', () => {
+    const { data, ids } = setup(read);
+    // 35 días cumplidos → crecimiento 35 (adulto) y 2 leñas (máximo)
+    const d = doDays(data, ids, D0, 35);
+    expect(beastAt(d, addDays(D0, 35))).toMatchObject({ growth: 35, stage: 'adulto', wood: 2 });
+    // Falla 2 días (gasta las 2 leñas): sigue en 35
+    expect(beastAt(d, addDays(D0, 37))).toMatchObject({ growth: 35, stage: 'adulto', wood: 0 });
+    // Falla un 3.er día (sin leña): baja a 30 (suelo de adulto), no involuciona todavía
+    expect(beastAt(d, addDays(D0, 38))).toMatchObject({ growth: 30, stage: 'adulto', streak: 0 });
+    // Falla un 4.º día (ya en el suelo 30): ahora sí baja a 7 (joven)
+    expect(beastAt(d, addDays(D0, 39))).toMatchObject({ growth: 7, stage: 'joven', streak: 0 });
   });
 
   it('recuperar lo perdido cuesta la mitad de días', () => {
@@ -123,6 +140,75 @@ describe('la mascota', () => {
     expect(water.growths).toEqual({ fire: 6, water: 3 });
     const fire = beastOf(d, addDays(D0, 9), undefined, D0, { egg: 'fire', shown: 'fire', switches });
     expect([fire.streak, fire.best, fire.growth]).toEqual([6, 6, 6]);
+  });
+
+  it('extraDnaFor sigue la progresión triangular (0, 1, 3, 6)', () => {
+    expect(extraDnaFor(5, 5)).toBe(0);
+    expect(extraDnaFor(4, 5)).toBe(0);
+    expect(extraDnaFor(6, 5)).toBe(1);
+    expect(extraDnaFor(7, 5)).toBe(3);
+    expect(extraDnaFor(8, 5)).toBe(6);
+    expect(extraDnaFor(0, 0)).toBe(0);
+  });
+
+  it('el pleno (todos los hábitos cuando hay más que el reto) da +1 día extra de evolución sin duplicar la racha', () => {
+    const { data, ids } = setup(read, run); // total = 2, reto 60 % = 2 → no hay extras
+    const singleTier = doDays(data, ids, D0, 1);
+    expect(beastAt(singleTier, addDays(D0, 1))).toMatchObject({ streak: 1, growth: 1 });
+
+    // 3 hábitos: reto = 2, pleno = 3
+    const h3 = setup(read, run, { ...read, name: 'Meditar' });
+    const dPartial = doDays(h3.data, [h3.ids[0], h3.ids[1]], D0, 1);
+    expect(beastAt(dPartial, addDays(D0, 1))).toMatchObject({ streak: 1, growth: 1 });
+    expect(beastAt(dPartial, addDays(D0, 1)).days.find((x) => x.day === D0)?.full).toBe(false);
+
+    const dFull = doDays(h3.data, h3.ids, D0, 1);
+    expect(beastAt(dFull, addDays(D0, 1))).toMatchObject({ streak: 1, growth: 2 });
+    expect(beastAt(dFull, addDays(D0, 1)).days.find((x) => x.day === D0)?.full).toBe(true);
+  });
+
+  it('el día ocupado resta 1 a racha y crecimiento en vivo, y desactivarlo lo restaura', () => {
+    const { data, ids } = setup(read);
+    const d = doDays(data, ids, D0, 5); // racha 5, crecimiento 5 (cría)
+    const today = addDays(D0, 5);
+    const on = setBusyDay(d, today, true, `${today}T12:00:00.000Z`);
+    expect(beastAt(on, today)).toMatchObject({ streak: 4, growth: 4, busyToday: true });
+    expect(beastAt(on, today).today).toMatchObject({ mark: 'busy', extraDna: 0, full: false });
+
+    const off = setBusyDay(on, today, false, `${today}T15:00:00.000Z`);
+    expect(beastAt(off, today)).toMatchObject({ streak: 5, growth: 5, busyToday: false });
+  });
+
+  it('tras medianoche el día ocupado mantiene la penalización, no gasta leña ni rompe la racha', () => {
+    const { data, ids } = setup(read);
+    let d = doDays(data, ids, D0, 7); // 7 días: racha 7, crecimiento 7 (joven), 1 leña
+    const busy = addDays(D0, 7);
+    d = setBusyDay(d, busy, true, `${busy}T12:00:00.000Z`);
+    const nextDay = addDays(D0, 8);
+    const b = beastAt(d, nextDay);
+    expect(b).toMatchObject({ streak: 6, growth: 6, stage: 'cria', wood: 1 });
+    expect(b.days.find((x) => x.day === busy)?.mark).toBe('busy');
+  });
+
+  it('el día ocupado respeta el suelo de la cría (no vuelve a huevo), baja de joven a cría y permite bajar huevo', () => {
+    const { data, ids } = setup(read);
+    // Huevo con crecimiento 2 → baja a 1
+    let egg = doDays(data, ids, D0, 2);
+    egg = setBusyDay(egg, addDays(D0, 2), true, `${addDays(D0, 2)}T12:00:00.000Z`);
+    expect(beastAt(egg, addDays(D0, 3))).toMatchObject({ streak: 1, growth: 1, stage: 'egg' });
+
+    // Cría recién eclosionada (crecimiento 3) → racha baja a 2, crecimiento se queda en 3 (nunca vuelve a huevo)
+    let cria = doDays(data, ids, D0, 3);
+    cria = setBusyDay(cria, addDays(D0, 3), true, `${addDays(D0, 3)}T12:00:00.000Z`);
+    expect(beastAt(cria, addDays(D0, 4))).toMatchObject({ streak: 2, growth: 3, stage: 'cria' });
+
+    // Dos días ocupados seguidos desde 10 → 9 → 8 (no activa recuperación doble gratuita)
+    let ten = doDays(data, ids, D0, 10);
+    ten = setBusyDay(ten, addDays(D0, 10), true, `${addDays(D0, 10)}T12:00:00.000Z`);
+    ten = setBusyDay(ten, addDays(D0, 11), true, `${addDays(D0, 11)}T12:00:00.000Z`);
+    expect(beastAt(ten, addDays(D0, 12))).toMatchObject({ streak: 8, growth: 8 });
+    ten = doDays(ten, ids, addDays(D0, 12), 1);
+    expect(beastAt(ten, addDays(D0, 13))).toMatchObject({ streak: 9, growth: 9 });
   });
 
 });

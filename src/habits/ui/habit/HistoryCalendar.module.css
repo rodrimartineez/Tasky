@@ -170,6 +170,11 @@
   background: rgba(157, 123, 255, 0.14);
   box-shadow: inset 0 0 0 1.5px rgba(157, 123, 255, 0.5);
 }
+.frozen {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.45);
+}
 .today {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -244,6 +249,13 @@
 }
 .capsule.shield .capsuleFill {
   background: linear-gradient(90deg, #6b4fd6, var(--hb-gem));
+}
+.capsule.frozen {
+  background: rgba(56, 189, 248, 0.12);
+  box-shadow: none;
+}
+.capsule.frozen .capsuleFill {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
 }
 .capsule.miss .capsuleFill {
   opacity: 0.3;

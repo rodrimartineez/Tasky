@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { busyDaysOf } from '../core/beast';
 import { amountIn, compareHabits, amountsOf, history, streaks, targetFor, type PeriodResult } from '../core/habits';
 import { ATTEMPTS } from '../core/economy';
 import type { Habit } from '../core/model';
@@ -34,6 +35,7 @@ export function useHabitViews(): HabitView[] {
   const today = useHabits((s) => s.today);
   return useMemo(() => {
     const amounts = amountsOf(data);
+    const busyDays = busyDaysOf(data);
     const timeZone = data.profile?.timeZone ?? deviceTimeZone();
     return data.habits
       .filter((h) => h.deletedAt === null)
@@ -42,7 +44,7 @@ export function useHabitViews(): HabitView[] {
         const key = periodKey(habit.period, today);
         const amount = amountIn(amounts, habit.id, key);
         const target = targetFor(habit, key);
-        const results = history(habit, amounts, timeZone, today);
+        const results = history(habit, amounts, timeZone, today, busyDays);
         const { current, best, shield, charge } = streaks(results, habit.kind, true);
         const build = habit.kind === 'build';
         return {
