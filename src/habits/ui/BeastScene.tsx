@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { auraStyleOf, FORMS, type EggColor, type FormId, type FormState } from '../../game/beast/forms';
+import { auraStyleOf, FORMS, type BeastMood, type EggColor, type FormId, type FormState, type IdleKind } from '../../game/beast/forms';
+import { initialTapState, moodDuration, registerBeastTap, type TapState } from '../../game/beast/motion';
 import { PixelCanvas } from '../../game/beast/pixel';
 import { drawBackdrop } from './beastBackdrop';
 
@@ -42,6 +43,8 @@ export interface Evolution {
 export interface BeastAct {
   run?: number;
   poke?: number;
+  mood?: BeastMood;
+  pokeCount?: number;
 }
 
 interface Props {
@@ -65,6 +68,10 @@ interface Props {
   bare?: boolean;
   /** Órdenes desde fuera (caminar, celebrar), leídas en cada fotograma. */
   act?: React.RefObject<BeastAct>;
+  /** Disparador opcional para probar reacciones desde el laboratorio. */
+  triggerMood?: { mood: BeastMood; seq: number } | null;
+  /** Disparador opcional para probar las 4 acciones autónomas desde el laboratorio. */
+  triggerIdle?: { kind: IdleKind; seq: number } | null;
   className?: string;
 }
 
@@ -124,11 +131,15 @@ export function BeastScene({
   crop = false,
   bare = false,
   act,
+  triggerMood = null,
+  triggerIdle = null,
   className,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const state = useRef({ form, egg, res, progress, aura, fit, ground, evolution, crop, bare });
   const pokedAt = useRef(-Infinity);
+  const tapStateRef = useRef<TapState>(initialTapState());
+  const forcedIdleRef = useRef<{ kind: IdleKind; at: number } | null>(null);
   const actRef = useRef(act);
   useEffect(() => {
     actRef.current = act;
@@ -136,6 +147,34 @@ export function BeastScene({
   useEffect(() => {
     state.current = { form, egg, res, progress, aura, fit, ground, evolution, crop, bare };
   }, [form, egg, res, progress, aura, fit, ground, evolution, crop, bare]);
+  useEffect(() => {
+    tapStateRef.current = initialTapState();
+    pokedAt.current = -Infinity;
+    forcedIdleRef.current = null;
+  }, [egg, form]);
+  useEffect(() => {
+    if (aura <= 0 && forcedIdleRef.current?.kind === 'a5') {
+      forcedIdleRef.current = null;
+    }
+  }, [aura]);
+  useEffect(() => {
+    if (!triggerMood) return;
+    const now = performance.now() / 1000;
+    forcedIdleRef.current = null;
+    pokedAt.current = now;
+    tapStateRef.current = {
+      mood: triggerMood.mood,
+      at: now,
+      count: triggerMood.mood === 'angry' ? 5 : triggerMood.mood === 'annoyed' ? 4 : 1,
+      taps: [],
+    };
+  }, [triggerMood]);
+  useEffect(() => {
+    if (!triggerIdle) return;
+    pokedAt.current = -Infinity;
+    tapStateRef.current = { ...tapStateRef.current, at: -Infinity, kind: 'mood' };
+    forcedIdleRef.current = { kind: triggerIdle.kind, at: performance.now() / 1000 };
+  }, [triggerIdle]);
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -264,9 +303,15 @@ export function BeastScene({
       const paint = (k: EggColor, z: number, a: number) => {
         pc.clear();
         const ext = actRef.current?.current;
-        const own = t - pokedAt.current;
-        const poke = ext?.poke !== undefined && ext.poke < own ? ext.poke : own;
-        FORMS[shown](pc, t, { progress, aura: shownAura, egg: k, poke, run: ext?.run });
+        const own = pokedAt.current === -Infinity ? Infinity : Math.max(0, t - pokedAt.current);
+        const useExt = ext?.poke !== undefined && ext.poke < own;
+        const poke = useExt ? ext.poke : own;
+        const mood = useExt ? (ext.mood ?? 'happy') : tapStateRef.current.mood;
+        const pokeCount = useExt ? (ext.pokeCount ?? 1) : tapStateRef.current.count;
+        const fi = forcedIdleRef.current;
+        if (fi && t - fi.at >= 3.5) forcedIdleRef.current = null;
+        const forcedIdle = fi && t - fi.at < 3.5 ? { kind: fi.kind, age: Math.max(0, t - fi.at) } : undefined;
+        FORMS[shown](pc, t, { progress, aura: shownAura, egg: k, poke, mood, pokeCount, run: ext?.run, forcedIdle });
         const img = pc.finish();
         ctx.imageSmoothingEnabled = false;
         ctx.globalAlpha = a;
@@ -314,7 +359,23 @@ export function BeastScene({
       ref={ref}
       className={className}
       aria-label={`Tu mascota: ${formName(form, egg)}`}
-      onPointerDown={() => (pokedAt.current = performance.now() / 1000)}
+      onPointerDown={() => {
+        const now = performance.now() / 1000;
+        const isEgg = state.current.form === 'egg';
+        const ext = actRef.current?.current;
+        if (ext?.poke !== undefined && ext.poke < moodDuration(ext.mood ?? 'happy', isEgg)) return;
+        const hasAura = state.current.form === 'adulto' && state.current.aura > 0;
+        const res = registerBeastTap(tapStateRef.current, now, isEgg, { hasAura });
+        if (!res.accepted) return;
+        tapStateRef.current = res.state;
+        if (res.state.kind === 'aura') {
+          pokedAt.current = -Infinity;
+          forcedIdleRef.current = { kind: 'a5', at: now };
+        } else {
+          forcedIdleRef.current = null;
+          pokedAt.current = now;
+        }
+      }}
       style={{ display: 'block', width: '100%', height: '100%', cursor: 'pointer', touchAction: 'manipulation' }}
     />
   );

@@ -17,7 +17,7 @@ const hash = (n: number) => {
   return x - Math.floor(x);
 };
 
-export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ramp: Ramp, still = false) {
+export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ramp: Ramp, still = false, pulse = 0) {
   if (a < 1 || still) return;
   const [dim, mid, bright, white] = [ramp[2], ramp[3], ramp[4], ramp[5]];
   const at = (r: number, th: number) => [CX + Math.cos(th) * r, CY + Math.sin(th) * r * 1.02] as const;
@@ -25,8 +25,16 @@ export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ra
   // Halo: anillo de puntos que respira; el nivel 1 es solo esto, tenue.
   const n1 = 10 + a * 4;
   for (let i = 0; i < n1; i++) {
-    const [x, y] = at(42 + Math.sin(t * 2 + i * 1.7) * 1.8, (i / n1) * TAU + t * 0.4);
-    pc.dot(x, y, i % 3 ? dim : mid);
+    const r1 = Math.min(62, 42 + pulse * 4.5 + Math.sin(t * 2 + i * 1.7) * 1.8);
+    const [x, y] = at(r1, (i / n1) * TAU + t * 0.4);
+    pc.dot(x, y, pulse > 0.25 ? (i % 2 ? bright : mid) : (i % 3 ? dim : mid));
+    if (pulse > 0.25 && i % 4 === 0) {
+      pc.dot(x, y, white);
+      pc.dot(x - 1, y, bright);
+      pc.dot(x + 1, y, bright);
+      pc.dot(x, y - 1, bright);
+      pc.dot(x, y + 1, bright);
+    }
   }
 
   // Segundo anillo a contramarcha con chispas en cruz que parpadean (nivel 3+).
@@ -34,7 +42,8 @@ export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ra
     const n2 = 14 + a * 3;
     for (let i = 0; i < n2; i++) {
       const th = (i / n2) * TAU - t * 0.55;
-      const [x, y] = at(53 + Math.sin(t * 1.5 + i) * 1.5, th);
+      const r2 = Math.min(62, 53 + pulse * 3.5 + Math.sin(t * 1.5 + i) * 1.5);
+      const [x, y] = at(r2, th);
       pc.dot(x, y, i % 2 ? mid : dim);
       if (Math.sin(t * 3 + i * 2.1) > 0.55) {
         pc.dot(x, y, white);
@@ -50,13 +59,14 @@ export function auraFx(pc: PixelCanvas, t: number, a: number, kind: AuraKind, ra
   if (a >= 4) {
     const n3 = 26;
     for (let i = 0; i < n3; i++) {
-      const [x, y] = at(60 + Math.sin(t * 2.2 + i * 0.9) * 1.5, (i / n3) * TAU + t * 0.25);
+      const r3 = Math.min(62, 60 + pulse * 1.5 + Math.sin(t * 2.2 + i * 0.9) * 1.5);
+      const [x, y] = at(r3, (i / n3) * TAU + t * 0.25);
       if (i % 2) pc.dot(x, y, dim);
     }
   }
 
-  // Partículas propias del elemento.
-  const n = MOTES[a];
+  // Partículas propias del elemento (se multiplican durante el pulso de aura).
+  const n = MOTES[a] + Math.round(pulse * 8);
   for (let i = 0; i < n; i++) {
     const h = hash(i + 1);
     const sp = 0.22 + h * 0.2;

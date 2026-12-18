@@ -1,6 +1,21 @@
 import { auraFx } from './aura';
 import { ellipse, furry, heart, PixelCanvas, tri, tube, type Ramp } from './pixel';
-import { BEASTS, ELEMENT_AURAS, runOf } from './beasts';
+import { BEASTS, ELEMENT_AURAS } from './beasts';
+import {
+  angerMark,
+  beastPose,
+  bell,
+  drawEyes,
+  penOf,
+  smoothstep,
+  sparkPop,
+  xformPen,
+  type BeastMood,
+  type IdleKind,
+  type Pen,
+} from './motion';
+
+export type { BeastMood, IdleKind };
 
 /**
  * Formas de la bestia. Cada una dibuja un fotograma en el instante `t` (segundos) sobre un PixelCanvas.
@@ -13,6 +28,10 @@ export interface FormState {
   progress?: number;
   /** Segundos desde el último toque en la pantalla (Infinity si no lo han tocado). */
   poke?: number;
+  /** Ánimo de la reacción actual (feliz, fastidiada, enfadada). */
+  mood?: BeastMood;
+  /** Toques acumulados recientemente para escalar la reacción. */
+  pokeCount?: number;
   /** Nivel de aura de la forma final (0–5), que sube con la racha. */
   aura?: number;
   /** Color del huevo (qué bestia saldrá). */
@@ -21,6 +40,8 @@ export interface FormState {
   still?: boolean;
   /** Fase de la carrera (0–1) en los fotogramas de movimiento de las partidas; sin ella, en reposo. */
   run?: number;
+  /** Fuerza una acción idle autónoma (`a1`–`a4`) desde `age` segundos para previsualización/pruebas. */
+  forcedIdle?: { kind: IdleKind; age: number };
 }
 
 export type Form = (pc: PixelCanvas, t: number, s: FormState) => void;
@@ -268,7 +289,15 @@ export const egg: Form = (pc, t, s) => {
   const b = beat(t);
   const shake = p > 0.5 && Math.sin(t * 0.9) > 0.55 ? Math.sin(t * 11) * 0.05 * p : 0;
   const pk = s.poke ?? Infinity;
-  const tap = pk < 0.7 ? Math.sin(pk * 26) * 0.12 * (1 - pk / 0.7) : 0;
+  const mood = s.mood ?? 'happy';
+  const isAngry = mood === 'angry' && pk < 1.3;
+  const isAnnoyed = mood === 'annoyed' && pk < 1.3;
+  const tap =
+    pk < 0.7
+      ? Math.sin(pk * (isAngry ? 38 : isAnnoyed ? 30 : 26)) * (isAngry ? 0.19 : 0.12) * (1 - pk / 0.7)
+      : isAngry
+        ? Math.sin(pk * 32) * 0.08 * (1 - pk / 1.3)
+        : 0;
   const wob = Math.sin(t * 1.7) * 0.05 + shake + tap;
   const cx = 48;
   const cy = 60 - b * 0.6;
@@ -359,6 +388,10 @@ export const egg: Form = (pc, t, s) => {
   const [hx, hy] = rot([-8, -13 - lid]);
   pc.dot(hx, hy, '#ffffff', 2, 1);
   pc.dot(hx - 1, hy + 1, '#ffffff', 1, 2);
+  if (isAngry) {
+    angerMark(pc, cx + 19, cy - 20, pk / 1.3);
+    if (!s.still && pk < 0.7) sparkPop(pc, cx, cy - 22, pk / 0.7, SPOT[3], SPOT[4] ?? '#ffffff', 5, 14);
+  }
 };
 
 const FOX: Ramp = ['#4a1810', '#8c2c15', '#c9461b', '#ec6a24', '#ff9442', '#ffbd73'];
@@ -384,63 +417,98 @@ const bushyTail =
     }
   };
 
-/** Cría: zorrito sentado de frente. Respira, parpadea, mueve las orejas y la cola y a veces da un saltito. */
+/** Cría: zorrito sentado de frente. Respira, ladea con curiosidad, olfatea, bosteza, persigue su cola y se estira. */
 const foxCria: Form = (pc, t, s) => {
-  // Al tocarlo: salto alto, ojos felices, cola a toda velocidad y corazones.
-  const pk = s.poke ?? Infinity;
-  const happy = pk < 1.3;
-  const breath = Math.sin(t * 2.2);
-  const hp = happy ? pk : (t % 7) + 1;
-  const hopH = happy ? 9 : 5;
-  const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
-  const land = hp > 0.45 && hp < 0.6 ? 1 - (hp - 0.45) / 0.15 : 0;
-  const run = runOf(s);
-  const lift = run ? run.lift : -hop * hopH + land * 1.4;
-  const blink = !happy && !run && (t % 3.9 < 0.12 || (t + 1.3) % 9 < 0.1);
-  const twitch = (t % 6.3 < 0.18 || (t + 2) % 11 < 0.12 ? 1 : 0) * 3;
-  const sway = run ? run.c * 3 : happy ? Math.sin(pk * 22) * 1.6 : Math.sin(t * 1.9) + (t % 13 < 1.2 ? Math.sin(t * 14) * 0.8 : 0);
-  // Mira a un lado y a otro de vez en cuando e inclina la cabeza con curiosidad (corriendo, hacia donde va).
-  const lookPhase = t % 9;
-  const look = run ? -1.2 : lookPhase > 4 && lookPhase < 5.2 ? -1.2 : lookPhase > 5.2 && lookPhase < 6.4 ? 1.2 : 0;
-  const tilt = run ? -3 : Math.sin(t * 0.7) * 1.2 + look * 1.5;
+  const p = beastPose(t, s, { seed: 1, breathRate: 2.4, dur: 2.45 });
+  const { act, breath, lift } = p;
+
+  // 4 acciones idle autónomas de Fuego cría:
+  // a1: ladeo curioso + olfateo doble; a2: patita juguetona / bostezo; a3: mirar/perseguir cola; a4: estiramiento de juego.
+  const sniff = act.kind === 'a1' ? act.env : 0;
+  const yawn = act.kind === 'a2' && act.u < 0.62 ? bell(act.u / 0.62, 0.25, 0.3) : 0;
+  const playPaw = act.kind === 'a2' && act.u >= 0.48 ? bell((act.u - 0.48) / 0.52, 0.22, 0.32) : 0;
+  const chaseTail = act.kind === 'a3' ? act.env : 0;
+  const playBow = act.kind === 'a4' ? act.env : 0;
+
+  const tiltMain =
+    act.kind === 'a1'
+      ? Math.sin(act.u * Math.PI * 1.45) * 0.21 * act.env
+      : 0;
+  const noseBob = sniff > 0 ? Math.abs(Math.sin(act.u * Math.PI * 4)) * 0.85 * sniff : 0;
+  const pawLiftR = playPaw > 0 ? Math.abs(Math.sin(((act.u - 0.48) / 0.52) * Math.PI * 2)) * 5.8 * playPaw : 0;
+  const tailChaseWag = chaseTail > 0 ? Math.sin(act.u * Math.PI * 6) * 2.5 * chaseTail : 0;
+
+  const bodySx = 1 + yawn * 0.045 + playBow * 0.06 + p.stomp * 0.05 - p.happyEnv * 0.03;
+  const bodySy = 1 - yawn * 0.035 - playBow * 0.05 - p.stomp * 0.04 + p.happyEnv * 0.03;
+  const bodyRot = p.shake * 0.028 + (playPaw > 0 ? -0.035 * playPaw : 0) + chaseTail * 0.05;
+  const bodyDx = p.shake * 0.6 + chaseTail * 1.1;
+
+  const P = penOf(pc, 1);
+  const B = xformPen(P, 48, 86, { rot: bodyRot, sx: bodySx, sy: bodySy, dx: bodyDx });
+
+  const sway =
+    p.sway +
+    playPaw * Math.sin(act.u * 20) * 1.4 +
+    playBow * Math.sin(act.u * 18) * 1.8 +
+    tailChaseWag +
+    (p.isAngry ? Math.sin(p.pk * 22) * 1.6 * p.angryEnv : 0);
 
   // cola (detrás): sale de la cadera derecha, se enrosca hacia arriba y acaba en punta blanca
-  const tail = [55, 82 + lift, 86, 84 + lift, 80 + sway * 3, 46 + lift * 0.6] as const;
-  pc.part(bushyTail(...tail), FOX, { cx: 74, cy: 66, r: 16 });
+  const tail = [55, 82 + lift, 86, 84 + lift - (chaseTail + playBow) * 4, 80 + sway * 3, 46 + lift * 0.6 - (chaseTail + playBow) * 5] as const;
+  B.part(bushyTail(...tail), FOX, { cx: 74, cy: 66, r: 16 });
   for (const k of [0.35, 0.5]) {
     const x = (1 - k) * (1 - k) * tail[0] + 2 * (1 - k) * k * tail[2] + k * k * tail[4];
     const y = (1 - k) * (1 - k) * tail[1] + 2 * (1 - k) * k * tail[3] + k * k * tail[5];
-    pc.line([[x - 2, y + 1], [x + 1, y - 1], [x + 3, y]], FOX[2]);
+    B.line([[x - 2, y + 1], [x + 1, y - 1], [x + 3, y]], FOX[2]);
   }
-  pc.part(bushyTail(...tail, 0.68, 1), CREAM, { cx: tail[4], cy: tail[5] + 6, r: 7, noInnerLine: true });
+  B.part(bushyTail(...tail, 0.68, 1), CREAM, { cx: tail[4], cy: tail[5] + 6, r: 7, noInnerLine: true });
 
   // patas traseras (muslos a los lados) y cuerpo con pelo
-  const by = 71 + lift + breath * 0.3;
-  for (const d of [-1, 1]) pc.part(ellipse(48 + d * 11, 80 + lift, 7, 6.5), FOX, { cx: 48 + d * 11, cy: 79 + lift, r: 7 });
-  pc.part(ellipse(48, by, 14, 13.5 - land), FOX, { cx: 48, cy: by, r: 15, lightX: -0.3 });
-  pc.part(furry(48, by + 1, 7.5, 9.5 + breath * 0.3, 0.6, Math.PI - 0.6, 3, 2), CREAM, { cx: 48, cy: by - 2, r: 10, lightX: 0, noInnerLine: true });
+  const by = 71 + lift + breath * 0.35 + playBow * 2.2;
+  for (const d of [-1, 1]) B.part(ellipse(48 + d * 11, 80 + lift, 7, 6.5), FOX, { cx: 48 + d * 11, cy: 79 + lift, r: 7 });
+  B.part(ellipse(48, by, 14 + breath * 0.25, 13.5 - p.land), FOX, { cx: 48, cy: by, r: 15, lightX: -0.3 });
+  B.part(furry(48, by + 1, 7.5 + breath * 0.3, 9.5 + breath * 0.35, 0.6, Math.PI - 0.6, 3, 2), CREAM, {
+    cx: 48,
+    cy: by - 2,
+    r: 10,
+    lightX: 0,
+    noInnerLine: true,
+  });
 
   // patas delanteras: rectas, con calcetín oscuro y dedos
   for (const lx of [43, 53]) {
-    const ly = lift * 0.9 + (run ? run.foot(lx < 48 ? -1 : 1) : 0);
-    pc.part(tube(lx, by + 1, lx, by + 8, lx, 84 + ly, 4, 3), FOX, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
-    pc.part(tube(lx, 79 + ly, lx, 82 + ly, lx, 84.5 + ly, 3.2, 3.3), SOCK, { cx: lx, cy: 81, r: 4 });
-    pc.dot(lx - 1, 85 + ly, SOCK[0]);
-    pc.dot(lx + 1, 85 + ly, SOCK[0]);
+    const d = lx < 48 ? -1 : 1;
+    const ly = lift * 0.9 + (s.run !== undefined ? p.foot(d) : d > 0 ? -pawLiftR : 0);
+    B.part(tube(lx, by + 1, lx, by + 8, lx, 84 + ly, 4, 3), FOX, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
+    B.part(tube(lx, 79 + ly, lx, 82 + ly, lx, 84.5 + ly, 3.2, 3.3), SOCK, { cx: lx, cy: 81, r: 4 });
+    B.dot(lx - 1, 85 + ly, SOCK[0]);
+    B.dot(lx + 1, 85 + ly, SOCK[0]);
   }
 
-  // cabeza
-  const hx = 48 + tilt * 0.4;
+  // cabeza completa (pivote en cuello)
+  const hx = 48;
   const hy = 45 + lift + breath * 0.5;
-  pc.part(tri(hx - 17, hy - 6, hx - 19 - twitch * 0.3, hy - 29 + twitch, hx - 4, hy - 13), FACE, { cx: hx - 13, cy: hy - 16, r: 10 });
-  pc.part(tri(hx + 17, hy - 6, hx + 19, hy - 29, hx + 4, hy - 13), FACE, { cx: hx + 12, cy: hy - 16, r: 10, lightX: 0 });
-  pc.part(tri(hx - 15, hy - 9, hx - 17 - twitch * 0.3, hy - 25 + twitch, hx - 8, hy - 13), EAR_IN, { cx: hx - 13, cy: hy - 15, r: 6, noInnerLine: true });
-  pc.part(tri(hx + 15, hy - 9, hx + 17, hy - 25, hx + 8, hy - 13), EAR_IN, { cx: hx + 13, cy: hy - 15, r: 6, noInnerLine: true });
-  pc.part(
+  const headRot = p.headRot + tiltMain - yawn * 0.08 + chaseTail * 0.2 + (p.isAngry ? 0.06 * p.angryEnv : 0);
+  const headDy = yawn * 1.4 + playBow * 3.8 + chaseTail * 1.5 + p.stomp * 1.2;
+  const headDx = chaseTail * 2.2;
+  const H = xformPen(B, hx, hy + 11, { rot: headRot, dx: headDx, dy: headDy });
+
+  // Orejas independientes (se echan atrás en enfado/bostezo; sacudida al incorporarse del play-bow).
+  const bowShake = playBow > 0 && act.u > 0.7 ? Math.sin((act.u - 0.7) * 32) * 2.2 : 0;
+  const pinBack = p.angryEnv * 5.2 + p.annoyedEnv * 2.5 + yawn * 2.2;
+  const earPerkL = sniff * Math.max(0, Math.sin(act.u * Math.PI * 1.45)) * 1.5;
+  const earPerkR = sniff * Math.max(0, -Math.sin(act.u * Math.PI * 1.45)) * 1.5;
+  const twL = p.twitchL * 2.8 + pinBack - earPerkL + bowShake;
+  const twR = p.twitchR * 2.6 + pinBack - earPerkR - bowShake;
+
+  H.part(tri(hx - 17, hy - 6, hx - 19 - twL * 0.45, hy - 29 + twL, hx - 4, hy - 13), FACE, { cx: hx - 13, cy: hy - 16, r: 10 });
+  H.part(tri(hx + 17, hy - 6, hx + 19 + twR * 0.45, hy - 29 + twR, hx + 4, hy - 13), FACE, { cx: hx + 12, cy: hy - 16, r: 10, lightX: 0 });
+  H.part(tri(hx - 15, hy - 9, hx - 17 - twL * 0.4, hy - 25 + twL, hx - 8, hy - 13), EAR_IN, { cx: hx - 13, cy: hy - 15, r: 6, noInnerLine: true });
+  H.part(tri(hx + 15, hy - 9, hx + 17 + twR * 0.4, hy - 25 + twR, hx + 8, hy - 13), EAR_IN, { cx: hx + 13, cy: hy - 15, r: 6, noInnerLine: true });
+
+  H.part(
     (c) => {
       c.ellipse(hx, hy, 19, 15.5, 0, 0, Math.PI * 2);
-      // mechones de las mejillas
-      // Mismo sentido de giro en los dos lados: si uno va al revés que la cabeza, abre un agujero (la sombra negra).
       for (const d of [-1, 1]) {
         const tuft: Pt[] = [[16, 0], [24, 5], [20, 7], [23, 11], [12, 12]];
         const pts = d < 0 ? tuft.slice().reverse() : tuft;
@@ -449,11 +517,10 @@ const foxCria: Form = (pc, t, s) => {
         c.closePath();
       }
     },
-    // luz casi centrada para que la cara no quede con media cara en sombra
     FACE,
     { cx: hx, cy: hy, r: 22, lightX: -0.2, lightY: -0.55 },
   );
-  pc.part(
+  H.part(
     (c) => {
       c.ellipse(hx - 6.5, hy + 7, 8.5, 6.5, 0.2, 0, Math.PI * 2);
       c.moveTo(hx + 15, hy + 7);
@@ -462,40 +529,46 @@ const foxCria: Form = (pc, t, s) => {
     CREAM,
     { cx: hx, cy: hy + 5, r: 14, lightX: 0, lightY: -0.8, noInnerLine: true },
   );
-  // pelo de la frente
-  pc.line([[hx - 3, hy - 12], [hx - 1, hy - 9], [hx, hy - 12], [hx + 1, hy - 9], [hx + 3, hy - 12]], FOX[5]);
+  H.line([[hx - 3, hy - 12], [hx - 1, hy - 9], [hx, hy - 12], [hx + 1, hy - 9], [hx + 3, hy - 12]], FOX[5]);
 
-  // ojos grandes, a la misma altura y separados del hocico
-  for (const ex of [hx - 8.5, hx + 8.5]) {
-    const ey = hy - 1;
-    if (happy) {
-      pc.line([[ex - 3.5, ey + 1.5], [ex - 1.5, ey - 1.5], [ex, ey - 2], [ex + 1.5, ey - 1.5], [ex + 3.5, ey + 1.5]], EYE[0]);
-      continue;
-    }
-    if (blink) {
-      pc.part((c) => c.ellipse(ex, ey + 1.5, 4, 1, 0, 0, Math.PI), EYE, { cx: ex, cy: ey, r: 4, flat: true });
-      continue;
-    }
-    pc.part(ellipse(ex, ey, 4.3, 5.2), EYE, { cx: ex, cy: ey, r: 5, flat: true });
-    const lx = ex + look;
-    pc.part(ellipse(lx, ey + 1.2, 3.2, 3.6), IRIS, { cx: lx, cy: ey + 3, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
-    pc.part(ellipse(lx, ey + 0.8, 1.8, 2.4), EYE, { cx: lx, cy: ey, r: 2, flat: true, noInnerLine: true });
-    pc.dot(ex - 2.4, ey - 3, '#ffffff', 2, 2);
-    pc.dot(ex + 1.5, ey + 2, '#ffffff', 1, 1);
+  const eyePose = chaseTail > 0.15 ? { ...p, lookX: 1.35 * chaseTail, lookY: 0.45 * chaseTail } : p;
+  drawEyes(H, eyePose, [hx - 8.5, hx + 8.5], hy - 1, IRIS, {
+    brow: FOX[0],
+    peaceful: yawn > 0.25,
+    wide: (sniff + playBow) * 0.55,
+  });
+
+  // nariz, boca (bostezo o gruñido) y mejillas
+  H.part(ellipse(hx, hy + 4.5 - noseBob, 2.4, 1.6), SOCK, { cx: hx, cy: hy + 4, r: 2.4 });
+  H.dot(hx - 0.8, hy + 3.7 - noseBob, '#8a6470');
+  if (yawn > 0.2) {
+    H.part(ellipse(hx, hy + 8.2, 2.5 * yawn, 2.9 * yawn), ['#3a141a', '#d86878'], {
+      cx: hx,
+      cy: hy + 8.2,
+      r: 2.4,
+      noInnerLine: true,
+    });
+  } else if (p.isAngry) {
+    H.part(ellipse(hx, hy + 8, 3.2, 1.8), ['#2a0c12', '#b84050'], { cx: hx, cy: hy + 8, r: 3, noInnerLine: true });
+    H.dot(hx - 2.3, hy + 7.2, '#fffaf0', 0.9, 1.3);
+    H.dot(hx + 1.5, hy + 7.2, '#fffaf0', 0.9, 1.3);
+  } else {
+    H.dot(hx - 2, hy + 7, '#5a2a2a', 1.2, 1);
+    H.dot(hx + 1, hy + 7, '#5a2a2a', 1.2, 1);
   }
-  // nariz, boca y mejillas
-  pc.part(ellipse(hx, hy + 4.5, 2.4, 1.6), SOCK, { cx: hx, cy: hy + 4, r: 2.4 });
-  pc.dot(hx - 0.8, hy + 3.7, '#8a6470');
-  pc.dot(hx - 2, hy + 7, '#5a2a2a', 1.2, 1);
-  pc.dot(hx + 1, hy + 7, '#5a2a2a', 1.2, 1);
-  pc.dot(hx - 15, hy + 4, '#ff8a8a', 3, 1.2);
-  pc.dot(hx + 12, hy + 4, '#ff8a8a', 3, 1.2);
-  if (happy) {
+  H.dot(hx - 15, hy + 4, '#ff8a8a', 3, 1.2);
+  H.dot(hx + 12, hy + 4, '#ff8a8a', 3, 1.2);
+
+  if (p.isHappy) {
     for (const [i, x0] of [[0, hx - 20], [1, hx + 18]] as const) {
-      const u = Math.max(0, pk - i * 0.25);
+      const u = Math.max(0, p.pk - i * 0.25);
       if (u <= 0 || u > 1) continue;
       heart(pc, x0 + Math.sin(u * 9) * 1.5, hy - 14 - u * 16);
     }
+  }
+  if (p.isAngry) {
+    angerMark(pc, hx + 19, hy - 15, p.pk / 2.25);
+    if (!s.still) sparkPop(pc, hx, hy + 8, (p.pk % 0.9) / 0.9, '#ff8a2a', '#cfd6e6', 4, 11);
   }
 };
 
@@ -625,23 +698,44 @@ const fireFox =
     const { k } = st;
     const face = st.fur.slice(1);
     const aura = st.proud ? Math.max(0, Math.min(AURA_LEVELS.length - 1, Math.round(s.aura ?? 0))) : 0;
-    const pk = s.poke ?? Infinity;
-    const happy = pk < 1.3;
-    // Al tocarlo, el fuego se aviva.
-    const flare = happy ? 1 + 0.5 * (1 - pk / 1.3) : 1;
-    // Se dibuja en el espacio de la cría y se escala desde el suelo.
-    const S =
-      (f: Fn): Fn =>
-      (c) => {
-        c.translate(48, 86);
-        c.scale(k, k);
-        c.translate(-48, -86);
-        f(c);
-      };
-    const X = (x: number) => 48 + (x - 48) * k;
-    const Y = (y: number) => 86 - (86 - y) * k;
-    const dot = (x: number, y: number, hex: string, w = 1, h = 1) => pc.dot(X(x), Y(y), hex, w * k, h * k);
-    const line = (pts: Pt[], hex: string) => pc.line(pts.map(([x, y]) => [X(x), Y(y)] as const), hex);
+    const p = beastPose(t, s, {
+      seed: st.proud ? 3 : 2,
+      breathRate: st.proud ? 1.55 : 2.1,
+      dur: st.proud ? 2.65 : 2.35,
+      allowAuraAction: st.proud && aura > 0,
+    });
+    const { act, breath, lift } = p;
+
+    // 4 acciones propias por etapa:
+    // Joven (Ascuín): a1 = estornudo/bufido de chispas; a2 = patrulla alerta; a3 = látigo de cola ígnea; a4 = postura ágil de brasa.
+    // Adulto (Dracoígneo): a1 = alzamiento regio / rugido contenido; a2 = escaneo regio; a3 = sacudida de melena real; a4 = meditación ígnea.
+    const inhale = !st.proud && act.kind === 'a1' ? smoothstep(Math.min(1, act.u / 0.4)) * (1 - smoothstep((act.u - 0.36) / 0.12)) : 0;
+    const sneeze = !st.proud && act.kind === 'a1' && act.u >= 0.38 ? bell((act.u - 0.38) / 0.48, 0.16, 0.55) : 0;
+    const shakeOff = !st.proud && act.kind === 'a1' && act.u > 0.65 ? Math.sin((act.u - 0.65) * 28) * bell((act.u - 0.65) / 0.35, 0.15, 0.4) : 0;
+    const patrol = !st.proud && act.kind === 'a2' ? Math.sin(act.u * Math.PI * 2) * act.env : 0;
+    const tailWhip = !st.proud && act.kind === 'a3' ? act.env : 0;
+    const emberStance = !st.proud && act.kind === 'a4' ? act.env : 0;
+
+    const regalRaise = st.proud && act.kind === 'a1' ? bell(act.u, 0.25, 0.32) : 0;
+    const regalScan = st.proud && act.kind === 'a2' ? Math.sin(act.u * Math.PI * 2) * act.env : 0;
+    const maneShake = st.proud && act.kind === 'a3' ? act.env : 0;
+    const fireMeditate = st.proud && act.kind === 'a4' ? act.env : 0;
+    const auraGather = st.proud && aura > 0 && act.kind === 'a5' && act.u < 0.3 ? bell(act.u / 0.3, 0.35, 0.3) : 0;
+    const auraSolar = st.proud && aura > 0 && act.kind === 'a5' && act.u >= 0.24 ? bell((act.u - 0.24) / 0.76, 0.16, 0.32) : 0;
+
+    const flare =
+      1 +
+      p.happyEnv * 0.5 +
+      p.angryEnv * 0.9 +
+      sneeze * 0.68 +
+      tailWhip * 0.45 +
+      emberStance * 0.52 +
+      regalRaise * 0.56 +
+      fireMeditate * 0.48 +
+      auraSolar * 0.25 -
+      auraGather * 0.2 -
+      inhale * 0.18;
+
     const poly =
       (pts: Pt[]): Fn =>
       (c) => {
@@ -649,46 +743,50 @@ const fireFox =
         for (const q of pts.slice(1)) c.lineTo(...q);
         c.closePath();
       };
+
     /** Llama realista: silueta de varias puntas y, dentro, un núcleo más claro. */
-    const fire = (x: number, y: number, w: number, h: number, ang: number, ph: number, ramp: Ramp, glow = 0.75) => {
+    const fire = (pen: Pen, x: number, y: number, w: number, h: number, ang: number, ph: number, ramp: Ramp, glow = 0.75) => {
       const hh = h * flare;
       const opts = { cx: x + Math.sin(ang) * hh * 0.15, cy: y - Math.cos(ang) * hh * 0.15, r: hh * glow, lightX: 0, lightY: 0, noInnerLine: true };
-      pc.part(S(blaze(x, y, w, hh, ang, t, ph)), ramp, opts);
-      pc.part(S(blaze(x, y, w * 0.55, hh * 0.6, ang, t, ph + 1.3)), ramp.slice(3), { ...opts, r: hh * glow * 0.6 });
+      pen.part(blaze(x, y, w, hh, ang, t, ph), ramp, opts);
+      pen.part(blaze(x, y, w * 0.55, hh * 0.6, ang, t, ph + 1.3), ramp.slice(3), { ...opts, r: hh * glow * 0.6 });
     };
     /** Fuego realista ascendente en 3 capas (exterior, cuerpo vivo y núcleo incandescente). */
-    const realFire = (x: number, y: number, w: number, h: number, lean: number, ph: number, ramp: Ramp) => {
+    const realFire = (pen: Pen, x: number, y: number, w: number, h: number, lean: number, ph: number, ramp: Ramp) => {
       const hh = h * flare;
       const opts = { cx: x + lean * 0.3, cy: y - hh * 0.45, r: hh * 0.65, lightX: 0, lightY: 0, noInnerLine: true };
-      pc.part(S(realFlame(x, y, w, hh, lean, t, ph)), ramp.slice(0, 4), opts);
-      pc.part(S(realFlame(x, y, w * 0.72, hh * 0.8, lean * 0.9, t, ph + 0.9)), ramp.slice(2, 5), { ...opts, r: hh * 0.5 });
-      pc.part(S(realFlame(x, y, w * 0.4, hh * 0.52, lean * 0.75, t, ph + 1.8)), ramp.slice(4), { ...opts, r: hh * 0.35 });
+      pen.part(realFlame(x, y, w, hh, lean, t, ph), ramp.slice(0, 4), opts);
+      pen.part(realFlame(x, y, w * 0.72, hh * 0.8, lean * 0.9, t, ph + 0.9), ramp.slice(2, 5), { ...opts, r: hh * 0.5 });
+      pen.part(realFlame(x, y, w * 0.4, hh * 0.52, lean * 0.75, t, ph + 1.8), ramp.slice(4), { ...opts, r: hh * 0.35 });
     };
-    const breath = Math.sin(t * 2);
-    const hp = happy ? pk : (t % 8) + 1;
-    const hop = hp < 0.45 ? Math.sin((hp / 0.45) * Math.PI) : 0;
-    const land = hp > 0.45 && hp < 0.6 ? 1 - (hp - 0.45) / 0.15 : 0;
-    const run = runOf(s);
-    const lift = run ? run.lift : -hop * (happy ? 7 : 3) + land;
-    const blink = !happy && !run && (t % 4.3 < 0.12 || (t + 1.7) % 10 < 0.1);
-    const twitch = (t % 6.7 < 0.16 ? 1 : 0) * 2.5;
-    const sway = run ? run.c * 3 : Math.sin(t * 1.5) * (happy ? 2 : 1);
-    const lookPhase = t % 10;
-    const look = run ? -1.5 : lookPhase > 5 && lookPhase < 6.3 ? -1 : lookPhase > 6.3 && lookPhase < 7.6 ? 1 : 0;
+
+    const P = penOf(pc, k);
+    const sway =
+      p.sway +
+      sneeze * Math.sin(act.u * 26) * 1.2 +
+      tailWhip * Math.sin(act.u * Math.PI * 4) * 3.1 +
+      regalRaise * Math.sin(t * 7) * 0.9 +
+      fireMeditate * Math.sin(t * 4.5) * 0.8 +
+      auraSolar * Math.sin(t * 9) * 1.3;
     const rise = st.proud ? 3.8 : 1.5;
-    const by = 70 - rise + lift + breath * 0.4;
-    const hx = 48 + look * 1.2 + Math.sin(t * 0.6) * 0.6;
+    const by = 70 - rise + lift + breath * 0.4 + regalRaise * -0.9 + emberStance * 1.8 + auraGather * 2.2 - auraSolar * 1.8;
+    const hx = 48 + (s.run !== undefined ? -1.5 : p.lookX * 0.9 + Math.sin(t * 0.6) * 0.5);
     const hy = 45 - rise * 1.3 + lift + breath * 0.6;
     const auraFire = AURA_FIRE[aura];
-    const fireRamp = FIRE;
+    const fireRamp = auraSolar > 0.3 ? auraFire : FIRE;
 
-    // Aura: llamas orgánicas ascendentes detrás del zorro desde la altura de las piernas, nunca desde el suelo.
+    const bodySx = 1 + inhale * 0.05 + emberStance * 0.05 + regalRaise * 0.045 + auraGather * 0.05 + auraSolar * 0.05 + p.stomp * 0.05;
+    const bodySy = 1 - inhale * 0.03 - emberStance * 0.04 + regalRaise * 0.025 - auraGather * 0.04 + auraSolar * 0.04 - p.stomp * 0.04;
+    const bodyRot = p.shake * 0.025 + regalScan * 0.035 + tailWhip * 0.045;
+    const B = xformPen(P, 48, 86, { rot: bodyRot, sx: bodySx, sy: bodySy, dx: p.shake * 0.5 });
+
+    // Aura: llamas orgánicas ascendentes detrás del zorro desde la altura de las piernas, esparcidas a los lados en Llamarada solar.
     if (aura > 0) {
-      auraFx(pc, t, aura, 'fire', auraFire, s.still);
-      pc.part(S(ellipse(48, 63 + lift * 0.4, 17 + aura, 16 + aura)), auraFire.slice(1, 4), {
+      auraFx(pc, t, aura, 'fire', auraFire, s.still, auraSolar);
+      B.part(ellipse(48, 63 + lift * 0.4, 17 + aura + auraSolar * 6 - auraGather * 2, 15 + aura + auraSolar * 1.5), auraSolar > 0.3 ? auraFire.slice(2, 5) : auraFire.slice(1, 4), {
         cx: 48,
         cy: 61 + lift * 0.4,
-        r: 18 + aura,
+        r: 18 + aura + auraSolar * 3,
         lightX: 0,
         lightY: 0,
         noInnerLine: true,
@@ -697,18 +795,19 @@ const fireFox =
       for (let i = 0; i < n; i++) {
         const u = i / (n - 1) - 0.5;
         const lick = Math.max(0, Math.sin(t * (4.1 + (i % 3) * 0.8) + i * 1.9));
-        const bx = 48 + u * (38 + aura * 2.5);
+        const bx = 48 + u * (38 + aura * 2.5 + auraSolar * 12 - auraGather * 5);
         const by0 = 70 + lift * 0.4 + Math.abs(u) * 4;
-        const lean = u * 16;
-        const h = (36 + aura * 4) * (1 - Math.abs(u) * 0.34) + lick * 9;
-        realFire(bx, by0, 7.8 + (1 - Math.abs(u)) * 2.4, h, lean, i * 0.85, auraFire);
+        const lean = u * (16 + auraSolar * 26);
+        const h = ((36 + aura * 4) * (1 - Math.abs(u) * 0.34) + lick * 9) * (1 - auraGather * 0.16 - auraSolar * 0.12);
+        realFire(B, bx, by0, 7.8 + (1 - Math.abs(u)) * 2.4 + auraSolar * 1.1, h, lean, i * 0.85, auraFire);
       }
       if (!s.still) {
-        for (let i = 0; i < 4 + aura; i++) {
+        for (let i = 0; i < 4 + aura + Math.round(auraSolar * 6); i++) {
           const ph = (t * (0.65 + (i % 3) * 0.12) + i * 0.23) % 1;
-          const wx = 48 + Math.sin(i * 4.7) * (20 + aura * 2) + Math.sin(t * 4 + i) * 2;
-          const wy = 54 - ph * (36 + aura * 3);
-          pc.part(S(realFlame(wx, wy, 1.5 * (1 - ph * 0.4), 4.2 * (1 - ph * 0.3), Math.sin(t + i) * 1.5, t, i)), auraFire.slice(3), {
+          const side = i % 2 ? 1 : -1;
+          const wx = 48 + Math.sin(i * 4.7) * (20 + aura * 2) + side * auraSolar * (8 + ph * 14) + Math.sin(t * 4 + i) * 2;
+          const wy = 56 - ph * (32 + aura * 3);
+          B.part(realFlame(wx, wy, 1.5 * (1 - ph * 0.4), 4.2 * (1 - ph * 0.3), Math.sin(t + i) * 1.5, t, i), auraFire.slice(3), {
             cx: wx,
             cy: wy - 2,
             r: 3,
@@ -731,10 +830,8 @@ const fireFox =
         c.moveTo(53, 83 + lift);
         c.quadraticCurveTo(72, 85.5 + lift, 82, 74.5 + lift);
         c.quadraticCurveTo(86.5, 62.5 + lift * 0.85, 82 + sw * 0.4, 48 + lift * 0.7);
-        // Lengua derecha rizada hacia fuera.
         c.quadraticCurveTo(85.5 + sw * 0.7 + f2, 43 + lift * 0.65, 84 + sw * 0.8 + f2, 37 - (fh - 1) * 4 + lift * 0.6);
         c.quadraticCurveTo(81.5 + sw * 0.7, 42 + lift * 0.65, 80 + sw * 0.65, 43 + lift * 0.65);
-        // Gran aguja central en S hasta la base-media de las orejas.
         c.bezierCurveTo(
           83.5 + sw * 0.8 + f1 * 0.5,
           36 + lift * 0.6,
@@ -751,7 +848,6 @@ const fireFox =
           73.5 + sw * 0.6,
           41 + lift * 0.65,
         );
-        // Lengua izquierda junto a la mejilla.
         c.quadraticCurveTo(70.5 + sw * 0.5 + f3, 40 + lift * 0.65, 68.5 + sw * 0.5 + f3, 37 - (fh - 1) * 3 + lift * 0.6);
         c.quadraticCurveTo(68 + sw * 0.35, 45 + lift * 0.7, 69 + sw * 0.2, 53 + lift * 0.75);
         c.quadraticCurveTo(64, 65 + lift * 0.9, 54, 71 + lift);
@@ -770,26 +866,24 @@ const fireFox =
       const hyT = 42.5 + lift * 0.65 + Math.sin(t * 6.5) * 0.7;
 
       // 1) Silueta única con degradado térmico difuminado desde rojo más oscuro y aclarado más arriba.
-      pc.part(S(tailOutline), TAIL_GRADIENT, { cx: X(hxT), cy: Y(hyT), r: 20.5 * k, lightX: 0, lightY: 0, dither: 3.2 });
+      B.part(tailOutline, TAIL_GRADIENT, { cx: hxT, cy: hyT, r: 20.5, lightX: 0, lightY: 0, dither: 3.2 });
 
       // 2) Cinta luminosa interior que extiende el brillo difuminado hacia la aguja central en S.
-      pc.part(
-        S(
-          clipped(
-            tube(
-              hxT,
-              hyT + 2,
-              76.2 + sw * 0.75 - f1 * 0.2,
-              35.5 + lift * 0.6,
-              77.6 + sw * 0.95 + f1 * 0.6,
-              28 - (fh - 1) * 3.5 + lift * 0.52,
-              4.1,
-              1.4,
-            ),
+      B.part(
+        clipped(
+          tube(
+            hxT,
+            hyT + 2,
+            76.2 + sw * 0.75 - f1 * 0.2,
+            35.5 + lift * 0.6,
+            77.6 + sw * 0.95 + f1 * 0.6,
+            28 - (fh - 1) * 3.5 + lift * 0.52,
+            4.1,
+            1.4,
           ),
         ),
         ['#ff9428', '#ffc43e', '#ffea80', '#fffbe0'],
-        { cx: X(hxT), cy: Y(hyT - 2), r: 12 * k, lightX: 0, lightY: 0, noInnerLine: true, dither: 3.2 },
+        { cx: hxT, cy: hyT - 2, r: 12, lightX: 0, lightY: 0, noInnerLine: true, dither: 3.2 },
       );
 
       // 3) Chispas nítidas alrededor de las puntas de la llama.
@@ -804,40 +898,67 @@ const fireFox =
           ] as const
         ).entries()) {
           const ph = (t * sp + i * 0.21) % 1;
-          dot(77.5 + sw + ox + Math.sin(t * 4 + i * 2) * 1.2, 19 + lift * 0.5 + oy - ph * 9, col, 1.3, 1.3);
+          B.dot(77.5 + sw + ox + Math.sin(t * 4 + i * 2) * 1.2, 19 + lift * 0.5 + oy - ph * 9, col, 1.3, 1.3);
         }
       }
     } else {
       const tl: [number, number, number, number, number, number] = [55, 81 + lift, 89, 80 + lift, 82 + sway * 3, 38 + lift * 0.6];
       const tailW = 10.6;
-      pc.part(S(bushyTail(...tl, 0, 1, tailW)), st.fur, { cx: (tl[0] + tl[4]) / 2, cy: 62, r: 16 });
-      pc.part(S(bushyTail(...tl, 0.7, 1, tailW)), blend(st.fur, CREAM, 0.35), { cx: tl[4], cy: tl[5] + 4, r: 9, noInnerLine: true });
-      pc.part(S(bushyTail(...tl, 0.76, 1, tailW)), blend(st.fur, CREAM, 0.7), { cx: tl[4], cy: tl[5] + 4, r: 8.5, noInnerLine: true });
-      pc.part(S(bushyTail(...tl, 0.82, 1, tailW)), CREAM, { cx: tl[4], cy: tl[5] + 4, r: 8, noInnerLine: true });
+      B.part(bushyTail(...tl, 0, 1, tailW), st.fur, { cx: (tl[0] + tl[4]) / 2, cy: 62, r: 16 });
+      B.part(bushyTail(...tl, 0.7, 1, tailW), blend(st.fur, CREAM, 0.35), { cx: tl[4], cy: tl[5] + 4, r: 9, noInnerLine: true });
+      B.part(bushyTail(...tl, 0.76, 1, tailW), blend(st.fur, CREAM, 0.7), { cx: tl[4], cy: tl[5] + 4, r: 8.5, noInnerLine: true });
+      B.part(bushyTail(...tl, 0.82, 1, tailW), CREAM, { cx: tl[4], cy: tl[5] + 4, r: 8, noInnerLine: true });
       const ang = Math.atan2(tl[4] - tl[2], -(tl[5] - tl[3]));
-      fire(tl[4] - Math.sin(ang) * 3, tl[5] + Math.cos(ang) * 3, 5.2, 15, ang, 0, fireRamp);
+      fire(B, tl[4] - Math.sin(ang) * 3, tl[5] + Math.cos(ang) * 3, 5.2, 15, ang, 0, fireRamp);
     }
 
-    // Manto ígneo tras los hombros (solo forma final) + llamas de los hombros.
+    const headRot =
+      p.headRot +
+      patrol * 0.14 +
+      regalScan * 0.1 +
+      inhale * -0.14 +
+      sneeze * 0.16 +
+      shakeOff * 0.14 +
+      tailWhip * 0.11 +
+      regalRaise * -0.11 +
+      auraGather * 0.09 -
+      auraSolar * 0.07 +
+      (maneShake > 0 ? Math.sin(act.u * Math.PI * 6) * 0.13 * maneShake : 0) +
+      p.angryEnv * 0.05;
+    const headDy =
+      inhale * -2.2 +
+      sneeze * 2.5 +
+      emberStance * 2.2 +
+      regalRaise * -2.4 +
+      auraGather * 3.2 -
+      auraSolar * 2.2 +
+      maneShake * 1.5 +
+      fireMeditate * -0.8 +
+      p.stomp * 1.4;
+    const headDx = regalScan * 1.1 + tailWhip * 1.2;
+
+    // Manto ígneo tras los hombros (solo forma final) + llamas de los hombros (rotan parcialmente con los hombros).
+    const M = xformPen(B, hx, hy + 13, { rot: headRot * 0.3, dy: headDy * 0.45 - breath * 0.25 });
     if (st.proud) {
+      const sp = regalRaise * 1.8 + maneShake * 1.6 + auraSolar * 2.4 + p.angryEnv * 1.5;
       for (const d of [-1, 1]) {
         const mPts: Pt[] = [
           [hx + d * 6, hy + 12],
-          [hx + d * 19, hy + 10],
-          [hx + d * 24, hy + 17],
-          [hx + d * 16, hy + 20],
-          [hx + d * 20, hy + 25],
+          [hx + d * (19 + sp), hy + 10 - sp * 0.4],
+          [hx + d * (24 + sp), hy + 17],
+          [hx + d * (16 + sp * 0.5), hy + 20],
+          [hx + d * (20 + sp * 0.5), hy + 25],
           [hx + d * 8, hy + 24],
         ];
-        pc.part(S(poly(d < 0 ? mPts.slice().reverse() : mPts)), st.fur, { cx: hx + d * 14, cy: hy + 17, r: 12 });
-        fire(hx + d * 15, hy + 11, 3.4, 10.5, d * 0.55, d * 1.9, fireRamp);
+        M.part(poly(d < 0 ? mPts.slice().reverse() : mPts), st.fur, { cx: hx + d * 14, cy: hy + 17, r: 12 });
+        fire(M, hx + d * (15 + sp * 0.6), hy + 11 - sp * 0.3, 3.4, 10.5, d * 0.55, d * 1.9, fireRamp);
       }
     }
 
     // Muslos, cuerpo, pecho y patas.
-    for (const d of [-1, 1]) pc.part(S(ellipse(48 + d * 11, 79 + lift, 7.5 + (st.proud ? 0.5 : 0), 7)), st.fur, { cx: 48 + d * 11, cy: 78 + lift, r: 7.5 });
-    pc.part(S(ellipse(48, by, st.proud ? 13 : 13.5, 14 + rise - land)), st.fur, { cx: 48, cy: by, r: 15, lightX: -0.3 });
-    pc.part(S(furry(48, by + 1, 7.8, 10.5 + rise + breath * 0.3, 0.6, Math.PI - 0.6, st.proud ? 4 : 3, 2.4)), CREAM, {
+    for (const d of [-1, 1]) B.part(ellipse(48 + d * 11, 79 + lift, 7.5 + (st.proud ? 0.5 : 0), 7), st.fur, { cx: 48 + d * 11, cy: 78 + lift, r: 7.5 });
+    B.part(ellipse(48, by, st.proud ? 13 : 13.5, 14 + rise - p.land), st.fur, { cx: 48, cy: by, r: 15, lightX: -0.3 });
+    B.part(furry(48, by + 1, 7.8 + breath * 0.25, 10.5 + rise + breath * 0.35, 0.6, Math.PI - 0.6, st.proud ? 4 : 3, 2.4), CREAM, {
       cx: 48,
       cy: by - 3,
       r: 11,
@@ -845,33 +966,40 @@ const fireFox =
       noInnerLine: true,
     });
     if (st.proud) {
-      pc.part(
-        S(poly([[48, by - 6], [51.5, by - 1], [48, by + 4], [44.5, by - 1]])),
+      const pulse = 1 + breath * 0.08 + regalRaise * 0.2 + auraSolar * 0.3;
+      B.part(
+        poly([
+          [48, by - 1 - 5 * pulse],
+          [48 + 3.5 * pulse, by - 1],
+          [48, by - 1 + 5 * pulse],
+          [48 - 3.5 * pulse, by - 1],
+        ]),
         fireRamp.slice(2),
         { cx: 48, cy: by - 1, r: 4.5, lightX: 0, lightY: 0, noInnerLine: true },
       );
     }
     for (const lx of [43, 53]) {
       const d = lx < 48 ? -1 : 1;
-      const ly = lift * 0.9 + (run ? run.foot(d) : 0);
-      pc.part(S(tube(lx, by, lx, by + 8, lx, 84 + ly, 4, 3.2)), st.fur, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
+      const stepStance = emberStance > 0 ? Math.max(0, d * Math.sin(act.u * Math.PI * 2)) * 2.4 * emberStance : 0;
+      const ly = lift * 0.9 + (s.run !== undefined ? p.foot(d) : -stepStance);
+      B.part(tube(lx, by, lx, by + 8, lx, 84 + ly, 4, 3.2), st.fur, { cx: lx, cy: by + 4, r: 8, noInnerLine: true });
       if (st.proud) {
-        pc.part(S(tube(lx, 73 + ly, lx, 80 + ly, lx, 84.5 + ly, 3.6, 3.7)), OBSIDIAN, { cx: lx, cy: 79, r: 5 });
-        line([[lx - 2.6, 74.5 + ly], [lx, 75.5 + ly], [lx + 2.6, 74.5 + ly]], fireRamp[4]);
-        fire(lx + d * 2.5, 75.5 + ly, 1.8, 6.2, d * 0.65, lx, fireRamp);
+        B.part(tube(lx, 73 + ly, lx, 80 + ly, lx, 84.5 + ly, 3.6, 3.7), OBSIDIAN, { cx: lx, cy: 79, r: 5 });
+        B.line([[lx - 2.6, 74.5 + ly], [lx, 75.5 + ly], [lx + 2.6, 74.5 + ly]], fireRamp[4]);
+        fire(B, lx + d * 2.5, 75.5 + ly, 1.8, 6.2, d * 0.65, lx, fireRamp);
       } else {
-        pc.part(S(tube(lx, 77 + ly, lx, 81 + ly, lx, 84.5 + ly, 3.3, 3.5)), SOCK, { cx: lx, cy: 80, r: 4 });
-        line([[lx - 2.2, 77.5 + ly], [lx + 2.2, 77.5 + ly]], fireRamp[3]);
+        B.part(tube(lx, 77 + ly, lx, 81 + ly, lx, 84.5 + ly, 3.3, 3.5), SOCK, { cx: lx, cy: 80, r: 4 });
+        B.line([[lx - 2.2, 77.5 + ly], [lx + 2.2, 77.5 + ly]], fireRamp[3]);
       }
-      for (const cx of [lx - 1.8, lx, lx + 1.8]) dot(cx, 84.4 + ly, '#e8dccf', 0.8, 0.8);
+      for (const cx of [lx - 1.8, lx, lx + 1.8]) B.dot(cx, 84.4 + ly, '#e8dccf', 0.8, 0.8);
     }
 
-    // Collar de pelo largo: en joven ya tiene un collar crema; en adulto, melena real en capas.
+    // Collar de pelo largo: se mueve solidariamente con transición cuello-cabeza.
     if (st.ruff === 'young') {
-      pc.part(S(furry(hx, hy + 13.5, 14.5, 5.2, 0.08, Math.PI - 0.08, 7, 3)), CREAM, { cx: hx, cy: hy + 11, r: 15, lightX: -0.2 });
+      M.part(furry(hx, hy + 13.5, 14.5, 5.2, 0.08, Math.PI - 0.08, 7, 3), CREAM, { cx: hx, cy: hy + 11, r: 15, lightX: -0.2 });
       for (const d of [-1, 1]) {
         const tuft: Pt[] = [[13, 9], [19, 12], [15, 16], [11, 14]];
-        pc.part(S(poly((d < 0 ? tuft.slice().reverse() : tuft).map(([x, y]) => [hx + d * x, hy + y]))), fireRamp.slice(1, 5), {
+        M.part(poly((d < 0 ? tuft.slice().reverse() : tuft).map(([x, y]) => [hx + d * x, hy + y])), fireRamp.slice(1, 5), {
           cx: hx + d * 15,
           cy: hy + 12,
           r: 5,
@@ -879,41 +1007,45 @@ const fireFox =
         });
       }
     } else {
-      pc.part(S(furry(hx, hy + 13.5, 17.5, 7, 0.05, Math.PI - 0.05, 9, 4.5)), st.fur, { cx: hx, cy: hy + 11, r: 18, lightX: -0.3 });
-      pc.part(S(furry(hx, hy + 12.5, 15, 5.5, 0.1, Math.PI - 0.1, 7, 3.8)), CREAM, { cx: hx, cy: hy + 10, r: 15, lightX: 0, noInnerLine: true });
+      M.part(furry(hx, hy + 13.5, 17.5, 7, 0.05, Math.PI - 0.05, 9, 4.5), st.fur, { cx: hx, cy: hy + 11, r: 18, lightX: -0.3 });
+      M.part(furry(hx, hy + 12.5, 15, 5.5, 0.1, Math.PI - 0.1, 7, 3.8), CREAM, { cx: hx, cy: hy + 10, r: 15, lightX: 0, noInnerLine: true });
     }
+
+    // Cabeza completa (cuernos, coronilla, orejas, cara, ojos, boca) alrededor del cuello.
+    const H = xformPen(B, hx, hy + 11, { rot: headRot, dx: headDx, dy: headDy });
 
     // Cuernos curvos de obsidiana detrás de la llama coronaria (solo adulto).
     if (st.proud) {
       for (const d of [-1, 1]) {
-        pc.part(S(tube(hx + d * 5.5, hy - 10, hx + d * 10, hy - 16, hx + d * 11, hy - 22, 2.3, 0.9)), OBSIDIAN, {
+        H.part(tube(hx + d * 5.5, hy - 10, hx + d * 10, hy - 16, hx + d * 11, hy - 22, 2.3, 0.9), OBSIDIAN, {
           cx: hx + d * 8,
           cy: hy - 16,
           r: 6,
         });
-        line([[hx + d * 6.5, hy - 12], [hx + d * 9.5, hy - 16.5], [hx + d * 10.8, hy - 20.5]], OBSIDIAN[3]);
+        H.line([[hx + d * 6.5, hy - 12], [hx + d * 9.5, hy - 16.5], [hx + d * 10.8, hy - 20.5]], OBSIDIAN[3]);
       }
     }
     // Penacho de llama en la coronilla (en joven y adulto).
-    fire(hx, hy - 13.5, st.proud ? 3.5 : 2.6, st.proud ? 11.5 : 8, sway * 0.04, 1.8, fireRamp);
+    fire(H, hx, hy - 13.5, st.proud ? 3.5 : 2.6, st.proud ? 11.5 : 8, sway * 0.04, 1.8, fireRamp);
 
-    // Orejas: más largas y con más fuego al evolucionar.
+    // Orejas: más largas y con más fuego al evolucionar, independientes con pin-back en enfado/inhalación.
     const earH = st.proud ? 32 : 31.5;
+    const pin = p.angryEnv * 4.5 + p.annoyedEnv * 2 + inhale * 3;
     for (const d of [-1, 1]) {
-      const tw = d < 0 ? twitch : 0;
+      const tw = (d < 0 ? p.twitchL * 2.5 : p.twitchR * 2.3) + pin + patrol * d * 1.4;
       const base1: Pt = [hx + d * 16, hy - 5];
-      const tip: Pt = [hx + d * (18.5 + tw * 0.3), hy - earH + tw];
+      const tip: Pt = [hx + d * (18.5 + tw * 0.32), hy - earH + tw];
       const base2: Pt = [hx + d * 4, hy - 12];
-      pc.part(S(tri(...base1, ...tip, ...base2)), face, { cx: hx + d * 12, cy: hy - 16, r: 10, lightX: d < 0 ? -0.45 : 0 });
-      pc.part(S(tri(hx + d * 14, hy - 8, tip[0], tip[1] + 5, hx + d * 8, hy - 12)), EAR_IN, {
+      H.part(tri(...base1, ...tip, ...base2), face, { cx: hx + d * 12, cy: hy - 16, r: 10, lightX: d < 0 ? -0.45 : 0 });
+      H.part(tri(hx + d * 14, hy - 8, tip[0], tip[1] + 5, hx + d * 8, hy - 12), EAR_IN, {
         cx: hx + d * 12,
         cy: hy - 14,
         r: 6,
         noInnerLine: true,
       });
       const u = 1 - st.burn;
-      const lerp = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-      pc.part(S(tri(...lerp(base1, tip), ...tip, ...lerp(base2, tip))), fireRamp, {
+      const mixPt = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+      H.part(tri(...mixPt(base1, tip), ...tip, ...mixPt(base2, tip)), fireRamp, {
         cx: tip[0],
         cy: tip[1] + 3,
         r: 5,
@@ -921,13 +1053,13 @@ const fireFox =
         lightY: 0,
         noInnerLine: true,
       });
-      fire(tip[0], tip[1] + 2.5, st.proud ? 2.4 : 2.1, st.proud ? 8 : 7, d * 0.16, d * 3, fireRamp);
+      fire(H, tip[0], tip[1] + 2.5, st.proud ? 2.4 : 2.1, st.proud ? 8 : 7, d * 0.16, d * 3, fireRamp);
     }
 
     // Cabeza: menos redonda y con mechones más afilados en joven y adulto.
     const hr = 18.5 - st.fierce * 2.4;
-    pc.part(
-      S((c) => {
+    H.part(
+      (c) => {
         c.ellipse(hx, hy, hr, 15 - st.fierce * 1.6, 0, 0, Math.PI * 2);
         for (const d of [-1, 1]) {
           const tuft: Pt[] = st.proud
@@ -938,63 +1070,121 @@ const fireFox =
           for (const [x, y] of pts.slice(1)) c.lineTo(hx + d * x, hy + y);
           c.closePath();
         }
-      }),
+      },
       face,
       { cx: hx, cy: hy, r: 21, lightX: -0.2, lightY: -0.55 },
     );
-    pc.part(
-      S((c) => {
+    H.part(
+      (c) => {
         c.ellipse(hx - 6, hy + 7, 8, 6 + st.fierce, 0.2, 0, Math.PI * 2);
         c.moveTo(hx + 14, hy + 7);
         c.ellipse(hx + 6, hy + 7, 8, 6 + st.fierce, -0.2, 0, Math.PI * 2);
-      }),
+      },
       CREAM,
       { cx: hx, cy: hy + 5, r: 14, lightX: 0, lightY: -0.8, noInnerLine: true },
     );
-    // Marca de llama en la frente (rellena) y rayas en las mejillas.
     const mark = fireRamp[4];
     const m = 4 + st.fierce * 3;
-    pc.part(
-      S(poly([[hx, hy - 5 - m], [hx + 2.5, hy - 6.5], [hx, hy - 5], [hx - 2.5, hy - 6.5]])),
+    H.part(
+      poly([[hx, hy - 5 - m], [hx + 2.5, hy - 6.5], [hx, hy - 5], [hx - 2.5, hy - 6.5]]),
       fireRamp.slice(2),
       { cx: hx, cy: hy - 7, r: 4, lightX: 0, lightY: 0, noInnerLine: true },
     );
     if (st.proud)
       for (const d of [-1, 1]) {
-        line([[hx + d * (hr - 0.5), hy + 0.5], [hx + d * (hr - 5.5), hy + 2.5]], mark);
-        line([[hx + d * (hr - 1), hy + 3.5], [hx + d * (hr - 4.5), hy + 4.5]], mark);
+        H.line([[hx + d * (hr - 0.5), hy + 0.5], [hx + d * (hr - 5.5), hy + 2.5]], mark);
+        H.line([[hx + d * (hr - 1), hy + 3.5], [hx + d * (hr - 4.5), hy + 4.5]], mark);
       }
 
-    // ojos: más rasgados con la edad, con ceja que baja hacia el centro
+    // ojos: más rasgados con la edad, con soporte de fastidio/enfado/inhalación
     for (const d of [-1, 1]) {
       const ex = hx + d * 8;
       const ey = hy - 1;
-      if (happy) {
-        line([[ex - 3.5, ey + 1], [ex - 1.5, ey - 1.5], [ex + 1.5, ey - 1.5], [ex + 3.5, ey + 1]], EYE[0]);
+      if (p.isHappy) {
+        H.line([[ex - 3.5, ey + 1], [ex - 1.5, ey - 1.5], [ex + 1.5, ey - 1.5], [ex + 3.5, ey + 1]], EYE[0]);
         continue;
       }
-      if (blink) {
-        line([[ex - 3.5, ey + 1], [ex + 3.5, ey + 1]], EYE[0]);
+      if (p.blink || inhale > 0.45) {
+        H.line([[ex - 3.5, ey + 1], [ex + 3.5, ey + 1]], EYE[0]);
         continue;
       }
-      const ry = 5 - st.fierce * 1.5;
-      pc.part(S(ellipse(ex, ey, 4.2, ry, d * 0.25 * st.fierce)), EYE, { cx: ex, cy: ey, r: 5, flat: true });
-      pc.part(S(ellipse(ex + look, ey + 0.5, 3, ry * 0.75)), GOLD_IRIS, { cx: ex, cy: ey + 2, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
-      pc.part(S(ellipse(ex + look, ey + 0.5, 1 + (1 - st.fierce) * 0.8, ry * 0.55)), EYE, { cx: ex, cy: ey, r: 2, flat: true, noInnerLine: true });
-      dot(ex - 2, ey - ry + 1.2, '#ffffff', 1.5, 1.5);
-      line([[ex - d * 3.5, ey - ry + st.fierce * 1.5], [ex + d * 4.5, ey - ry - 2]], st.fur[0]);
+      if (fireMeditate > 0.25) {
+        H.line([[ex - 3.4, ey - 0.5], [ex - 1.5, ey + 1.5], [ex, ey + 2], [ex + 1.5, ey + 1.5], [ex + 3.4, ey - 0.5]], EYE[0]);
+        continue;
+      }
+      const fEff = p.isAngry ? Math.max(st.fierce, 0.92) : st.fierce;
+      const ry = 5 - fEff * 1.5;
+      const lidY = ey - ry * 0.12;
+      const clipAnnoyed =
+        (fn: Fn): Fn =>
+        (c) => {
+          if (p.isAnnoyed) {
+            c.rect(ex - 5, lidY, 10, ry * 2 + 4);
+            c.clip();
+            c.beginPath();
+          }
+          fn(c);
+        };
+      H.part(clipAnnoyed(ellipse(ex, ey, 4.2, ry, d * 0.25 * fEff)), EYE, { cx: ex, cy: ey, r: 5, flat: true });
+      H.part(clipAnnoyed(ellipse(ex + p.lookX, ey + 0.5 + p.lookY * 0.5, 3, ry * 0.75)), GOLD_IRIS, { cx: ex, cy: ey + 2, r: 4, lightX: 0, lightY: 0.8, noInnerLine: true });
+      H.part(clipAnnoyed(ellipse(ex + p.lookX, ey + 0.5 + p.lookY * 0.5, (p.isAngry ? 0.8 : 1 + (1 - fEff) * 0.8), ry * 0.55)), EYE, { cx: ex, cy: ey, r: 2, flat: true, noInnerLine: true });
+      if (p.isAnnoyed) {
+        H.line([[ex - 4, lidY], [ex + 4, lidY]], EYE[0]);
+      } else {
+        H.dot(ex - 2, ey - ry + 1.2, '#ffffff', 1.5, 1.5);
+      }
+      H.line([[ex - d * 3.5, ey - ry + fEff * 1.5], [ex + d * 4.5, ey - ry - 2 - (p.isAngry ? 1 : 0)]], st.fur[0]);
     }
-    // nariz, boca y colmillitos
-    pc.part(S(ellipse(hx, hy + 5, 2.4, 1.6)), SOCK, { cx: hx, cy: hy + 4.5, r: 2.4 });
-    dot(hx - 2, hy + 8, '#3a1a1a', 1.2, 1);
-    dot(hx + 1, hy + 8, '#3a1a1a', 1.2, 1);
-    if (st.fierce > 0.6) {
-      dot(hx - 2.5, hy + 9, '#fff6e6', 0.8, 1.2);
-      dot(hx + 1.8, hy + 9, '#fff6e6', 0.8, 1.2);
+    // nariz, boca (rugido/gruñido o normal) y colmillitos
+    H.part(ellipse(hx, hy + 5, 2.4, 1.6), SOCK, { cx: hx, cy: hy + 4.5, r: 2.4 });
+    const roarOpen = Math.max(p.isAngry ? p.angryEnv : 0, regalRaise > 0.35 ? regalRaise * 0.85 : 0, auraSolar * 0.9);
+    if (roarOpen > 0.2) {
+      H.part(ellipse(hx, hy + 8.3, 3.4 * roarOpen + 1, 2.2 * roarOpen + 0.6), ['#2a0c12', '#c84848'], { cx: hx, cy: hy + 8.3, r: 3, noInnerLine: true });
+      if (auraSolar > 0.3) H.dot(hx, hy + 8.2, auraFire[5], 2.2 * auraSolar, 1.4 * auraSolar);
+      H.dot(hx - 2.6, hy + 7.4, '#fff6e6', 0.9, 1.4);
+      H.dot(hx + 1.8, hy + 7.4, '#fff6e6', 0.9, 1.4);
+    } else {
+      H.dot(hx - 2, hy + 8, '#3a1a1a', 1.2, 1);
+      H.dot(hx + 1, hy + 8, '#3a1a1a', 1.2, 1);
+      if (st.fierce > 0.6) {
+        H.dot(hx - 2.5, hy + 9, '#fff6e6', 0.8, 1.2);
+        H.dot(hx + 1.8, hy + 9, '#fff6e6', 0.8, 1.2);
+      }
+    }
+
+    // Chispas del estornudo / látigo (joven) o halo de brasas (adulto).
+    if (!s.still && sneeze > 0.1) {
+      sparkPop(H, hx, hy + 7, Math.min(1, (act.u - 0.38) / 0.45), '#ff9a2a', '#fff4b0', 6, 17);
+    }
+    if (!s.still && tailWhip > 0.3) {
+      sparkPop(B, 80, 42, (act.u * 1.4) % 1, '#ff9a2a', '#fff4b0', 5, 13);
+    }
+    if (!s.still && auraSolar > 0.2) {
+      sparkPop(pc, 48, 46, (act.u - 0.24) / 0.76, auraFire[3], auraFire[5], 7, 22);
+    }
+    if (!s.still && (regalRaise > 0.25 || maneShake > 0.3)) {
+      for (let i = 0; i < 6; i++) {
+        const u = (act.u * 1.4 + i * 0.16) % 1;
+        const ex = 48 + Math.sin(i * 2.1 + t * 2) * (16 + u * 8);
+        const ey = 68 - u * 44;
+        pc.dot(ex, ey, u < 0.5 ? '#fff4b0' : '#ff8a2a', 1.4, 1.4);
+      }
+    }
+
+    if (p.isHappy) {
+      for (const [i, x0] of [[0, hx - 20], [1, hx + 18]] as const) {
+        const u = Math.max(0, p.pk - i * 0.25);
+        if (u <= 0 || u > 1) continue;
+        heart(pc, x0 + Math.sin(u * 9) * 1.5, hy - 18 - u * 16);
+      }
+    }
+    if (p.isAngry) {
+      angerMark(pc, hx + 20, hy - 16, p.pk / 2.25);
+      if (!s.still) sparkPop(pc, 48, 48, (p.pk % 0.85) / 0.85, '#ff8a2a', '#fff4b0', 5, 16);
     }
 
     // Brasas que suben alrededor del cuerpo (no desde el suelo).
-    const n = s.still ? 0 : (st.embers + aura * 5) * (happy ? 2 : 1);
+    const n = s.still ? 0 : (st.embers + aura * 5) * (p.isHappy || p.isAngry ? 2 : 1);
     for (let i = 0; i < n; i++) {
       const ph = (t * (0.25 + (i % 5) * 0.04) + i * 0.137) % 1;
       const x = 48 + Math.sin(i * 12.9898) * 26 + Math.sin(t * 1.3 + i) * 2;
