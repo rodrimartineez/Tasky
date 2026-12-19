@@ -11,6 +11,8 @@ interface DialogProps {
   description?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Centra el título, el contenido y apila los botones verticalmente. */
+  centered?: boolean;
 }
 
 const FOCUSABLE = 'input, textarea, button, select, a[href], [tabindex]:not([tabindex="-1"])';
@@ -18,7 +20,7 @@ const isSheet = () => window.matchMedia('(max-width: 640px)').matches;
 const openStack: (() => void)[] = [];
 
 /** Diálogo modal. En pantallas estrechas se presenta como hoja inferior. */
-export function Dialog({ open, onClose, title, description, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, centered = false }: DialogProps) {
   useOverlay(open);
   // Cada apertura es una instancia nueva: reabrir mientras la anterior aún se anima al cerrarse
   // nunca reutiliza su contenido (p. ej. el texto de un formulario ya enviado).
@@ -32,7 +34,7 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <DialogPanel key={instance} onClose={onClose} title={title} description={description} footer={footer}>
+        <DialogPanel key={instance} onClose={onClose} title={title} description={description} footer={footer} centered={centered}>
           {children}
         </DialogPanel>
       )}
@@ -87,7 +89,7 @@ function useKeyboardAwareSheet(enabled: boolean, rootRef: RefObject<HTMLDivEleme
   }, [enabled, rootRef, panelRef]);
 }
 
-function DialogPanel({ onClose, title, description, children, footer }: Omit<DialogProps, 'open'>) {
+function DialogPanel({ onClose, title, description, children, footer, centered }: Omit<DialogProps, 'open'>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -167,7 +169,7 @@ function DialogPanel({ onClose, title, description, children, footer }: Omit<Dia
         aria-modal="true"
         tabIndex={-1}
         aria-labelledby={titleId}
-        className={`${styles.panel} ${sheet ? styles.sheet : ''}`}
+        className={`${styles.panel} ${sheet ? styles.sheet : ''} ${centered ? styles.centered : ''}`}
         initial={sheet ? { y: '100%' } : { opacity: 0, scale: 0.97, y: 6 }}
         animate={sheet ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
         exit={sheet ? { y: '100%' } : { opacity: 0, scale: 0.98, y: 4 }}

@@ -96,6 +96,32 @@
   padding: var(--space-5);
 }
 
+.centered .header {
+  text-align: center;
+  padding: var(--space-6) var(--space-6) 0;
+}
+
+.centered .title {
+  font-size: var(--fs-lg, 18px);
+}
+
+.centered .description {
+  margin-top: var(--space-3);
+  text-align: center;
+}
+
+.centered .footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.centered .footer > button {
+  width: 100%;
+  justify-content: center;
+}
+
 .panel:focus {
   outline: none;
 }

@@ -343,6 +343,7 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
 
       <Dialog
         open={busyDialogOpen}
+        centered
         onClose={() => setBusyDialogOpen(false)}
         title="¿De verdad no puedes hoy?"
         description={
@@ -360,6 +361,9 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
         }
         footer={
           <>
+            <Button variant="primary" data-autofocus onClick={() => setBusyDialogOpen(false)}>
+              Tienes razón, voy a cumplir
+            </Button>
             <Button
               variant="ghost"
               onClick={() => {
@@ -369,9 +373,6 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
               }}
             >
               Es fuerza mayor, congelar hoy
-            </Button>
-            <Button variant="primary" data-autofocus onClick={() => setBusyDialogOpen(false)}>
-              Tienes razón, voy a cumplir
             </Button>
           </>
         }

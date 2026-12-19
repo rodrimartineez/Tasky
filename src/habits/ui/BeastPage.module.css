@@ -350,9 +350,10 @@
 
 .busyCopy {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   font-size: 14px;
   line-height: 1.5;
+  text-align: center;
   color: var(--text-muted);
 }
 
