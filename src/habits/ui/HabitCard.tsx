@@ -10,7 +10,7 @@ import styles from './HabitCard.module.css';
 /** Tarjeta de un hábito con su registro rápido. Tocar el nombre abre el detalle. */
 export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNode }) {
   const log = useHabits((s) => s.log);
-  const { habit, amount, target, met, remaining, over, fill, streak, reward, shield } = view;
+  const { habit, amount, target, met, remaining, over, fill, streak, shield } = view;
   const build = habit.kind === 'build';
   const single = build && target === habit.step; // un solo toque completa el periodo
   const archived = habit.archivedAt !== null;
@@ -45,20 +45,6 @@ export function HabitCard({ view, handle }: { view: HabitView; handle?: ReactNod
             <span className={styles.streak} title={`Racha: ${streak} ${habit.period === 'daily' ? 'días' : 'semanas'}`}>
               <FlameIcon size={13} /> {streak}
               {shield && <ShieldIcon size={12} />}
-            </span>
-          )}
-          {!archived && reward > 0 && (
-            <span
-              className={`${styles.reward} ${met ? styles.rewardSecured : ''}`}
-              title={
-                build
-                  ? met
-                    ? `Cumplido: +${reward} de energía y de ADN`
-                    : `Cumplirlo da +${reward} de energía y de ADN`
-                  : `+${reward} de energía y de ADN al cerrar el periodo si no pasas del límite`
-              }
-            >
-              +{reward} ⚡
             </span>
           )}
         </div>

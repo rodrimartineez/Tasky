@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { busyDaysOf } from '../core/beast';
 import { amountIn, compareHabits, amountsOf, history, streaks, targetFor, type PeriodResult } from '../core/habits';
-import { ATTEMPTS } from '../core/economy';
 import type { Habit } from '../core/model';
 import { daysBetween, deviceTimeZone, periodEnd, periodKey } from '../core/periods';
 import { useHabits } from '../state/store';
@@ -22,8 +21,6 @@ export interface HabitView {
   /** Diarios: escudo de racha guardado y días cumplidos hacia el siguiente. */
   shield: boolean;
   charge: number;
-  /** Intentos que dará cumplirlo en el periodo actual. */
-  reward: number;
   results: PeriodResult[];
   /** Días que faltan para cerrar el periodo (0 = se cierra hoy a medianoche). */
   daysLeft: number;
@@ -59,8 +56,6 @@ export function useHabitViews(): HabitView[] {
           best,
           shield,
           charge,
-          // Intentos al cerrar el periodo cumplido (los semanales positivos dan uno por porción, ver economy.ts).
-          reward: habit.period === 'daily' || habit.kind === 'reduce' ? ATTEMPTS.daily : 0,
           results,
           daysLeft: daysBetween(today, periodEnd(key)),
         };

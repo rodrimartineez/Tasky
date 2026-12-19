@@ -79,8 +79,7 @@
   letter-spacing: -0.01em;
   color: var(--text);
 }
-.streak,
-.reward {
+.streak {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -90,20 +89,8 @@
   font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-.streak {
   background: rgba(255, 159, 58, 0.14);
   color: var(--hb-flame);
-}
-.reward {
-  margin-left: auto;
-  background: rgba(157, 123, 255, 0.13);
-  color: #cdbdff;
-  transition: background 0.4s ease;
-}
-.rewardSecured {
-  background: rgba(157, 123, 255, 0.28);
-  color: #ece6ff;
 }
 
 /* Barra en píldora con degradado: se llena (positivo) o se vacía (reducción). */
