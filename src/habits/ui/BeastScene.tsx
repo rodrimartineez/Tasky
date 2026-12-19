@@ -64,6 +64,8 @@ interface Props {
   evolution?: Evolution | null;
   /** Encuadre ajustado: la bestia ocupa todo el cuadro que pueda sin cortarse (ignora fit y ground). */
   crop?: boolean;
+  /** Mantiene siempre la resolución pedida (`res`) sin bajarla al encuadrar en cuadros pequeños. */
+  fixedRes?: boolean;
   /** Sin fondo, motas ni sombra (sobre otro fondo). */
   bare?: boolean;
   /** Órdenes desde fuera (caminar, celebrar), leídas en cada fotograma. */
@@ -129,6 +131,7 @@ export function BeastScene({
   ground = 0.6,
   evolution = null,
   crop = false,
+  fixedRes = false,
   bare = false,
   act,
   triggerMood = null,
@@ -136,7 +139,7 @@ export function BeastScene({
   className,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const state = useRef({ form, egg, res, progress, aura, fit, ground, evolution, crop, bare });
+  const state = useRef({ form, egg, res, progress, aura, fit, ground, evolution, crop, fixedRes, bare });
   const pokedAt = useRef(-Infinity);
   const tapStateRef = useRef<TapState>(initialTapState());
   const forcedIdleRef = useRef<{ kind: IdleKind; at: number } | null>(null);
@@ -145,8 +148,8 @@ export function BeastScene({
     actRef.current = act;
   });
   useEffect(() => {
-    state.current = { form, egg, res, progress, aura, fit, ground, evolution, crop, bare };
-  }, [form, egg, res, progress, aura, fit, ground, evolution, crop, bare]);
+    state.current = { form, egg, res, progress, aura, fit, ground, evolution, crop, fixedRes, bare };
+  }, [form, egg, res, progress, aura, fit, ground, evolution, crop, fixedRes, bare]);
   useEffect(() => {
     tapStateRef.current = initialTapState();
     pokedAt.current = -Infinity;
@@ -189,8 +192,9 @@ export function BeastScene({
 
     const fitSize = () => {
       const r = canvas.getBoundingClientRect();
-      const w = Math.max(1, Math.round(r.width));
-      const h = Math.max(1, Math.round(r.height));
+      const dpr = state.current.fixedRes ? Math.max(2, Math.min(window.devicePixelRatio || 1, 3)) : 1;
+      const w = Math.max(1, Math.round(r.width * dpr));
+      const h = Math.max(1, Math.round(r.height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -215,7 +219,7 @@ export function BeastScene({
       const t = ms / 1000;
       const W = canvas.width;
       const H = canvas.height;
-      const { form, egg, res, progress, aura, fit, ground, evolution, crop, bare } = state.current;
+      const { form, egg, res, progress, aura, fit, ground, evolution, crop, fixedRes, bare } = state.current;
       // Reloj propio del fondo: más vivo al evolucionar y muy calmado con movimiento reducido.
       const e = evolution ? t - evolution.start : Infinity;
       const evolving = e >= 0 && e < EVOLVE_SECONDS;
@@ -240,27 +244,38 @@ export function BeastScene({
         return c;
       };
       let pc = canvasFor(res);
-      for (let r = res - 16; pc.size > room && r >= 32; r -= 16) pc = canvasFor(r);
+      if (!fixedRes) {
+        for (let r = res - 16; pc.size > room && r >= 32; r -= 16) pc = canvasFor(r);
+      }
       let scale = Math.max(1, Math.floor(room / pc.size));
       let size = pc.size * scale;
       // El suelo de la bestia (y = 86 de diseño) queda a la altura `ground`.
       let oy = Math.round(H * ground - ((86 + MARGIN) / SPAN) * size);
       let ox = Math.round((W - size) / 2);
       if (crop) {
-        // La resolución y la escala entera con las que la caja de la forma queda más grande sin salirse.
         const b = boundsOf(form, { progress, aura, egg });
         const bw = b.x1 - b.x0;
         const bh = b.y1 - b.y0;
-        let best = { r: 32, s: 1, px: 0 };
-        for (let r = res; r >= 32; r -= 8) {
-          const s = Math.floor(Math.min((W * 0.96) / (bw * sideOf(r)), (H * 0.96) / (bh * sideOf(r))));
-          if (s >= 1 && s * sideOf(r) > best.px) best = { r, s, px: s * sideOf(r) };
+        if (fixedRes) {
+          // Resolución fija (p. ej. 128 px): nunca se reduce el lienzo de la bestia; se escala para caber entera en el cuadro.
+          pc = canvasFor(res);
+          const fitScale = Math.min((W * 0.94) / (bw * pc.size), (H * 0.94) / (bh * pc.size));
+          size = Math.round(pc.size * fitScale);
+          ox = Math.round(W / 2 - (b.x0 + bw / 2) * size);
+          oy = Math.round(H / 2 - (b.y0 + bh / 2) * size);
+        } else {
+          // La resolución y la escala entera con las que la caja de la forma queda más grande sin salirse.
+          let best = { r: 32, s: 1, px: 0 };
+          for (let r = res; r >= 32; r -= 8) {
+            const s = Math.floor(Math.min((W * 0.96) / (bw * sideOf(r)), (H * 0.96) / (bh * sideOf(r))));
+            if (s >= 1 && s * sideOf(r) > best.px) best = { r, s, px: s * sideOf(r) };
+          }
+          pc = canvasFor(best.r);
+          scale = best.s;
+          size = pc.size * scale;
+          ox = Math.round(W / 2 - (b.x0 + bw / 2) * size);
+          oy = Math.round(H / 2 - (b.y0 + bh / 2) * size);
         }
-        pc = canvasFor(best.r);
-        scale = best.s;
-        size = pc.size * scale;
-        ox = Math.round(W / 2 - (b.x0 + bw / 2) * size);
-        oy = Math.round(H / 2 - (b.y0 + bh / 2) * size);
       }
       const unit = size / SPAN;
       const sy = (y: number) => oy + (y + MARGIN) * unit;
@@ -313,7 +328,8 @@ export function BeastScene({
         const forcedIdle = fi && t - fi.at < 3.5 ? { kind: fi.kind, age: Math.max(0, t - fi.at) } : undefined;
         FORMS[shown](pc, t, { progress, aura: shownAura, egg: k, poke, mood, pokeCount, run: ext?.run, forcedIdle });
         const img = pc.finish();
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = size < pc.size;
+        if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
         ctx.globalAlpha = a;
         const zs = size * z;
         ctx.drawImage(img, ox + (size - zs) / 2, sy(86) - (sy(86) - oy) * z, zs, zs);

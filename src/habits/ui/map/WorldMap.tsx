@@ -109,6 +109,7 @@ export function WorldMap({
   const here = Math.min(depth + (ready && depth < FINAL_BOSS ? 1 : 0), FINAL_BOSS);
   const frac = progress.cost > 0 ? Math.min(1, progress.toward / progress.cost) : 0;
   const layout = useMemo(() => layoutWorld(index, FINAL_BOSS + 1), [index]);
+  const hull = useMemo(() => convexHull(layout), [layout]);
   const terrain = useMemo(() => new Terrain(world.egg, index * 977 + 13), [world.egg, index]);
   const holes = useMemo(() => {
     const holes: Hole[] = layout.slice(0, here + 1).map((p, d) => ({ ...p, r: d === here ? 250 : d === FINAL_BOSS ? 230 : 170 }));
@@ -516,19 +517,23 @@ export function WorldMap({
         pillars.filter((a) => Math.sin(a) >= 0).forEach(pillar);
       }
 
-      // Niebla del mundo, anclada al mapa: deja ver lo recorrido y lo que se abre delante, con bordes anchos e
-      // irregulares que se funden (sin círculos).
-      const holes = s.holes;
-      fog.set(holes.map((h) => `${h.x | 0},${h.y | 0},${h.r}`).join(';'), (wx, wy) => {
-        let d = Infinity;
-        for (const h of holes) {
-          const dx = Math.abs(wx - h.x);
-          const dy = Math.abs(wy - h.y);
-          const reach = h.r * 1.6;
-          if (dx < reach && dy < reach) d = Math.min(d, Math.hypot(dx, dy) / reach);
-        }
-        return smooth(0.45, 1, d + fog.warp(wx, wy) * 0.8);
-      });
+      // Niebla del mundo, anclada al mapa: cuando el mapa está completado, se despeja todo el interior de la envolvente
+      // convexa del recorrido (sin niebla dentro de espirales ni curvas) y solo queda el contorno exterior.
+      if (s.depth >= FINAL_BOSS) {
+        fog.set('completed', (wx, wy) => smooth(0.45, 1, hullDist(wx, wy, hull) / 360 + fog.warp(wx, wy) * 0.8));
+      } else {
+        const holes = s.holes;
+        fog.set(holes.map((h) => `${h.x | 0},${h.y | 0},${h.r}`).join(';'), (wx, wy) => {
+          let d = Infinity;
+          for (const h of holes) {
+            const dx = Math.abs(wx - h.x);
+            const dy = Math.abs(wy - h.y);
+            const reach = h.r * 1.6;
+            if (dx < reach && dy < reach) d = Math.min(d, Math.hypot(dx, dy) / reach);
+          }
+          return smooth(0.45, 1, d + fog.warp(wx, wy) * 0.8);
+        });
+      }
       fog.draw(ctx, camRef.current, W, H, t);
       // La luz del jefe sin vencer atraviesa la niebla: se ve desde lejos hacia dónde va el camino.
       if (s.depth < FINAL_BOSS) {
@@ -591,7 +596,7 @@ export function WorldMap({
         act.run = undefined;
         if (adv) {
           const c = curveOf(s.layout, adv.from);
-          const end = adv.to === FINAL_BOSS ? BOSS_STAND : 1;
+          const end = 1;
           const wu = (advMs - IGNITE_MS) / WALK_MS;
           if (wu < 0) p = standAt(s.layout, adv.from);
           else if (wu < 1) {
@@ -632,16 +637,54 @@ export function WorldMap({
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [index, world.egg, theme, terrain, camRef, beastBox, beastAct]);
+  }, [index, world.egg, theme, terrain, camRef, beastBox, beastAct, hull]);
 
   return <canvas ref={canvas} className={className} {...handlers} />;
 }
 
-/** En el nodo del jefe final la bestia se planta delante de la arena (en esta parte del último tramo). */
-const BOSS_STAND = 0.62;
+/** Dónde se planta la bestia en el nivel `d` (en el jefe final, dentro de su altar). */
+const standAt = (layout: MapNode[], d: number): MapNode => layout[d];
 
-/** Dónde se planta la bestia en el nivel `d`. */
-const standAt = (layout: MapNode[], d: number): MapNode => (d === FINAL_BOSS ? curveOf(layout, FINAL_BOSS - 1).at(BOSS_STAND) : layout[d]);
+/** Envolvente convexa CCW de los nodos del mapa (Andrew's monotone chain). */
+function convexHull(pts: readonly MapNode[]): MapNode[] {
+  const sorted = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length <= 2) return sorted;
+  const cross = (o: MapNode, a: MapNode, b: MapNode) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: MapNode[] = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper: MapNode[] = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper];
+}
+
+/** 0 si (x, y) está dentro de la envolvente convexa CCW; si está fuera, distancia mínima a su contorno. */
+function hullDist(x: number, y: number, hull: readonly MapNode[]): number {
+  const n = hull.length;
+  if (n === 0) return Infinity;
+  let inside = true;
+  let best = Infinity;
+  for (let i = 0; i < n; i++) {
+    const a = hull[i];
+    const b = hull[(i + 1) % n];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (dx * (y - a.y) - dy * (x - a.x) < 0) inside = false;
+    const len2 = dx * dx + dy * dy;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
+    const dist = Math.hypot(x - (a.x + dx * u), y - (a.y + dy * u));
+    if (dist < best) best = dist;
+  }
+  return inside ? 0 : best;
+}
 
 /** Confeti y estrellitas que saltan alrededor de la bestia al celebrar (`el`: segundos desde que empezó). */
 function drawConfetti(

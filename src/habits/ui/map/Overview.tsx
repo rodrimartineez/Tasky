@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { WorldDef } from '../../core/map';
 import { useCamera, type Cam } from './camera';
 import { FogField, smooth } from './fog';
+import { drawIslandFx, drawInfinityIsle, islandSprite, rimFor } from './overviewArt';
 import { drawMotes, makeNoise, rgba, sampleTheme, THEMES, type Mote, type RGB } from './worldArt';
 
 /** Centro de cada mundo en el mapa general, por su orden de apertura: repartidos sin filas ni columnas. */
@@ -25,8 +26,6 @@ const CHUNK_PX = 48;
 const CHUNK = CHUNK_PX * PX;
 const SEA_DEEP: RGB = [10, 28, 54];
 const SEA_SHALLOW: RGB = [28, 70, 110];
-const LAGOON: RGB = [52, 150, 170];
-const SAND: RGB = [214, 196, 150];
 
 /**
  * Terreno del mapa general, visto desde arriba: una isla por mundo, con su bioma, una playa, espuma y aguas claras
@@ -54,17 +53,19 @@ class Overworld {
         const wy = py * PX + (this.warp.fbm(px * 0.02 + 40, py * 0.02 - 40) - 0.5) * 180;
         const [best, coast] = this.coast(wx, wy, px, py);
         const [, shade] = this.coast(wx - 70, wy - 90, px, py);
+        const egg = this.worlds[best].egg;
+        const rim = rimFor(egg);
         let col: RGB;
         if (coast > 1) {
           const deep = Math.min(1, (coast - 1) * 1.6);
-          col = mixRGB(LAGOON, SEA_SHALLOW, Math.min(1, (coast - 1) * 7));
+          col = mixRGB(rim.shallow, SEA_SHALLOW, Math.min(1, (coast - 1) * 7));
           col = mixRGB(col, SEA_DEEP, deep + (this.noise.hash(px, py) - 0.5) * 0.08);
-          if (coast < 1.035) col = [214, 234, 240];
+          if (coast < 1.035) col = rim.foam;
           else if (shade < 1) col = mixRGB(col, [4, 12, 26], 0.45);
         } else {
-          col = sampleTheme(THEMES[this.worlds[best].egg], this.noise, px * 2.6, py * 2.6);
-          if (coast > 0.93) col = mixRGB(col, SAND, (coast - 0.93) / 0.07);
-          else col = mixRGB(col, [0, 0, 0], Math.max(0, coast - 0.7) * 0.4);
+          col = sampleTheme(THEMES[egg], this.noise, px * 2.6, py * 2.6);
+          if (coast > 0.92) col = mixRGB(col, rim.shore, (coast - 0.92) / 0.08);
+          else col = mixRGB(col, rim.edgeShade, Math.max(0, coast - 0.72) * 0.42);
         }
         const i = (y * CHUNK_PX + x) * 4;
         img.data[i] = col[0];
@@ -215,18 +216,21 @@ export function Overview({
         ctx.fillRect(sx, sy, 10 * k + 4, 2);
       }
 
-      // Vida sobre cada isla abierta: chispas de su color que flotan despacio.
+      // Dioramas en píxeles de cada isla (bajo la niebla para que las cerradas se revelen al abrirlas).
       const open = s.unlocked;
+      const landmarkSize = Math.round(ISLAND * 2.08 * k);
+      ctx.imageSmoothingEnabled = false;
+      WORLD_SPOTS.forEach(([x, y], i) => {
+        const [sx, sy] = toScreen(x, y);
+        const spr = islandSprite(worlds[i].egg);
+        ctx.drawImage(spr, Math.round(sx - landmarkSize / 2), Math.round(sy - landmarkSize / 2), landmarkSize, landmarkSize);
+      });
+
+      // Vida y efectos propios sobre cada isla abierta.
       WORLD_SPOTS.forEach(([x, y], i) => {
         if (i >= open) return;
-        const c = hex(worlds[i].tint);
-        for (let j = 0; j < 14; j++) {
-          const a = j * 2.4 + t * 0.15 * (j % 2 ? 1 : -1);
-          const d = ISLAND * (0.2 + ((j * 0.37) % 0.65));
-          const [sx, sy] = toScreen(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9 - ((t * 20 + j * 40) % 80));
-          ctx.fillStyle = rgba(c, 0.5 + 0.4 * Math.sin(t * 3 + j));
-          ctx.fillRect(sx, sy, Math.max(2, 5 * k), Math.max(2, 5 * k));
-        }
+        const [sx, sy] = toScreen(x, y);
+        drawIslandFx(ctx, worlds[i].egg, sx, sy, ISLAND * k, k, t);
       });
 
       // Niebla del mapa general, anclada al mundo: claros de bordes anchos e irregulares sobre los mundos abiertos y
@@ -261,7 +265,10 @@ export function Overview({
         ctx.fillStyle = g;
         ctx.fillRect(sx - 300 * k, sy - 300 * k, 600 * k, 600 * k);
       }
-      if (s.island) drawIsle(ctx, toScreen, k, t);
+      if (s.island) {
+        const [ix, iy] = toScreen(ISLE[0], ISLE[1]);
+        drawInfinityIsle(ctx, ix, iy, ISLE_R * k, k, t);
+      }
       drawMotes(ctx, motes, 'gust', W, H, dt * 0.4);
     };
     raf = requestAnimationFrame(draw);
@@ -269,56 +276,6 @@ export function Overview({
   }, [terrain, worlds, camRef]);
 
   return <canvas ref={canvas} className={className} {...handlers} />;
-}
-
-/** Isla del Infinito: tierra blanca con borde dorado, un templo de columnas y una columna de luz que late. */
-function drawIsle(ctx: CanvasRenderingContext2D, toScreen: (x: number, y: number) => readonly [number, number], k: number, t: number) {
-  const [x, y] = toScreen(ISLE[0], ISLE[1]);
-  const r = ISLE_R * k;
-  const p = 0.5 + 0.5 * Math.sin(t * 1.5);
-  const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
-  glow.addColorStop(0, `rgba(255,236,160,${0.45 + 0.2 * p})`);
-  glow.addColorStop(1, 'rgba(255,236,160,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
-  const px = Math.max(2, Math.round(6 * k));
-  // Tierra en píxeles: dorado en la orilla, blanco dentro.
-  for (let gy = -r; gy <= r; gy += px)
-    for (let gx = -r; gx <= r; gx += px) {
-      const d = Math.hypot(gx, gy * 1.25) / r + Math.sin(gx * 0.08 + gy * 0.05) * 0.04;
-      if (d > 1) continue;
-      ctx.fillStyle = d > 0.9 ? '#c99a3c' : d > 0.8 ? '#ffd24a' : (Math.floor(gx / px) + Math.floor(gy / px)) % 5 === 0 ? '#f4ecd6' : '#fffaf0';
-      ctx.fillRect(Math.floor(x + gx), Math.floor(y + gy), px, px);
-    }
-  // Columna de luz.
-  const beam = ctx.createLinearGradient(0, y - r * 3, 0, y);
-  beam.addColorStop(0, 'rgba(255,248,210,0)');
-  beam.addColorStop(1, `rgba(255,248,210,${0.5 + 0.3 * p})`);
-  ctx.fillStyle = beam;
-  ctx.fillRect(x - r * 0.18, y - r * 3, r * 0.36, r * 3);
-  // Templo: escalones, seis columnas y frontón dorado.
-  const u = r / 10;
-  ctx.fillStyle = '#e8dcb8';
-  ctx.fillRect(x - 5 * u, y + 1 * u, 10 * u, 1.2 * u);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - 4.4 * u, y, 8.8 * u, 1.1 * u);
-  for (let i = 0; i < 6; i++) ctx.fillRect(x - 4 * u + i * 1.5 * u, y - 4 * u, 0.8 * u, 4 * u);
-  ctx.fillStyle = '#ffd24a';
-  ctx.fillRect(x - 4.6 * u, y - 4.8 * u, 9.2 * u, 0.9 * u);
-  ctx.beginPath();
-  ctx.moveTo(x - 4.6 * u, y - 4.8 * u);
-  ctx.lineTo(x, y - 7 * u);
-  ctx.lineTo(x + 4.6 * u, y - 4.8 * u);
-  ctx.fill();
-  ctx.fillStyle = '#fffaf0';
-  ctx.fillRect(x - 0.5 * u, y - 6.2 * u, u, u);
-  // Destellos dorados que suben.
-  for (let j = 0; j < 10; j++) {
-    const a = j * 0.63;
-    const h = (t * 18 + j * 23) % 120;
-    ctx.fillStyle = `rgba(255,214,90,${1 - h / 120})`;
-    ctx.fillRect(x + Math.cos(a * 5) * r * 0.8, y - h * k * 2, Math.max(2, 4 * k), Math.max(2, 4 * k));
-  }
 }
 
 /** Distancia del punto (x, y) al segmento a–b. */

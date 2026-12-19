@@ -55,16 +55,16 @@ const beat = (t: number) => {
 /** Cáscara y marcas de cada huevo: una por bestia (fuego, agua, electricidad, piedra, planta y viento). */
 export const EGG_COLORS = {
   fire: {
-    shell: ['#3a1410', '#6e2a1c', '#a8482a', '#d8784a', '#f2b07a', '#ffe0b8'],
-    spot: ['#4a0a04', '#8c1a08', '#d23a10', '#ff7a1e', '#ffc04a'],
+    shell: ['#2d0d0a', '#591c12', '#8e2f1a', '#bf4d28', '#e3804e', '#ffd4a0'],
+    spot: ['#a81806', '#e8430c', '#ff7b14', '#ffd034', '#fff6b8'],
   },
   water: {
-    shell: ['#10243e', '#244c78', '#4a80b4', '#86b8de', '#c4e2f6', '#f0faff'],
-    spot: ['#06204a', '#0e4690', '#1e78d0', '#56b0f2', '#a8e0ff'],
+    shell: ['#0d2a4d', '#1b4f82', '#357cb8', '#68aee0', '#a6d8f6', '#e8f8ff'],
+    spot: ['#144d8a', '#2476bf', '#4ba4e6', '#8cd2fa', '#d8f4ff'],
   },
   electric: {
-    shell: ['#2e2614', '#5e5028', '#948040', '#c8b46a', '#eedc9e', '#fff8dc'],
-    spot: ['#4a3200', '#9a6c00', '#e8a800', '#ffe03a', '#fffbb0'],
+    shell: ['#1b2640', '#384e72', '#6a7a78', '#b8ad60', '#e6dc92', '#eef8ff'],
+    spot: ['#2c4a78', '#528cc8', '#90dcff', '#ffe868', '#ffffff'],
   },
   stone: {
     shell: ['#22180f', '#46321f', '#6e5236', '#987652', '#c0a07a', '#e2cca8'],
@@ -152,14 +152,6 @@ interface Marker {
   t: number;
 }
 
-/** Llama en punta hacia arriba con base redonda, centrada en (x, y). */
-const flame = (x: number, y: number, w: number, h: number, lean: number): Pt[] =>
-  Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2;
-    const up = Math.sin(a) < 0;
-    const k = up ? Math.pow(-Math.sin(a), 1.6) : 0;
-    return [x + Math.cos(a) * w * (1 - k * 0.85) + lean * k * h, y + Math.sin(a) * (up ? h : w * 0.8)] as Pt;
-  });
 /** Onda horizontal de `x0` a `x1` a la altura `y`. */
 const wave = (x0: number, x1: number, y: number, amp: number, ph: number): Pt[] =>
   Array.from({ length: Math.ceil((x1 - x0) / 1.5) + 1 }, (_, i) => [x0 + i * 1.5, y + Math.sin((x0 + i * 1.5) * 0.45 + ph) * amp] as Pt);
@@ -171,59 +163,204 @@ const swirl = (x: number, y: number, r: number, turns: number, dir: number): Pt[
     return [x + Math.cos(a) * r * (1 - u * 0.8), y + Math.sin(a) * r * 0.7 * (1 - u * 0.8)] as Pt;
   });
 
+/** Cinta de ola ondulada entre una cresta superior y una curva inferior (transición suave sin cortar el huevo en dos). */
+const waveRibbon = (x0: number, x1: number, yTop: number, yBot: number, amp: number, ph: number, freq = 0.34): Pt[] => {
+  const steps = Math.ceil((x1 - x0) / 1.2) + 1;
+  const top: Pt[] = Array.from({ length: steps }, (_, i) => {
+    const x = x0 + i * 1.2;
+    return [x, yTop + Math.sin(x * freq + ph) * amp] as Pt;
+  });
+  const bot: Pt[] = Array.from({ length: steps }, (_, i) => {
+    const x = x1 - i * 1.2;
+    return [x, yBot + Math.sin(x * freq + ph + 0.7) * amp * 0.75] as Pt;
+  });
+  return [...top, ...bot];
+};
+
 const MARKS: Record<EggColor, (m: Marker) => void> = {
-  // Fuego: lenguas de llama que suben desde la base y ascuas que laten.
-  fire: ({ shape, dot, spot, t }) => {
-    shape(flame(-7, 13, 6, 15, 0.25), spot, 6);
-    shape(flame(6, 15, 5, 12, -0.2), spot, 5);
-    shape(flame(-1, 17, 4, 8, 0.1), spot.slice(2), 4);
-    shape(flame(10, -6, 2.6, 6, -0.1), spot, 3);
-    shape(flame(-11, -4, 2.2, 5, 0.2), spot, 3);
-    const glow = 0.5 + 0.5 * Math.sin(t * 3);
-    for (const [x, y, ph] of [[-4, -12, 0], [5, -15, 2], [1, -3, 4], [-13, 8, 1]] as const)
-      dot(x, y, Math.sin(t * 3 + ph) > 0 ? '#ffd26a' : '#ff8a2a', glow > 0.5 ? 1.5 : 1, 1);
-  },
-  // Agua: olas que cruzan la cáscara y burbujas que suben.
-  water: ({ stroke, blob, dot, spot, t }) => {
-    for (const [y, amp, ph, hex] of [[4, 1.6, 0, spot[1]], [9, 1.8, 1.5, spot[2]], [14, 1.4, 3, spot[1]], [-2, 1.2, 4.2, spot[3]]] as const) {
-      stroke(wave(-17, 17, y, amp, ph + t * 0.8), hex);
-      stroke(wave(-17, 17, y + 1, amp, ph + t * 0.8), spot[0]);
+  // Fuego: huevo de dragón volcánico con placas de obsidiana/carmesí, vetas de magma palpitantes y emblema incandescente en el centro (sin llamas debajo).
+  fire: ({ shape, stroke, blob, dot, t }) => {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+    const vein = pulse > 0.55 ? '#ffcf48' : '#ff7218';
+    const hot = pulse > 0.65 ? '#fff6be' : '#ffbf3a';
+    // Vetas de magma encendidas recorriendo la cáscara entre las placas
+    stroke([[-15, -6], [-8, -2], [-2, -6], [4, -1], [11, -5], [16, -2]], '#ff4a0e');
+    stroke([[-14, -5.5], [-8, -1.6], [-2, -5.6], [4, -0.6], [11, -4.6]], vein);
+    stroke([[-16, 7], [-9, 4], [-3, 10], [4, 7], [10, 12], [15, 8]], '#ff4a0e');
+    stroke([[-9, 4.4], [-3, 10.2], [4, 7.2], [10, 12.2]], vein);
+    stroke([[-6, -16], [-3, -10], [0, -6]], vein);
+    stroke([[7, -15], [5, -9], [2, -5]], vein);
+    stroke([[-7, 19], [-3, 14], [0, 10], [4, 15], [8, 19]], '#ff5a10');
+    // Placas oscuras volcánicas (escamas de dragón) dejando respirar las vetas luminosas
+    const plateRamp: Ramp = ['#1f0908', '#421410', '#6c2218'];
+    const scales: Pt[][] = [
+      [[-14, -14], [-8, -17], [-5, -10], [-11, -7]],
+      [[8, -16], [14, -12], [12, -6], [6, -9]],
+      [[-17, -2], [-11, -1], [-10, 4], [-16, 6]],
+      [[11, -1], [17, 1], [16, 7], [10, 6]],
+      [[-14, 10], [-8, 8], [-6, 15], [-12, 17]],
+      [[7, 10], [14, 11], [12, 17], [6, 16]],
+      [[-4, 14], [3, 13], [5, 20], [-3, 21]],
+    ];
+    for (const sc of scales) shape(sc, plateRamp, 6);
+    // Emblema incandescente central (corazón de ascua / fénix en el pecho del huevo)
+    shape(
+      [[0, -10], [6.2, -3.5], [10.5, -5.5], [6.8, 1.5], [0, 8.8], [-6.8, 1.5], [-10.5, -5.5], [-6.2, -3.5]],
+      ['#8e1a06', '#d8380a', '#ff7816'],
+      7,
+    );
+    shape([[0, -7.2], [4.4, -1.2], [0, 5.8], [-4.4, -1.2]], ['#e8460c', '#ff9220', '#ffd844'], 5);
+    blob(0, -0.8, 2.2 + pulse * 0.4, 2.8 + pulse * 0.4, 0, ['#ffe05c', hot, '#ffffff']);
+    // Pequeñas chispas de brasa dentro de la cáscara
+    for (const [x, y, ph] of [[-9, -12, 0], [9, -10, 1.8], [-11, 13, 3.1], [10, 13, 4.4], [0, -15, 2.2]] as const) {
+      if (Math.sin(t * 4.5 + ph) > 0.25) dot(x, y, '#ffe478', 1.2, 1.2);
     }
-    blob(-3, 17, 9, 3.6, 0, spot);
-    for (const [x, y0, r] of [[-9, -6, 1.6], [7, -10, 2.2], [1, -16, 1.2]] as const) {
-      const y = y0 - ((t * 2 + x) % 4);
-      dot(x - r, y, spot[3], r * 2, 0.6);
-      dot(x - r, y + r * 1.6, spot[3], r * 2, 0.6);
-      dot(x - r, y, spot[3], 0.6, r * 1.6);
-      dot(x + r - 0.6, y, spot[3], 0.6, r * 1.6);
-      dot(x - r + 0.8, y + 0.6, '#ffffff');
+  },
+  // Agua: cintas de olas en degradado suave a lo largo de la cáscara y burbujas brillantes.
+  water: ({ shape, stroke, blob, dot, spot, t }) => {
+    // Tres bandas graduadas de claro a profundo que se funden con la luz del huevo sin partirlo en dos mitades
+    shape(waveRibbon(-19, 19, -5, 2.5, 1.5, t * 0.9, 0.28), [spot[2], spot[3], spot[4]], 13);
+    stroke(wave(-17, 17, -5, 1.5, t * 0.9), '#e8f8ff');
+    shape(waveRibbon(-19, 19, 2.5, 11.5, 1.8, t * 1.1 + 1.6, 0.32), [spot[1], spot[2], spot[3]], 14);
+    stroke(wave(-17, 17, 2.5, 1.8, t * 1.1 + 1.6), spot[4]);
+    shape(waveRibbon(-19, 19, 10.5, 25, 1.6, t * 1.3 + 3.2, 0.36), [spot[0], spot[1], spot[2]], 14);
+    stroke(wave(-17, 17, 10.5, 1.6, t * 1.3 + 3.2), spot[3]);
+    // Destello suave de agua en la curva superior
+    stroke(wave(-12, 8, -10.5, 1.0, t * 0.8 + 0.5), '#c8ecff');
+    // Burbujas limpias que suben por la parte superior de la cáscara
+    for (const [x, y0, r, ph] of [[-7.5, -5.5, 2.1, 0], [5.8, -9, 2.5, 1.7], [0.5, -12.5, 1.5, 3.1], [-2.5, -4, 1.4, 4.4]] as const) {
+      const y = y0 - ((t * 1.8 + ph) % 4.5);
+      blob(x, y, r, r, 0, [spot[2], spot[3], spot[4]]);
+      dot(x - r * 0.38, y - r * 0.38, '#ffffff', 1.1, 1.1);
     }
   },
-  // Electricidad: un rayo que cruza el huevo y parpadea, con chispas a su alrededor.
-  electric: ({ shape, dot, spot, t }) => {
-    const flick = Math.sin(t * 13) > 0.7 || Math.sin(t * 2.3) > 0.95;
-    const bolt = flick ? [spot[2], spot[3], spot[4], '#ffffff'] : spot;
-    shape([[-6, -19], [5, -19], [0, -6], [8, -6], [-6, 16], [-2, 2], [-9, 2]], bolt, 8);
-    shape([[10, 4], [15, 4], [12, 10], [15, 10], [8, 18], [10, 12], [7, 12]], spot, 4);
-    shape([[-14, -8], [-10, -8], [-12, -3], [-9, -3], [-15, 4], [-13, -1], [-16, -1]], spot, 3);
-    for (const [x, y, ph] of [[9, -11, 0], [-11, 10, 1.7], [12, -2, 3.1], [-3, 12, 4.4]] as const)
-      if (Math.sin(t * 9 + ph * 3) > 0.3) {
-        dot(x, y - 1, '#fff7a0');
-        dot(x - 1, y, '#fff7a0', 3, 1);
+  // Electricidad: composición asimétrica propia con facetas de pizarra, vetas diagonales suaves, cristales azul claro gemelos y piedrecitas variadas.
+  electric: ({ shape, stroke, dot, t }) => {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    const cyan = pulse > 0.55 ? '#a2f0ff' : '#58bce8';
+    const paleGold = pulse > 0.6 ? '#fff3a8' : '#dfc654';
+
+    // Vetas diagonales asimétricas (de arriba-derecha a abajo-izquierda y acento inferior-derecha)
+    stroke([[12, -13], [8, -7], [4, -5], [1, 2], [-6, 6], [-11, 13]], '#327ba8');
+    stroke([[11.6, -12.4], [7.8, -6.6], [3.6, -4.6], [0.8, 2.2], [-6.2, 6.2]], cyan);
+    stroke([[14, 2], [9, 6], [6, 13], [2, 18]], paleGold);
+    stroke([[-13, -10], [-10, -4]], cyan);
+
+    // 3 facetas oscuras asimétricas de pizarra tormenta (formas y posiciones totalmente distintas al huevo de fuego)
+    const slateRamp: Ramp = ['#172038', '#2a3c62', '#446292'];
+    // Faceta escalonada en hombro superior derecho
+    shape([[5, -16.5], [11.5, -13.5], [14.5, -7], [9.5, -4], [6.5, -9.5]], slateRamp, 6);
+    // Fragmento oblicuo con muesca en flanco medio izquierdo
+    shape([[-16.5, 0], [-11.5, -2.5], [-8.5, 2], [-11.5, 7], [-16, 8.5]], slateRamp, 6);
+    // Cresta metálica afilada en base inferior derecha
+    shape([[4.5, 16], [10.5, 11.5], [15, 13.5], [11.5, 19.5], [3, 21]], slateRamp, 6);
+
+    // Grupo gemelo de cristales azul claro descentrado arriba-izquierda
+    const crystalRamp = (bright: boolean): Ramp =>
+      bright ? ['#204a7a', '#4aa8e4', '#a6ebff', '#ffffff'] : ['#1c3e68', '#3c8ec8', '#8ad6f8'];
+    const twMain = 0.5 + 0.5 * Math.sin(t * 3.5 + 0.4);
+    shape([[-8.5, -1.5], [-7.2, -9.2], [-3.2, -6.2], [-3.8, 0.2]], crystalRamp(twMain > 0.48), 5);
+    shape([[-4.8, -3.5], [-2.2, -12.0], [1.4, -7.8], [0.2, -1.8]], crystalRamp(twMain > 0.58), 5);
+    dot(-2.6, -7.6, pulse > 0.5 ? '#ffffff' : '#ffe868', 1.3, 1.3);
+
+    // 5 piedrecitas y esquirlas azul claro con formas, tamaños y ángulos distintos
+    const pebbles: { pts: Pt[]; ph: number; cx: number; cy: number }[] = [
+      // Esquirla alargada en el flanco derecho
+      { pts: [[8.5, -1.2], [13.2, -2.6], [12.0, 1.4], [8.0, 1.8]], ph: 1.2, cx: 10.6, cy: -0.2 },
+      // Rombo pequeño en el centro-bajo
+      { pts: [[-1.0, 7.6], [1.8, 6.2], [3.6, 8.8], [0.8, 10.6]], ph: 2.5, cx: 1.3, cy: 8.3 },
+      // Guijarro redondeado abajo-izquierda
+      { pts: [[-10.2, 13.0], [-7.4, 11.4], [-4.8, 12.8], [-5.6, 15.8], [-8.8, 16.0]], ph: 3.7, cx: -7.5, cy: 13.6 },
+      // Piedrecita alta derecha
+      { pts: [[2.6, -15.4], [5.2, -14.8], [4.6, -12.2], [2.2, -13.0]], ph: 4.8, cx: 3.6, cy: -13.8 },
+      // Esquirla fina media-izquierda
+      { pts: [[-6.8, 3.0], [-4.2, 1.8], [-3.2, 4.4], [-5.8, 5.2]], ph: 0.7, cx: -5.0, cy: 3.6 },
+    ];
+    for (const p of pebbles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 4.0 + p.ph);
+      shape(p.pts, crystalRamp(tw > 0.52), 3);
+      if (tw > 0.68) {
+        dot(p.cx - 0.6, p.cy - 0.8, '#ffffff', 1.1, 1.1);
+        if (tw > 0.86) {
+          dot(p.cx - 1.3, p.cy - 0.1, '#ffffff', 3.2, 0.8);
+          dot(p.cx, p.cy - 1.3, '#a6ebff', 0.8, 3.2);
+        }
       }
+    }
+
+    // Descargas eléctricas esporádicas, breves e irregulares (aprox. ~30 % de los tramos, parpadeo real)
+    const slot = Math.floor(t * 2.4);
+    const u = (t * 2.4) % 1;
+    const h = (n: number) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const fires = h(slot) > 0.66;
+    const blink = u < 0.1 || (u > 0.15 && u < 0.24);
+
+    if (fires && blink) {
+      const buildZap = (sx: number, sy: number, ex: number, ey: number, segs: number, salt: number): Pt[] => {
+        const pts: Pt[] = [[sx, sy]];
+        const dx = ex - sx;
+        const dy = ey - sy;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        for (let i = 1; i < segs; i++) {
+          const f = i / segs;
+          const jitter = (h(slot * 17 + i * 7 + salt) - 0.5) * 9.5;
+          pts.push([sx + dx * f + nx * jitter, sy + dy * f + ny * jitter]);
+        }
+        pts.push([ex, ey]);
+        return pts;
+      };
+      const variants: readonly (readonly [number, number, number, number])[] = [
+        [-11, -13, 6, 11],
+        [9, -11, -5, 11],
+        [-13, 4, 11, -3],
+        [-4, -15, 10, 12],
+        [12, 8, -9, -6],
+      ];
+      const [sx, sy, ex, ey] = variants[slot % variants.length];
+      const main = buildZap(sx, sy, ex, ey, 6, 1);
+      // Halo azul-cian desplazado + núcleo blanco/dorado quebrado
+      stroke(main.map(([x, y]) => [x, y + 0.7] as Pt), '#68d8ff');
+      stroke(main.map(([x, y]) => [x + 0.5, y] as Pt), '#68d8ff');
+      stroke(main, u < 0.1 ? '#ffffff' : '#fff8b0');
+      // 1 o 2 bifurcaciones cortas e impredecibles
+      const f1 = main[2];
+      const branchA = buildZap(f1[0], f1[1], f1[0] + (h(slot + 3) - 0.5) * 14, f1[1] + 5 + h(slot + 5) * 6, 3, 19);
+      stroke(branchA, '#78e2ff');
+      stroke(branchA.slice(0, 2), '#ffffff');
+      if (h(slot + 9) > 0.45) {
+        const f2 = main[3];
+        const branchB = buildZap(f2[0], f2[1], f2[0] + (h(slot + 11) - 0.5) * 12, f2[1] - 4 + (h(slot + 13) - 0.5) * 8, 3, 37);
+        stroke(branchB, '#78e2ff');
+      }
+      // Destello rápido en el punto de anclaje
+      dot(f1[0] - 1, f1[1], '#ffffff', 3, 1);
+      dot(f1[0], f1[1] - 1, '#90dcff', 1, 3);
+    }
+
+    // Micro-chispas estáticas muy breves y escalonadas
+    const sparkSlot = Math.floor(t * 4.5);
+    const su = (t * 4.5) % 1;
+    if (su < 0.28 && h(sparkSlot + 99) > 0.55) {
+      const px = (h(sparkSlot * 3 + 1) - 0.5) * 22;
+      const py = (h(sparkSlot * 5 + 2) - 0.5) * 28;
+      dot(px, py, pulse > 0.5 ? '#ffffff' : '#90dcff', 1.3, 1.3);
+    }
   },
-  // Piedra: placas de roca encajadas como un mosaico y un cristal que brilla.
-  stone: ({ shape, stroke, dot, spot, t }) => {
+  // Piedra: placas de roca encajadas como un mosaico y un cristal que brilla (sin grietas en evolución 0).
+  stone: ({ shape, dot, spot, t }) => {
     const plates: Pt[][] = [
-      [[-15, 2], [-8, -2], [-4, 6], [-10, 12], [-16, 9]],
-      [[-3, 7], [5, 4], [9, 12], [2, 19], [-6, 16]],
-      [[6, -6], [14, -9], [16, 0], [10, 3]],
-      [[-10, -12], [-3, -16], [1, -9], [-6, -6]],
-      [[10, 8], [16, 6], [15, 14], [11, 16]],
+      [[-14.5, 2], [-8, -2], [-4, 6], [-10, 12], [-15.2, 8.5]],
+      [[-3, 7], [5, 4], [9, 12], [2, 18.5], [-6, 15.5]],
+      [[6, -6], [13.5, -8.5], [15.2, 0], [10, 3]],
+      [[-9.5, -12], [-3, -15.5], [1, -9], [-6, -6]],
+      [[9.5, 8], [14.8, 6.2], [14, 13.5], [10.5, 15.5]],
     ];
     plates.forEach((p, i) => shape(p, i % 2 ? spot : spot.slice(1), 5));
-    stroke([[-17, -1], [-12, -5], [-9, -3], [-5, -10], [0, -12]], spot[0]);
-    stroke([[17, 3], [12, 5], [8, 1]], spot[0]);
     const g = 0.5 + 0.5 * Math.sin(t * 1.6);
     shape([[2, -2], [5, -7], [8, -2], [5, 3]], ['#3a1a6a', '#7040c0', '#a878f0', g > 0.6 ? '#f0e0ff' : '#d0b0ff'], 3);
     shape([[-1, 0], [1, -4], [3, 0], [1, 3]], ['#1a4a6a', '#3a8ac0', '#80d0f0'], 2);
@@ -341,22 +478,62 @@ export const egg: Form = (pc, t, s) => {
   pc.part(shellPart(true), SHELL, { cx, cy, r: 21 });
   if (open > 0) pc.part(shellPart(false), SHELL, { cx, cy: cy - lid, r: 21 });
 
-  // Marcas de cada bestia, en coordenadas del huevo (se giran con él y suben con la tapa al abrirse).
+  // Marcas de cada bestia, recortadas estrictamente dentro de la silueta de la cáscara.
+  const inside = ([x, y]: Pt) => (x / (rx - 1.5)) ** 2 + (y / (ry - 1.5)) ** 2 < 1;
   const at = (dx: number, dy: number) => rot([dx, dy - (open > 0 && dy < ringY(dx) ? lid : 0)]);
+  const clipShell = (c: CanvasRenderingContext2D, lift = 0) => {
+    local(c, lift, lift > 0 ? tiltLid : 0);
+    c.beginPath();
+    c.ellipse(cx, cy, rx - 0.8, ry - 0.8, 0, 0, Math.PI * 2);
+    c.clip();
+    c.beginPath();
+  };
   const shape = (pts: Pt[], ramp: Ramp, r = 4) => {
-    const q = pts.map(([x, y]) => at(x, y));
-    const [mx, my] = q.reduce((a, v) => [a[0] + v[0] / q.length, a[1] + v[1] / q.length], [0, 0]);
-    pc.part((c) => (c.moveTo(...q[0]), q.slice(1).forEach((v) => c.lineTo(...v)), c.closePath()), ramp, { cx: mx, cy: my, r, noInnerLine: true });
+    const [lmx, lmy] = pts.reduce((a, v) => [a[0] + v[0] / pts.length, a[1] + v[1] / pts.length], [0, 0]);
+    const lift = open > 0 && lmy < ringY(lmx) ? lid : 0;
+    const [mx, my] = rot([lmx, lmy - lift]);
+    pc.part(
+      (c) => {
+        clipShell(c, lift);
+        c.moveTo(cx + pts[0][0], cy + pts[0][1]);
+        for (let i = 1; i < pts.length; i++) c.lineTo(cx + pts[i][0], cy + pts[i][1]);
+        c.closePath();
+      },
+      ramp,
+      { cx: mx, cy: my, r, noInnerLine: true },
+    );
   };
   const blob = (dx: number, dy: number, a: number, b: number, r: number, ramp: Ramp = SPOT) => {
-    const [x, y] = at(dx, dy);
-    pc.part(ellipse(x, y, a, b, wob + r), ramp, { cx: x, cy: y, r: a, noInnerLine: true });
+    const lift = open > 0 && dy < ringY(dx) ? lid : 0;
+    const [x, y] = rot([dx, dy - lift]);
+    pc.part(
+      (c) => {
+        clipShell(c, lift);
+        ellipse(cx + dx, cy + dy, a, b, r)(c);
+      },
+      ramp,
+      { cx: x, cy: y, r: a, noInnerLine: true },
+    );
   };
-  const stroke = (pts: Pt[], hex: string) => pc.line(pts.map(([x, y]) => at(x, y)), hex);
-  MARKS[s.egg ?? 'fire']({ shape, blob, stroke, dot: (dx, dy, hex, w = 1, h = 1) => pc.dot(...at(dx, dy), hex, w, h), spot: SPOT, t });
+  const stroke = (pts: Pt[], hex: string) => {
+    let run: Pt[] = [];
+    const flush = () => {
+      if (run.length >= 2) pc.line(run.map(([x, y]) => at(x, y)), hex);
+      run = [];
+    };
+    for (const q of pts) {
+      if (inside(q)) run.push(q);
+      else flush();
+    }
+    flush();
+  };
+  const dot = (dx: number, dy: number, hex: string, w = 1, h = 1) => {
+    if (!inside([dx, dy])) return;
+    pc.dot(...at(dx, dy), hex, w, h);
+  };
+  MARKS[s.egg ?? 'fire']({ shape, blob, stroke, dot, spot: SPOT, t });
   // Grietas que crecen con el progreso; cerca de abrirse, brillan por los bordes.
   // Solo se pintan los puntos que caen dentro de la cáscara (las grietas nunca sobresalen).
-  const inside = ([x, y]: Pt) => (x / (rx - 1.5)) ** 2 + (y / (ry - 1.5)) ** 2 < 1;
   const crack = (pts: readonly Pt[], frac: number, hex: string, dx = 0, dy = 0, lift = 0) => {
     const segs = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
     let left = segs.reduce((a, v) => a + v, 0) * frac;

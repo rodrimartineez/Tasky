@@ -14,7 +14,7 @@ export function BeastMini() {
   return (
     <Link to="/habits/bestia" className={styles.card}>
       <div className={styles.scene}>
-        <BeastScene egg={egg} form={b.stage} aura={b.aura} progress={b.stage === 'egg' ? b.progress : 0} crop />
+        <BeastScene egg={egg} form={b.stage} aura={b.aura} progress={b.stage === 'egg' ? b.progress : 0} res={128} crop fixedRes />
       </div>
       <div className={styles.text}>
         <b>{choice ? name : 'Elige tu huevo'}</b>
