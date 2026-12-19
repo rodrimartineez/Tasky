@@ -1,8 +1,5 @@
 .section {
   --el: var(--hb-gold);
-  display: grid;
-  align-content: start;
-  gap: 10px;
 }
 
 .section[data-element='fire'] {
@@ -34,6 +31,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.head::-webkit-details-marker {
+  display: none;
+}
+
+.head:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.head:hover .chevron {
+  color: var(--text);
 }
 
 .title {
@@ -51,6 +67,32 @@
   flex-shrink: 0;
 }
 
+.chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.15s;
+}
+
+.section[open] .chevron {
+  transform: rotate(180deg);
+  color: var(--el);
+}
+
+.body {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.bonusRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .bonus {
   padding: 2px 8px;
   border-radius: 999px;
@@ -59,6 +101,11 @@
   color: var(--el);
   background: color-mix(in srgb, var(--el) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--el) 32%, transparent);
+}
+
+.bonusHint {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 
 .weapons {
