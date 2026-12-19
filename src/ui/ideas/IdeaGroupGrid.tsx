@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, Folder, Pencil, Trash2 } from 'lucide-react';
+import { Download, Ellipsis, Folder, Pencil, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { IdeaGroup } from '../../core/model';
 import { groupIdeas, ideaGroups } from '../../core/selectors';
@@ -12,12 +12,13 @@ import ideaStyles from './IdeaGrid.module.css';
 import styles from './IdeaGroupGrid.module.css';
 
 interface IdeaGroupGridProps {
+  onExport: (group: IdeaGroup) => void;
   onEdit: (group: IdeaGroup) => void;
   onDelete: (group: IdeaGroup) => void;
 }
 
-/** Grupos de ideas generales: tocar uno abre sus ideas; «···» o mantenerlo pulsado lo edita o elimina. */
-export function IdeaGroupGrid({ onEdit, onDelete }: IdeaGroupGridProps) {
+/** Grupos de ideas generales: tocar uno abre sus ideas; «···» o mantenerlo pulsado lo exporta, edita o elimina. */
+export function IdeaGroupGrid({ onExport, onEdit, onDelete }: IdeaGroupGridProps) {
   const data = useTasky((s) => s.data);
   const groups = useMemo(() => ideaGroups(data).map((group) => ({ group, count: groupIdeas(data, group.id).length })), [data]);
 
@@ -33,7 +34,7 @@ export function IdeaGroupGrid({ onEdit, onDelete }: IdeaGroupGridProps) {
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <GroupCard group={group} count={count} onEdit={onEdit} onDelete={onDelete} />
+            <GroupCard group={group} count={count} onExport={onExport} onEdit={onEdit} onDelete={onDelete} />
           </motion.li>
         ))}
       </AnimatePresence>
@@ -41,7 +42,7 @@ export function IdeaGroupGrid({ onEdit, onDelete }: IdeaGroupGridProps) {
   );
 }
 
-function GroupCard({ group, count, onEdit, onDelete }: IdeaGroupGridProps & { group: IdeaGroup; count: number }) {
+function GroupCard({ group, count, onExport, onEdit, onDelete }: IdeaGroupGridProps & { group: IdeaGroup; count: number }) {
   const { menu, press } = useLongPressMenu();
   return (
     <div className={ideaStyles.cardWrap} {...press}>
@@ -60,6 +61,7 @@ function GroupCard({ group, count, onEdit, onDelete }: IdeaGroupGridProps & { gr
           triggerClassName={ideaStyles.menuTrigger}
           {...menu}
           items={[
+            { label: 'Exportar', icon: <Download />, onSelect: () => onExport(group) },
             { label: 'Editar', icon: <Pencil />, onSelect: () => onEdit(group) },
             { label: 'Eliminar', icon: <Trash2 />, danger: true, onSelect: () => onDelete(group) },
           ]}

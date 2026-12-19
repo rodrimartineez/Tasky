@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { now, today } from '../core/clock';
-import { DataError, emptyData, parseData } from '../core/data';
+import { DataError, emptyData, parseData, stripDeleted } from '../core/data';
+import { buildIdeaGroupExport, buildProjectExport, exportFileName } from '../core/export';
 import { newId } from '../core/ids';
 import type { LocalDate, TaskyData } from '../core/model';
 import type { FileExport, Storage } from '../core/ports';
@@ -39,8 +40,12 @@ interface TaskyState {
   load(storage: Storage, fileExport?: FileExport): Promise<void>;
   /** Tras un error de carga: aparta el archivo ilegible y carga la copia válida más reciente. Devuelve su nombre o null. */
   restoreLatestBackup(): Promise<string | null>;
-  /** Exporta todos los datos a un archivo JSON y devuelve dónde ha quedado. */
+  /** Exporta los datos activos (sin registros eliminados) a un archivo JSON y devuelve dónde ha quedado. */
   exportData(): Promise<string>;
+  /** Exporta un proyecto concreto en formato jerárquico legible para IA y devuelve dónde ha quedado. */
+  exportProject(projectId: string): Promise<string>;
+  /** Exporta un grupo de ideas generales en formato legible para IA y devuelve dónde ha quedado. */
+  exportIdeaGroup(groupId: string): Promise<string>;
   /** Sustituye todos los datos por otros ya validados, guardando antes una copia de los actuales. */
   importData(data: TaskyData): Promise<void>;
   /** Incorpora cambios llegados del servidor de sincronización (última escritura gana). */
@@ -165,7 +170,21 @@ export const useTasky = create<TaskyState>()((set, get) => {
 
     async exportData() {
       if (!fileExport) throw new Error('Exportar no está disponible en esta plataforma.');
-      return fileExport.exportText(`tasky-copia-${today()}.json`, JSON.stringify(get().data, null, 2));
+      return fileExport.exportText(`tasky-copia-${today()}.json`, JSON.stringify(stripDeleted(get().data), null, 2));
+    },
+
+    async exportProject(projectId) {
+      if (!fileExport) throw new Error('Exportar no está disponible en esta plataforma.');
+      const doc = buildProjectExport(get().data, projectId, now());
+      const fileName = exportFileName('tasky-proyecto', doc.project.name, today());
+      return fileExport.exportText(fileName, JSON.stringify(doc, null, 2));
+    },
+
+    async exportIdeaGroup(groupId) {
+      if (!fileExport) throw new Error('Exportar no está disponible en esta plataforma.');
+      const doc = buildIdeaGroupExport(get().data, groupId, now());
+      const fileName = exportFileName('tasky-ideas', doc.group.name, today());
+      return fileExport.exportText(fileName, JSON.stringify(doc, null, 2));
     },
 
     async importData(data) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useGoBack } from '../app/backNavigation';
-import { ArrowLeft, Ellipsis, Folder, FolderPlus, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, Ellipsis, Folder, FolderPlus, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react';
 import { findIdeaGroup, GENERAL_IDEAS_ID } from '../../core/ideas';
 import type { Idea, IdeaGroup } from '../../core/model';
 import { groupIdeas, ideaGroups } from '../../core/selectors';
@@ -53,6 +53,14 @@ export function IdeasPage() {
   const [sharing, setSharing] = useState<Idea | null>(null);
   const newIdea = () => setDialog({});
   const newGroup = () => setGroupDialog({});
+  const exportGroup = async (target: IdeaGroup) => {
+    try {
+      toast(`Grupo exportado en ${await useTasky.getState().exportIdeaGroup(target.id)}`);
+    } catch (e) {
+      console.error(e);
+      toast('No se pudo exportar el grupo.', 'error');
+    }
+  };
 
   const backTo = groupId ? '/ideas' : '/';
   useShortcut('Escape', () => goBack(backTo));
@@ -113,6 +121,7 @@ export function IdeasPage() {
               {...headerMenu}
               trigger={<Ellipsis />}
               items={[
+                { label: 'Exportar', icon: <Download />, onSelect: () => void exportGroup(group) },
                 { label: 'Editar', icon: <Pencil />, onSelect: () => setGroupDialog({ group }) },
                 { label: 'Eliminar', icon: <Trash2 />, danger: true, onSelect: () => setDeletingGroup(group) },
               ]}
@@ -152,7 +161,11 @@ export function IdeasPage() {
         <>
           <section className={groupStyles.section}>
             <h2 className={groupStyles.sectionTitle}>Grupos</h2>
-            <IdeaGroupGrid onEdit={(g) => setGroupDialog({ group: g })} onDelete={setDeletingGroup} />
+            <IdeaGroupGrid
+              onExport={(g) => void exportGroup(g)}
+              onEdit={(g) => setGroupDialog({ group: g })}
+              onDelete={setDeletingGroup}
+            />
           </section>
           {count > 0 && (
             <section className={groupStyles.section}>

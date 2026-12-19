@@ -1,3 +1,4 @@
+import { GENERAL_IDEAS_ID } from './ideas';
 import { SCHEMA_VERSION, taskyDataSchema, type TaskyData, type Timestamp } from './model';
 
 const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -46,5 +47,53 @@ function purgeTombstones(data: TaskyData, now: Timestamp): TaskyData {
     tasks: data.tasks.filter(keep),
     ideas: data.ideas.filter(keep),
     ideaGroups: data.ideaGroups.filter(keep),
+  };
+}
+
+/**
+ * Devuelve una copia sin registros eliminados ni referencias colgantes a padres eliminados.
+ * Conserva `deletedAt: null` en los registros vivos para mantener compatibilidad con `parseData` al importar.
+ */
+export function stripDeleted(data: TaskyData): TaskyData {
+  const projects = data.projects.filter((p) => p.deletedAt === null);
+  const liveProjects = new Set(projects.map((p) => p.id));
+
+  const projectGroups = data.projectGroups.filter((g) => g.deletedAt === null && liveProjects.has(g.projectId));
+  const liveGroups = new Set(projectGroups.map((g) => g.id));
+
+  const phases = data.phases
+    .filter((f) => f.deletedAt === null && liveProjects.has(f.projectId))
+    .map((f) => {
+      const groupId = f.groupId && liveGroups.has(f.groupId) ? f.groupId : null;
+      return groupId === f.groupId ? f : { ...f, groupId };
+    });
+  const livePhases = new Set(phases.map((f) => f.id));
+
+  const tasks = data.tasks
+    .filter((t) => t.deletedAt === null && liveProjects.has(t.projectId))
+    .map((t) => {
+      const phaseId = t.phaseId && livePhases.has(t.phaseId) ? t.phaseId : null;
+      const groupId = phaseId === null && t.groupId && liveGroups.has(t.groupId) ? t.groupId : null;
+      return phaseId === t.phaseId && groupId === t.groupId ? t : { ...t, phaseId, groupId };
+    });
+
+  const ideaGroups = data.ideaGroups.filter((g) => g.deletedAt === null);
+  const liveIdeaGroups = new Set(ideaGroups.map((g) => g.id));
+
+  const ideas = data.ideas
+    .filter((i) => i.deletedAt === null && (i.projectId === GENERAL_IDEAS_ID || liveProjects.has(i.projectId)))
+    .map((i) => {
+      const groupId = i.projectId === GENERAL_IDEAS_ID && i.groupId && liveIdeaGroups.has(i.groupId) ? i.groupId : null;
+      return groupId === i.groupId ? i : { ...i, groupId };
+    });
+
+  return {
+    schemaVersion: data.schemaVersion,
+    projects,
+    projectGroups,
+    phases,
+    tasks,
+    ideas,
+    ideaGroups,
   };
 }

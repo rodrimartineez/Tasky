@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useGoBack } from '../app/backNavigation';
 import { motion } from 'motion/react';
-import { ArrowLeft, Ellipsis, FolderOpen, Layers, Lightbulb, ListTodo, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, Ellipsis, FolderOpen, Layers, Lightbulb, ListTodo, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import type { Idea, Phase, ProjectGroup, Task } from '../../core/model';
 import { countProjectItems, findPhase, findProject, findProjectGroup, phaseGroup } from '../../core/selectors';
 import { usePeople } from '../../state/people';
@@ -122,6 +122,14 @@ export function ProjectPage() {
   const editIdea = (idea: Idea) => {
     setIdeaDetailId(null);
     setIdeaDialog({ idea });
+  };
+  const exportProject = async () => {
+    try {
+      toast(`Proyecto exportado en ${await useTasky.getState().exportProject(project.id)}`);
+    } catch (e) {
+      console.error(e);
+      toast('No se pudo exportar el proyecto.', 'error');
+    }
   };
   const confirmDeleteTask = (task: Task) =>
     setPendingDelete({
@@ -300,6 +308,7 @@ export function ProjectPage() {
                 { label: 'Nuevo grupo', icon: <FolderOpen />, onSelect: newGroup },
                 { label: 'Nueva fase', icon: <Layers />, onSelect: newPhase },
                 { label: 'Compartir…', icon: <Share2 />, onSelect: () => setSharing(true) },
+                { label: 'Exportar', icon: <Download />, onSelect: () => void exportProject() },
                 { label: 'Editar', icon: <Pencil />, onSelect: () => setEditing(true) },
                 { label: 'Eliminar', icon: <Trash2 />, danger: true, onSelect: () => setConfirmingDelete(true) },
               ]}
