@@ -412,4 +412,45 @@ export const HI_PASSIVES: HiSet = {
       sparkle(pc, 24, 40, 2, '#e8ffb0');
     },
   },
+  // Frenesí: daga-colmillo veloz con estela fantasma y arcos cinéticos celestes.
+  u_haste: {
+    draw(pc) {
+      // Arcos cinéticos envolventes (velocidad de ataque).
+      blob(pc, (c) => {
+        c.moveTo(14, 52);
+        c.quadraticCurveTo(20, 16, 62, 12);
+        c.quadraticCurveTo(30, 26, 24, 54);
+        c.closePath();
+      }, BLUE, 28, 28, 36, { noInnerLine: true });
+      blob(pc, (c) => {
+        c.moveTo(82, 42);
+        c.quadraticCurveTo(76, 78, 34, 84);
+        c.quadraticCurveTo(66, 70, 72, 40);
+        c.closePath();
+      }, BLUE, 66, 64, 36, { noInnerLine: true });
+      // Líneas de velocidad en las estelas.
+      pc.line([[16, 40], [26, 24], [46, 15]], '#ace4ff');
+      pc.line([[12, 32], [22, 18]], '#ffffff');
+      pc.line([[80, 52], [68, 70], [48, 80]], '#ace4ff');
+      pc.line([[84, 62], [72, 76]], '#ffffff');
+      // Estela fantasma desplazada detrás de la hoja principal.
+      blob(pc, poly([[24, 58], [66, 14], [52, 44], [34, 56]]), GLASS, 42, 34, 38, { noInnerLine: true });
+      blob(pc, poly([[28, 66], [76, 18], [60, 48], [38, 62]]), BLUE, 50, 42, 34, { noInnerLine: true });
+      // Hoja curva principal (daga-colmillo afilada).
+      blob(pc, poly([[32, 62], [82, 14], [64, 50], [40, 68]]), STEEL, 54, 36, 44);
+      pc.line([[35, 60], [80, 16]], '#ffffff');
+      pc.line([[42, 66], [62, 48]], '#ace4ff');
+      // Guarda dorada, empuñadura oscura y pomo.
+      blob(pc, poly([[24, 50], [46, 72], [41, 77], [19, 55]]), GOLD, 30, 60, 20);
+      blob(pc, tube(31, 65, 25, 71, 18, 78, 5, 5, 4), ['#182038', '#2c3d68', '#4a689e'], 24, 71, 12);
+      blob(pc, ellipse(17, 79, 6, 6), GOLD, 15, 77, 8);
+      pc.dot(15, 77, '#fff4ae', 2, 2);
+      // Destellos y motas de energía rápida.
+      motes(pc, [[48, 12], [84, 30], [74, 62], [48, 84], [12, 60]], '#ace4ff');
+      sparkle(pc, 82, 14, 4, '#ffe070');
+      sparkle(pc, 76, 22, 2, '#ffffff');
+      sparkle(pc, 22, 26, 3, '#ffe070');
+      sparkle(pc, 66, 76, 2, '#ffffff');
+    },
+  },
 };

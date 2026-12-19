@@ -3,7 +3,7 @@ import { ENEMY_BY_ID } from '../content/enemies';
 import { EVOLUTIONS, passiveLevelNeeded, type EvolutionDef } from '../content/evolutions';
 import { PASSIVE_BY_ID, PASSIVES } from '../content/passives';
 import { WORLD_STAGES } from '../content/worlds';
-import { UPGRADE_BY_ID, withUpgrades } from '../content/upgrades';
+import { UPGRADE_BY_ID, UPGRADES, withUpgrades } from '../content/upgrades';
 import { maxLevelOf, TUNA_FORMS, WEAPON_BY_ID, WEAPONS } from '../content/weapons';
 import { SPRITES } from '../sprites/data';
 import { botPlay, firstPick } from './bot';
@@ -821,6 +821,17 @@ describe('Repetir (C1)', () => {
     expect(stats.revival).toBe(BASE_STATS.revival + 2);
     expect(stats.beastMight).toBeCloseTo(1.6);
     expect([1, 2].map(UPGRADE_BY_ID.get('revival')!.cost)).toEqual([120, 480]);
+
+    const mightIdx = UPGRADES.findIndex((u) => u.id === 'might');
+    const cooldownIdx = UPGRADES.findIndex((u) => u.id === 'cooldown');
+    expect(cooldownIdx).toBe(mightIdx + 1);
+    const might = UPGRADE_BY_ID.get('might')!;
+    const cooldown = UPGRADE_BY_ID.get('cooldown')!;
+    for (const lvl of [1, 2, 5, 10, 50, 999]) expect(cooldown.cost(lvl)).toBe(might.cost(lvl));
+    expect(withUpgrades(BASE_STATS, { cooldown: 1 }).cooldown).toBeCloseTo(BASE_STATS.cooldown / 1.08);
+    const maxCooldown = withUpgrades(BASE_STATS, { cooldown: 999 }).cooldown;
+    expect(maxCooldown).toBeGreaterThan(0);
+    expect(maxCooldown).toBeCloseTo(BASE_STATS.cooldown / 3);
   });
 
   it('se copian de las estadísticas al empezar y las partidas guardadas sin ese campo no fallan', () => {

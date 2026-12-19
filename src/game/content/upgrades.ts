@@ -35,10 +35,12 @@ const expo = (base: number, factor: number) => (level: number) => PRICE * Math.c
 
 const pct = (n: number) => `${Math.round(n * 100)} %`;
 const fixed = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-ES');
+/** Rendimiento decreciente para la velocidad de ataque: se acerca a +200 % sin bajar demasiado la recarga. */
+const haste = (n: number) => 2 * (1 - Math.pow(0.96, n));
 
 /**
- * Mejoras de ADN, iguales para todas las bestias: vida, daño, velocidad, armadura, recogida, el ataque propio de la
- * bestia, la duración de la furia, la experiencia y revivir.
+ * Mejoras de ADN, iguales para todas las bestias: vida, daño, velocidad de ataque, velocidad, armadura, recogida,
+ * el ataque propio de la bestia, la duración de la furia, la experiencia y revivir.
  */
 const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
   {
@@ -56,6 +58,15 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
     effect: (n) => `+${pct(0.08 * n)} de daño`,
     cost: poly(4, 1.35),
     apply: (s, n) => void (s.might *= 1 + 0.08 * n),
+  },
+  {
+    id: 'cooldown',
+    name: 'Frenesí',
+    icon: 'u_haste',
+    // Rendimiento decreciente: se acerca a +200 % de velocidad de ataque sin bajar demasiado la recarga.
+    effect: (n) => `+${pct(haste(n))} de velocidad de ataque`,
+    cost: poly(4, 1.35),
+    apply: (s, n) => void (s.cooldown /= 1 + haste(n)),
   },
   {
     id: 'moveSpeed',

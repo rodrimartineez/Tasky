@@ -2,6 +2,7 @@ import { FOE_ART } from '../foes/art';
 import { HIRES } from '../hires';
 import { describe, expect, it } from 'vitest';
 import { PASSIVES } from '../content/passives';
+import { UPGRADES } from '../content/upgrades';
 import { WEAPONS } from '../content/weapons';
 import { WORLD_BOSSES, WORLD_ENEMIES, WORLD_STAGES } from '../content/worlds';
 import { PALETTE, SPRITES } from './data';
@@ -22,6 +23,7 @@ describe('sprites', () => {
       ...WORLD_BOSSES.map((e) => e.sprite),
       ...WEAPONS.map((w) => w.icon),
       ...PASSIVES.map((p) => p.icon),
+      ...UPGRADES.map((u) => u.icon),
       ...Object.values(WORLD_STAGES).flatMap((s) => s.props),
       ...['x_spark', 'x_stinger', 'x_orb', 'x_flask', 'x_thorn'],
       ...['i_xp1', 'i_xp2', 'i_xp3', 'i_heart', 'i_chest', 'i_magnet'],
