@@ -16,15 +16,23 @@ export function BeastMini() {
       <div className={styles.scene}>
         <BeastScene egg={egg} form={b.stage} aura={b.aura} progress={b.stage === 'egg' ? b.progress : 0} res={128} crop fixedRes />
       </div>
-      <div className={styles.text}>
-        <b>{choice ? name : 'Elige tu huevo'}</b>
-        <small>{formName(b.stage, egg)}</small>
+      <div className={styles.body}>
+        <div className={styles.head}>
+          <div className={styles.title}>
+            <b>{choice ? name : 'Elige tu huevo'}</b>
+            <small>{formName(b.stage, egg)}</small>
+          </div>
+          <div className={styles.streak} title={`Racha: ${b.streak} · Mejor: ${b.best}`} aria-label={`Racha: ${b.streak}`}>
+            <FlameIcon size={24} animated />
+            <b>{b.streak}</b>
+          </div>
+        </div>
         {b.today.mark === 'busy' ? (
           <span className={styles.busyTag}>
             <SnowflakeIcon size={14} /> Día ocupado
           </span>
         ) : b.today.needed === 0 ? (
-          <small>Crea un hábito diario para que crezca</small>
+          <small className={styles.empty}>Crea un hábito diario para que crezca</small>
         ) : (
           <div className={styles.flames} aria-label={`${b.today.done} de ${b.today.total} hábitos (${b.today.needed} para el reto)`}>
             {Array.from({ length: b.today.needed }, (_, i) => (
@@ -44,10 +52,6 @@ export function BeastMini() {
             )}
           </div>
         )}
-      </div>
-      <div className={styles.streak} title={`Racha: ${b.streak} · Mejor: ${b.best}`} aria-label={`Racha: ${b.streak}`}>
-        <FlameIcon size={24} animated />
-        <b>{b.streak}</b>
       </div>
     </Link>
   );

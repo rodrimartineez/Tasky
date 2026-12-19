@@ -1,35 +1,44 @@
-import { useState } from 'react';
 import { AFFINITY, WEAPON_ELEMENT } from '../../game/content/elements';
 import { WEAPONS } from '../../game/content/weapons';
 import { spriteDataUrl } from '../../game/sprites/atlas';
 import type { EggKind } from '../core/beast';
 import styles from './Affinity.module.css';
 
-const OF: Record<EggKind, string> = { fire: 'del fuego', water: 'del agua', electric: 'eléctrica', stone: 'de la piedra', plant: 'de la planta', wind: 'del viento' };
+const OF: Record<EggKind, string> = {
+  fire: 'del fuego',
+  water: 'del agua',
+  electric: 'eléctrica',
+  stone: 'de la piedra',
+  plant: 'de la planta',
+  wind: 'del viento',
+};
 
-/** Botón con el icono del elemento de la bestia: abre una ficha con la afinidad (+25 % de daño) y las armas que la reciben. */
-export function Affinity({ egg }: { egg: EggKind }) {
-  const [open, setOpen] = useState(false);
+/** Sección integrada de afinidad elemental: muestra el bono (+25 % de daño) y las armas que lo reciben. */
+export function Affinity({ egg, className }: { egg: EggKind; className?: string }) {
   const weapons = WEAPONS.filter((w) => WEAPON_ELEMENT[w.id] === egg);
+  const bonus = Math.round((AFFINITY - 1) * 100);
+
   return (
-    <div className={styles.wrap}>
-      <button type="button" className={styles.badge} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Afinidad ${OF[egg]}`}>
-        <img src={spriteDataUrl(`w_beast_${egg}`)} alt="" draggable={false} />
-      </button>
-      {open && (
-        <>
-          <button type="button" className={styles.backdrop} aria-label="Cerrar" onClick={() => setOpen(false)} />
-          <div className={styles.card} role="dialog" aria-label={`Afinidad ${OF[egg]}`}>
-            <strong>Afinidad {OF[egg]}</strong>
-            <b>+{Math.round((AFFINITY - 1) * 100)} % de daño</b>
-            <div className={styles.row}>
-              {weapons.map((w) => (
-                <img key={w.id} src={spriteDataUrl(w.icon)} alt={w.name} title={w.name} draggable={false} />
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-    </div>
+    <section
+      className={className ? `${styles.section} ${className}` : styles.section}
+      data-element={egg}
+      aria-label={`Afinidad ${OF[egg]}`}
+    >
+      <div className={styles.head}>
+        <span className={styles.title}>
+          <img className={styles.elemIcon} src={spriteDataUrl(`w_beast_${egg}`)} alt="" draggable={false} />
+          <span>Afinidad {OF[egg]}</span>
+        </span>
+        <span className={styles.bonus}>+{bonus} % de daño</span>
+      </div>
+      <ul className={styles.weapons}>
+        {weapons.map((w) => (
+          <li key={w.id} className={styles.weapon} title={w.description}>
+            <img src={spriteDataUrl(w.icon)} alt="" draggable={false} />
+            <span>{w.name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

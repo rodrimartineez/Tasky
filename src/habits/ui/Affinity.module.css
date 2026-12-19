@@ -1,65 +1,96 @@
-/* Bajo la leña, arriba a la derecha de la escena. */
-.wrap {
-  position: relative;
-  pointer-events: auto;
-}
-
-.badge {
-  position: relative;
-  z-index: 2;
+.section {
+  --el: var(--hb-gold);
   display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
-  cursor: pointer;
+  align-content: start;
+  gap: 10px;
 }
 
-.badge:hover {
-  border-color: var(--accent);
+.section[data-element='fire'] {
+  --el: #fb923c;
 }
 
-.badge img {
-  width: 100%;
-  height: 100%;
+.section[data-element='water'] {
+  --el: #60a5fa;
 }
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  border: 0;
-  background: transparent;
+.section[data-element='electric'] {
+  --el: #facc15;
 }
 
-.card {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: max-content;
-  z-index: 4;
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface, #14110e);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+.section[data-element='stone'] {
+  --el: #d6b08a;
 }
 
-.card b {
-  color: var(--accent);
+.section[data-element='plant'] {
+  --el: #5ee08a;
 }
 
-.row {
+.section[data-element='wind'] {
+  --el: #bae6fd;
+}
+
+.head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.row img {
-  width: 36px;
-  height: 36px;
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--hb-pixel-font);
+  color: var(--hb-gold);
+}
+
+.elemIcon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.bonus {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--hb-pixel-font);
+  font-size: 12px;
+  color: var(--el);
+  background: color-mix(in srgb, var(--el) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el) 32%, transparent);
+}
+
+.weapons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weapon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  color: var(--text);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.weapon:hover {
+  background: color-mix(in srgb, var(--el) 10%, rgba(255, 255, 255, 0.04));
+  border-color: color-mix(in srgb, var(--el) 35%, transparent);
+}
+
+.weapon img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
 }

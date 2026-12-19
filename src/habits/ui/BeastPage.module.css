@@ -37,9 +37,11 @@
   top: 0;
   left: 0;
   right: 0;
+  min-height: 106px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  align-content: center;
   gap: 12px;
   padding: 16px 20px;
   pointer-events: none;
@@ -107,17 +109,12 @@
   text-shadow: 0 3px 0 var(--hb-ink);
 }
 
-.side {
-  display: grid;
-  justify-items: end;
-  gap: 8px;
-}
-
 .wood {
+  justify-self: end;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
   pointer-events: auto;
 }
 
@@ -145,6 +142,12 @@
 }
 
 .weekBlock {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid rgba(251, 146, 60, 0.15);
+}
+
+.affinityBlock {
   grid-column: 1 / -1;
   padding-top: 16px;
   border-top: 1px solid rgba(251, 146, 60, 0.15);
@@ -372,14 +375,15 @@
 
 .dev {
   position: absolute;
-  top: 64px;
-  right: 16px;
+  bottom: 12px;
+  left: max(20px, calc(50% - 440px));
+  z-index: 4;
   display: grid;
   gap: 8px;
   max-width: 260px;
   padding: 8px 10px;
   font-size: 13px;
-  background: rgba(20, 18, 16, 0.85);
+  background: rgba(20, 18, 16, 0.9);
   border: 1px dashed var(--hb-gold);
   border-radius: 8px;
 }
@@ -414,6 +418,7 @@
 
 @media (max-width: 520px) {
   .top {
+    min-height: 92px;
     padding: 12px;
   }
   .name {
@@ -421,6 +426,10 @@
   }
   .streak b {
     font-size: 24px;
+  }
+  .wood svg {
+    width: 30px;
+    height: 30px;
   }
 }
 

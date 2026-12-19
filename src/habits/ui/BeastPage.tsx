@@ -229,17 +229,50 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
             <BeastName name={name} egg={egg} />
             <small>{formName}</small>
           </div>
-          <div className={styles.side}>
-            <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
-              {Array.from({ length: WOOD_MAX }, (_, i) => (
-                <span key={i} data-on={i < b.wood} aria-hidden>
-                  <WoodIcon size={28} />
-                </span>
-              ))}
-            </div>
-            {egg && <Affinity egg={egg} />}
+          <div className={styles.wood} title={`Cada ${WOOD_EVERY} días cumplidos ganas una leña; si un día no llegas, se gasta sola.`}>
+            {Array.from({ length: WOOD_MAX }, (_, i) => (
+              <span key={i} data-on={i < b.wood} aria-hidden>
+                <WoodIcon size={36} />
+              </span>
+            ))}
           </div>
         </header>
+
+        {dev && (
+          <details className={styles.dev}>
+            <summary>
+              <FlaskConical aria-hidden /> Dev
+            </summary>
+            <label>
+              Crecimiento {sim === null ? `(real: ${real.growth})` : sim}
+              <input type="range" min={0} max={400} value={b.growth} onChange={(e) => setSim(+e.target.value)} />
+            </label>
+            <div>
+              <button type="button" disabled={rung === 0} onClick={() => simulate(LADDER[rung - 1])}>
+                ◀ Retroceder
+              </button>
+              <button type="button" disabled={rung === LADDER.length - 1} onClick={() => simulate(LADDER[rung + 1])}>
+                Evolucionar ▶
+              </button>
+            </div>
+            <div>
+              <button
+                type="button"
+                disabled={rung === 0}
+                onClick={() => setEvolution(evolutionBetween(LADDER[rung - 1], b.growth))}
+              >
+                Repetir evolución
+              </button>
+              <button type="button" disabled={sim === null} onClick={() => (setSim(null), setEvolution(null))}>
+                Datos reales
+              </button>
+            </div>
+            <button type="button" onClick={onPreviewPicker}>
+              Ver la elección de huevo
+            </button>
+            <Link to="/habits/bestia-lab">Laboratorio de formas</Link>
+          </details>
+        )}
       </div>
 
       <footer className={styles.info}>
@@ -321,6 +354,8 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           </ol>
         </section>
 
+        {egg && <Affinity egg={egg} className={styles.affinityBlock} />}
+
         <div className={styles.busyRow}>
           {b.busyToday ? (
             <button
@@ -377,42 +412,6 @@ function BeastView({ onPreviewPicker }: { onPreviewPicker: () => void }) {
           </>
         }
       />
-
-      {dev && (
-        <details className={styles.dev}>
-          <summary>
-            <FlaskConical aria-hidden /> Dev
-          </summary>
-          <label>
-            Crecimiento {sim === null ? `(real: ${real.growth})` : sim}
-            <input type="range" min={0} max={400} value={b.growth} onChange={(e) => setSim(+e.target.value)} />
-          </label>
-          <div>
-            <button type="button" disabled={rung === 0} onClick={() => simulate(LADDER[rung - 1])}>
-              ◀ Retroceder
-            </button>
-            <button type="button" disabled={rung === LADDER.length - 1} onClick={() => simulate(LADDER[rung + 1])}>
-              Evolucionar ▶
-            </button>
-          </div>
-          <div>
-            <button
-              type="button"
-              disabled={rung === 0}
-              onClick={() => setEvolution(evolutionBetween(LADDER[rung - 1], b.growth))}
-            >
-              Repetir evolución
-            </button>
-            <button type="button" disabled={sim === null} onClick={() => (setSim(null), setEvolution(null))}>
-              Datos reales
-            </button>
-          </div>
-          <button type="button" onClick={onPreviewPicker}>
-            Ver la elección de huevo
-          </button>
-          <Link to="/habits/bestia-lab">Laboratorio de formas</Link>
-        </details>
-      )}
     </div>
   );
 }

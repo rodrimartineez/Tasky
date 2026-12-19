@@ -25,29 +25,51 @@
   overflow: hidden;
 }
 
-.text {
+.body {
   flex: 1;
   min-width: 0;
-  display: grid;
-  gap: 3px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
 }
 
-.text b {
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.title {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.title b {
   font-family: var(--hb-pixel-font);
   font-size: 18px;
+  line-height: 1.15;
   color: var(--hb-gold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.text small {
+.title small,
+.empty {
   color: var(--text-muted);
 }
 
 .flames {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  margin-top: 2px;
 }
 
 .flames i {
@@ -87,17 +109,18 @@
 }
 
 .streak {
-  margin-left: auto;
   flex: none;
   display: flex;
   align-items: center;
   gap: 5px;
-  padding-left: 8px;
+  margin-top: -2px;
   color: var(--hb-gold);
+  line-height: 1;
 }
 
 .streak b {
   font-family: var(--hb-pixel-font);
   font-size: 26px;
+  line-height: 1;
   text-shadow: 0 3px 0 var(--hb-ink);
 }
