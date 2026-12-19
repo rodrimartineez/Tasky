@@ -33,10 +33,7 @@ export function Affinity({ egg, className }: { egg: EggKind; className?: string 
         <ChevronDown className={styles.chevron} aria-hidden />
       </summary>
       <div className={styles.body}>
-        <div className={styles.bonusRow}>
-          <span className={styles.bonus}>+{bonus} % de daño</span>
-          <small className={styles.bonusHint}>con estas armas en partida</small>
-        </div>
+        <span className={styles.bonus}>+{bonus} % de daño</span>
         <ul className={styles.weapons}>
           {weapons.map((w) => (
             <li key={w.id} className={styles.weapon} title={w.description}>
